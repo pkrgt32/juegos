@@ -53,6 +53,7 @@ def icons():
     def new(n): c = C(16, 16, 8, 8); o[n] = c; return c
     c = new('azadon'); handle(c); c.rect(8, 2, 6, 2, S[3]); c.rect(7, 3, 2, 4, S[2]); c.p(13, 4, S[1]); c.p(8, 2, S[4])
     c = new('pala'); handle(c, 12, 2, 6, 9); c.poly([(2, 8), (7, 7), (9, 10), (6, 15), (2, 14)], S[2]); c.line(3, 9, 3, 13, S[4]); c.line(7, 9, 5, 13, S[1])
+    c = new('pico'); handle(c, 4, 14, 10, 4); c.line(3, 4, 8, 1, S[2], 2); c.line(8, 1, 12, 3, S[3], 2); c.line(12, 3, 14, 9, S[2], 2); c.p(3, 5, S[4]); c.p(14, 10, S[4]); c.line(6, 2, 10, 2, S[4])
     c = new('hoz'); handle(c, 3, 13, 6, 10); 
     for i in range(22): a = 2.6 + i * .19; c.rect(9 + math.cos(a) * 5.4, 7 + math.sin(a) * 5, 2, 1, S[3 if i % 3 else 4])
     c = new('hacha'); handle(c, 4, 14, 10, 3); c.poly([(8, 2), (13, 1), (15, 6), (12, 9), (9, 6)], S[2]); c.line(14, 2, 14, 7, S[4]); c.p(12, 8, S[4]); c.rect(9, 3, 2, 3, S[1])

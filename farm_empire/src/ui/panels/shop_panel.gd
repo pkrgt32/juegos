@@ -113,6 +113,7 @@ func _buy(id: String, n: int) -> void:
 
 func _smith_page() -> void:
 	var list := _list()
+	list.add_child(UiKit.label("Piedra: toca las rocas de aquí afuera. Madera: toca los árboles del Bosque o la Sierra.", 27))
 	for id: String in Data.tools:
 		if int(Data.tools[id]["levels"]) < 2: continue
 		var c := Game.tools.upgrade_cost(id)
@@ -120,7 +121,10 @@ func _smith_page() -> void:
 		if c.is_empty():
 			r.add_child(UiKit.label("Al máximo", 27, UiKit.GREEN))
 			continue
-		r.add_child(UiKit.label("%d madera\n%d piedra" % [int(c["madera"]), int(c["piedra"])], 27))
+		for mat: String in ["madera", "piedra"]:
+			var have := Game.inventory.count(mat)
+			r.add_child(UiKit.icon(mat, 40))
+			r.add_child(UiKit.label("%d/%d" % [have, int(c[mat])], 27, UiKit.GREEN if have >= int(c[mat]) else UiKit.RED))
 		var b := UiKit.button(UiKit.money(int(c["money"])), func() -> void:
 			if Game.tools.upgrade(id): Sfx.play("logro")
 			rebuild(), true)

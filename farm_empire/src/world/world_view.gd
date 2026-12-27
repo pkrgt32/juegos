@@ -274,6 +274,21 @@ func structure_under(at: Vector2) -> int:
 				best_y = s.position.y
 	return best
 
+## Casilla del árbol, roca o arbusto dibujado en ese punto, o (-1, -1).
+func object_under(at: Vector2, only_low: bool) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_y := -INF
+	for ch: Chunk in chunks.values():
+		for t: Vector2i in ch.objects:
+			var s := ch.objects[t]
+			if s.position.y <= best_y or absf(s.position.x - at.x) > 40.0 or absf(s.position.y - at.y) > 100.0: continue
+			var o: Dictionary = Data.objects[Game.world.object_at(t)]
+			if not o.has("tool") or o.get("soft", false) or (only_low and s.texture.get_height() > 40): continue
+			if s.is_pixel_opaque(at - s.position):
+				best = t
+				best_y = s.position.y
+	return best
+
 func _light(ch: Chunk, t: Vector2i, at: Vector2, scale_: float) -> void:
 	var g := Sprite2D.new()
 	g.texture = Art.tex("glow")

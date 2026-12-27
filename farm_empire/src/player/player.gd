@@ -57,7 +57,7 @@ func target() -> Vector2i:
 	var front := here + DIR_TILE[facing]
 	if can_work(front): return front
 	for t: Vector2i in [here, here + DIR_TILE[(facing + 1) % 8], here + DIR_TILE[(facing + 7) % 8]]:
-		if can_work(t): return t
+		if can_work(t) and Game.tools.tool_for(t) == Game.tools.equipped: return t
 	return front
 
 func can_work(t: Vector2i) -> bool: return _cursor_color(t) >= 2
@@ -90,9 +90,10 @@ func _work_queue(delta: float) -> void:
 	if not can_work(t): queue.pop_front()
 	elif c.distance_to(tpos) <= REACH:
 		_face(t)
+		var had := Game.world.object_at(t) != ""
 		var ok := use_tool()
 		# Un árbol necesita varios golpes: sigue en la cola mientras quede trabajo.
-		if not ok or not can_work(t): queue.erase(t)
+		if not ok or not can_work(t) or (had and Game.world.object_at(t) == ""): queue.erase(t)
 	elif not _walk_to(c, REACH - 0.3, delta):
 		cancel()
 		Events.toast.emit("No puedo llegar ahí", "")
@@ -135,6 +136,9 @@ func stepped() -> void: Sfx.play("paso")
 func tap(world_pos: Vector2) -> void:
 	var tp := Iso.to_tile(world_pos)
 	var t := _snap(tp)
+	# El dedo va al dibujo, no a su base: una roca gana siempre; un árbol, si detrás no hay trabajo.
+	var under := view.object_under(world_pos, can_work(t))
+	if under.x >= 0: t = under
 	if can_work(t):
 		walk_goal = Vector2.INF
 		if not t in queue: queue.append(t)
@@ -153,7 +157,7 @@ func go_to(goal: Vector2, reach: float) -> void:
 ## Arrastrar el dedo va añadiendo casillas, como pintar.
 func paint(world_pos: Vector2) -> void:
 	var t := Iso.cell(Iso.to_tile(world_pos))
-	if can_work(t) and not t in queue and queue.size() < 60:
+	if can_work(t) and Game.tools.tool_for(t) == Game.tools.equipped and not t in queue and queue.size() < 60:
 		walk_goal = Vector2.INF
 		queue.append(t)
 
@@ -205,8 +209,8 @@ func _hold_tool() -> void:
 	_tool.show_behind_parent = facing in [3, 4, 5]
 
 func _start_swing() -> void:
-	_tool.texture = Art.icon(Game.tools.equipped)
-	_tool.visible = Game.tools.equipped != "mano"
+	_tool.texture = Art.icon(Game.tools.last_used)
+	_tool.visible = Game.tools.last_used != "mano"
 	_animate_swing(0.0)
 
 func _animate_swing(delta: float) -> void:
@@ -227,7 +231,7 @@ func _cursor_color(t: Vector2i) -> int:
 	if ft != null and ft.is_ripe(): return 3
 	var id := Game.tools.equipped
 	var obj := Game.world.object_at(t)
-	if obj != "" and Data.objects[obj].get("tool", "") == id: return 2 if Game.land.can_clear(t) else 1
+	if obj != "" and Data.objects[obj].get("tool", "") == Game.tools.tool_for(t): return 2 if Game.land.can_clear(t) else 1
 	var dead := ft != null and ft.is_dead()
 	if dead and id in ["azadon", "hoz", "mano"]: return 2
 	match id:

@@ -19,17 +19,23 @@ func build() -> void:
 	for i in inv.capacity(): grid.add_child(_slot(i))
 	body.add_child(UiKit.scroll(grid))
 	var side := UiKit.column(8)
-	side.custom_minimum_size.x = 350
+	side.custom_minimum_size.x = 400
 	body.add_child(UiKit.inset(side))
 	if chosen >= 0 and chosen < inv.stacks.size(): _details(side, inv.stacks[chosen])
 	else:
 		side.add_child(UiKit.label("Toca para usar", 40))
+		# Dos columnas: todas a la vista, sin tener que deslizar.
+		var list := GridContainer.new()
+		list.columns = 2
+		list.add_theme_constant_override("h_separation", 8)
+		list.add_theme_constant_override("v_separation", 8)
+		side.add_child(list)
 		for id: String in Data.tools:
-			var b := UiKit.button(" %s · nivel %d" % [Data.tools[id]["name"], Game.tools.level(id)], _take.bind(id), id in Game.tools.bar, id)
-			b.custom_minimum_size.y = 58
+			var b := UiKit.button(" %s\n nivel %d" % [Data.tools[id]["name"], Game.tools.level(id)], _take.bind(id), id in Game.tools.bar, id)
+			b.custom_minimum_size = Vector2(196, 84)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.disabled = Data.tools[id].get("passive", false)
-			side.add_child(b)
+			list.add_child(b)
 
 func _slot(i: int) -> Control:
 	var b := Button.new()

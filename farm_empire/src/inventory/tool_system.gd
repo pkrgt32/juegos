@@ -2,7 +2,7 @@ class_name ToolSystem
 extends GameModule
 ## Herramientas: qué hace cada una sobre el terreno, su nivel y su alcance.
 
-const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pala", "mano"]
+const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pico", "pala", "mano"]
 
 const BAR_SIZE := 6
 
@@ -13,12 +13,14 @@ var bar: Array[String] = []
 var _recent: Array[String] = []
 var levels: Dictionary[String, int] = {}
 var can_water := 0
+## Lo que se usó en el último golpe (puede no ser lo equipado): se dibuja en la mano.
+var last_used := "azadon"
 var _hits: Dictionary[Vector2i, int] = {}
 
 func _init() -> void: Events.inventory_changed.connect(sync_bar)
 
 func new_game() -> void:
-	bar.assign(["azadon", "regadera", "hoz", "hacha", "", ""])
+	bar.assign(["azadon", "regadera", "hoz", "hacha", "pico", ""])
 	_recent.clear()
 	equipped = "azadon"
 	levels.clear()
@@ -93,13 +95,23 @@ func area(t: Vector2i, dir: Vector2i, id: String) -> Array[Vector2i]:
 		for s in range(-1, 2): out.append(t + ahead * a + side * s)
 	return out
 
+## Árboles, rocas y arbustos se trabajan solos con la herramienta que les toca, sin tener que
+## elegirla. El azadón ara directamente sobre lo blando.
+func tool_for(t: Vector2i) -> String:
+	var obj := Game.world.object_at(t)
+	if obj == "": return equipped
+	var o: Dictionary = Data.objects[obj]
+	if not o.has("tool") or (equipped == "azadon" and o.get("soft", false)): return equipped
+	return o["tool"]
+
 ## Usa lo equipado en la casilla. Devuelve {ok, msg}: msg explica por qué no se pudo.
 func use(t: Vector2i, dir: Vector2i) -> Dictionary:
-	var id := equipped
+	var id := tool_for(t)
+	last_used = id
 	if Data.items.has(id): return _use_item(id, t)
 	var ok := false
 	var why := ""
-	for q in area(t, dir, id):
+	for q: Vector2i in (area(t, dir, id) if id == equipped else [t] as Array[Vector2i]):
 		var r := _use_tool(id, q)
 		if r["ok"]: ok = true
 		elif q == t: why = r["msg"]
@@ -119,7 +131,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 		farm.remove_crop(t)
 		return _done("clear", "azada")
 	if obj != "" and Data.objects[obj].get("tool", "") == id:
-		return _hit(t, obj) if Game.land.can_clear(t) else _res(false, Game.land.why_not_clear(t))
+		return _hit(t, obj, id) if Game.land.can_clear(t) else _res(false, Game.land.why_not_clear(t))
 	match id:
 		"azadon":
 			if farm.till(t):
@@ -154,6 +166,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 				return _done("dig", "azada")
 			return _res(false, "Aquí no hay nada que excavar")
 		"hacha": return _res(false, "Aquí no hay nada que talar")
+		"pico": return _res(false, "Aquí no hay rocas: búscalas en la Sierra")
 	return _res(false, "No hay nada que recoger")
 
 func _use_item(id: String, t: Vector2i) -> Dictionary:
@@ -191,9 +204,9 @@ func _harvest(t: Vector2i) -> Dictionary:
 	_give(h["item"], h["amount"], h["quality"], t)
 	return _done("harvest", "cosecha")
 
-func _hit(t: Vector2i, obj: String) -> Dictionary:
+func _hit(t: Vector2i, obj: String, id: String) -> Dictionary:
 	var o: Dictionary = Data.objects[obj]
-	if _count_hit(t) * level(equipped) < int(o.get("hits", 1)):
+	if _count_hit(t) * level(id) < int(o.get("hits", 1)):
 		return _done("hit", "golpe")
 	_hits.erase(t)
 	Game.world.remove_object(t)
@@ -229,10 +242,18 @@ func _res(ok: bool, msg: String) -> Dictionary: return {"ok": ok, "msg": msg}
 
 func to_save() -> Dictionary: return {"equipped": equipped, "levels": levels, "bar": bar, "can_water": can_water}
 func from_save(d: Dictionary) -> void:
-	levels.merge(d.get("levels", {}), true)
+	var known: Dictionary = d.get("levels", {})
+	levels.merge(known, true)
+	# Partidas de antes del pico: hereda el nivel de la pala, que era la que picaba.
+	if not known.has("pico"): levels["pico"] = level("pala")
 	equipped = d.get("equipped", "azadon")
 	can_water = d.get("can_water", can_capacity())
 	var saved: Array = d.get("bar", [])
 	if saved.size() == BAR_SIZE:
 		for i in BAR_SIZE: bar[i] = saved[i] if saved[i] == "" or Data.tools.has(saved[i]) or Data.items.has(saved[i]) else ""
+		if not known.has("pico"):
+			var at := bar.find("pala") if "pala" in bar else bar.find("")
+			for i in BAR_SIZE:
+				if at < 0 and Data.items.has(bar[BAR_SIZE - 1 - i]): at = BAR_SIZE - 1 - i
+			if at >= 0: bar[at] = "pico"
 	sync_bar()

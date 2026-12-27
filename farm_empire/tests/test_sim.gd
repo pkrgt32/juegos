@@ -279,11 +279,35 @@ func test_shown_need() -> void:
 	ft.water = 1.0
 	ok(FarmSystem.shown_need(ft, "regadera") == "", "regado: sin marca con la regadera")
 
+func test_auto_tool() -> void:
+	var got := {}
+	for y in range(50, 82):
+		for x in range(110, 145):
+			var t := Vector2i(x, y)
+			var o := Game.world.object_at(t)
+			if got.has(o) or not Data.objects.get(o, {}).has("tool") or not Game.land.can_clear(t): continue
+			got[o] = true
+			Game.tools.equip("azadon" if got.size() % 2 else "semilla_trigo")
+			if Data.objects[o].get("soft", false): Game.tools.equip("regadera")
+			var held := Game.tools.equipped
+			for k in int(Data.objects[o]["hits"]): ok(Game.tools.use(t, Vector2i(1, 0))["ok"], "golpe a " + o)
+			ok(Game.world.object_at(t) == "" and Game.tools.equipped == held, "%s sale con %s en la mano" % [o, held])
+	ok(got.has("rock_1") and got.has("rock_2") and got.has("rock_3"), "tres tamaños de roca: %s" % [got.keys()])
+	ok(Game.inventory.count("piedra") >= 14, "da piedra: %d" % Game.inventory.count("piedra"))
+
+func test_old_save_gets_pick() -> void:
+	var d := Game.tools.to_save().duplicate(true)
+	d["levels"].erase("pico")
+	d["levels"]["pala"] = 2
+	d["bar"] = ["azadon", "regadera", "hoz", "hacha", "semilla_trigo", "fertilizante"]
+	Game.tools.from_save(d)
+	ok(Game.tools.level("pico") == 2 and Game.tools.bar[5] == "pico" and "semilla_trigo" in Game.tools.bar, "partida vieja recibe el pico: %s" % [Game.tools.bar])
+
 func test_bar() -> void:
 	var bar := Game.tools.bar
-	ok(bar == (["azadon", "regadera", "hoz", "hacha", "semilla_trigo", "semilla_zanahoria"] as Array[String]), "barra inicial %s" % [bar])
+	ok(bar == (["azadon", "regadera", "hoz", "hacha", "pico", "semilla_trigo"] as Array[String]), "barra inicial %s" % [bar])
 	Game.inventory.remove("semilla_trigo", 12)
-	ok(not "semilla_trigo" in bar and "fertilizante" in bar, "lo agotado cede su cuadro")
+	ok(not "semilla_trigo" in bar and "semilla_zanahoria" in bar, "lo agotado cede su cuadro")
 	for id in ToolSystem.TOOLS: Game.tools.equip(id)
 	ok(bar.size() == 6 and not "" in bar and "mano" in bar and "pala" in bar, "siempre 6 cuadros %s" % [bar])
 

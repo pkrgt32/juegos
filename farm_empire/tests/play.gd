@@ -239,6 +239,27 @@ func menus() -> void:
 	await press(" Pala")
 	await frames(5)
 	ok(Game.tools.equipped == "pala" and "pala" in Game.tools.bar and Game.tools.bar.size() == 6, "la pala entra a la barra: %s" % [Game.tools.bar])
+	# picar una roca junto a la herrería tocando su dibujo, con el azadón en la mano
+	await teleport(Vector2(124.5, 68.5))
+	await pick_tool("azadon")
+	var rock := Vector2i(-1, -1)
+	for ch in main.world.view.chunks.values():
+		for t: Vector2i in ch.objects:
+			if Game.world.object_at(t) == "rock_2" and Game.land.can_clear(t) and Vector2(t).distance_to(Vector2(124.5, 68.5)) < Vector2(rock).distance_to(Vector2(124.5, 68.5)): rock = t
+	var stone := Game.inventory.count("piedra")
+	var spr: Sprite2D = main.world.view.chunks[Game.world.chunk_of(rock)].objects[rock]
+	await tap(main.world.get_canvas_transform() * (spr.position + Vector2(0, -5)))
+	await secs(0.9)
+	await shot("picar")
+	await secs(4.0)
+	ok(Game.world.object_at(rock) == "" and Game.inventory.count("piedra") > stone, "tocar una roca da piedra: %s, %d" % [rock, Game.inventory.count("piedra")])
+	main.open_panel("npc", "ulises")
+	await frames(4)
+	await press("Mejorar")
+	await frames(4)
+	await shot("herrero")
+	main.panel().close()
+	await frames(5)
 	await teleport(Vector2(134.0, 123.7))
 	await secs(0.6)
 	await shot("pueblo")

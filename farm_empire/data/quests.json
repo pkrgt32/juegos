@@ -51,6 +51,13 @@
   "money": 300
  },
  {
+  "text": "Toca las rocas junto a la Herrería y consigue 15 de piedra",
+  "at": [126, 65],
+  "deed": "get_piedra",
+  "n": 15,
+  "money": 100
+ },
+ {
   "text": "Mejora una herramienta en la Herrería de la sierra",
   "at": [126, 65],
   "deed": "upgrade",

@@ -15,6 +15,11 @@
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
 
+## 0.1.5: pico y herramienta automática
+- Nueva herramienta: pico, para las rocas. Las partidas anteriores lo reciben en la barra.
+- Al tocar un árbol, roca o arbusto se usa sola la herramienta correcta.
+- El herrero muestra cuánta madera y piedra llevas y dónde conseguirla; misión nueva de piedra.
+
 ## 0.1.4: marcas claras y terrenos protegidos
 - Una ficha por casilla y la casilla pintada de su color: no se enciman en campos llenos.
 - La herramienta filtra: con la regadera solo se marca la sed; con la hoz, maleza, listas y marchitas; con el remedio, enfermas.
