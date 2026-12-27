@@ -324,11 +324,11 @@ func test_paths_and_beds() -> void:
 		ok(beds > r.get_area() * 0.45 and paths > r.get_area() * 0.2, "%s: %d para cultivar, %d de camino" % [id, beds, paths])
 	var bed := free_tile()
 	Game.tools.equip("camino")
-	Game.tools.path_mode = true
+	Game.tools.adding = true
 	ok(Game.tools.use(bed, Vector2i(1, 0))["ok"] and Game.land.is_path(bed) and not Game.farm.can_till(bed), "poner camino")
-	Game.tools.path_mode = false
+	Game.tools.adding = false
 	ok(Game.tools.use(bed, Vector2i(1, 0))["ok"] and not Game.land.is_path(bed) and Game.farm.till(bed), "quitar camino y arar")
-	Game.tools.path_mode = true
+	Game.tools.adding = true
 	ok(not Game.tools.use(bed, Vector2i(1, 0))["ok"], "no se pone camino sobre un cultivo")
 	# partida vieja: lo arado donde ahora hay pasillo se respeta
 	var aisle := Game.land.rect("p_hogar").position + Vector2i(6, 7)
@@ -371,10 +371,76 @@ func test_corral() -> void:
 	for k in 20:
 		for a: Animal in Game.herd.offers.duplicate(): Game.herd.buy(a)
 		Game.herd._new_offers()
-	ok(Game.herd.room(0) >= 0 and Game.herd.room(0) < 2 and Game.herd.animals.size() > 3, "se llena sin pasarse: %d" % Game.herd.animals.size())
+	ok(Game.herd.kinds(0).size() == 1, "un solo tipo por corral: %s" % [Game.herd.kinds(0)])
+	ok(Game.herd.room(0) >= 0 and Game.herd.room(0) < 3 and Game.herd.animals.size() > 3, "se llena sin pasarse: %d" % Game.herd.animals.size())
 	ok(not Game.herd.remove_corral(0), "no se quita con animales")
 	for a: Animal in Game.herd.animals.values(): ok(Game.herd.sell(a) > 0 and Game.herd.interest[a.species] < 1.0 and Game.herd.sell(a) == 0, "vender una sola vez")
 	ok(Game.herd.remove_corral(0) and not Game.world.is_solid(o) and Game.inventory.count("kit_corral") == 1, "quitar corral vacío")
+
+func test_gate_and_move() -> void:
+	Game.land.owned["p_vecina"] = true
+	var at := pen()
+	couple("oveja")
+	Game.herd.corrals[0]["food"] = 33.0
+	var doors := {}
+	for y in range(-1, 7):
+		for x in range(-1, 7):
+			var g := HerdSystem.gate_from(Vector2i(x, y))
+			var side := (x in [0, 5]) != (y in [0, 5]) and x >= 0 and y >= 0 and x < 6 and y < 6
+			ok((g.size() == 2) == side, "puerta posible en %d,%d" % [x, y])
+			if g.is_empty(): continue
+			ok(Vector2i(x, y) in g, "la puerta incluye lo tocado")
+			if Game.herd.why_not_place(at, g, 0) != "": continue
+			ok(Game.herd.move(0, at, g), "cambiar puerta")
+			doors[g] = true
+			var o: Vector2i = Game.herd.corrals[0]["at"]
+			for start: Vector2i in g:
+				if Game.world.is_solid(o + HerdSystem.outside(start)): ok(false, "puerta tapada")
+			ok(not PathFinder.find(Vector2(o + HerdSystem.outside(g[0])) + Vector2(0.5, 0.5), Vector2(o) + Vector2(2.5, 3.5), 0.3).is_empty(), "se entra por %s" % [g])
+	ok(doors.size() >= 6, "puertas distintas: %d" % doors.size())
+	var old: Vector2i = Game.herd.corrals[0]["at"]
+	ok(Game.herd.move(0, at + Vector2i(1, 0), HerdSystem.GATE) or Game.herd.why_not_place(at + Vector2i(1, 0), HerdSystem.GATE, 0) != "", "mover encima de sí mismo")
+	var to := Vector2i(-1, -1)
+	var r := Game.land.rect("p_vecina")
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if to.x < 0 and Game.herd.why_not_place(Vector2i(x, y)) == "": to = Vector2i(x, y)
+	ok(Game.herd.move(0, to, HerdSystem.GATE) and Game.herd.members(0).size() == 2 and Game.herd.corrals[0]["food"] == 33.0, "mover a otro terreno con animales y comida")
+	ok(not Game.world.is_solid(old) and Game.world.is_solid(Game.herd.corrals[0]["at"]), "lo viejo queda libre")
+	ok(not Game.herd.move(0, Vector2i(128, 128), HerdSystem.GATE), "no se mueve al pueblo")
+
+func test_one_kind() -> void:
+	pen()
+	couple("oveja")
+	var hen := Game.herd.random_animal("gallina", "h")
+	ok(Game.herd.corral_for("gallina") == -1 and Game.herd.corral_for("oveja") == 0, "no se mezclan tipos")
+	Game.herd._join(hen, 0)
+	ok(Game.herd.corral_name(0) == "Corral mezclado" and Game.herd.corral_for("oveja") == -1, "partida vieja mezclada")
+	Game.land.owned["p_oeste"] = true
+	var r := Game.land.rect("p_oeste")
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if Game.herd.corrals.size() < 2: Game.herd.place(Vector2i(x, y))
+	ok(Game.herd.transfer(hen, 1) and hen.corral == 1 and Game.herd.corral_name(1) == "Corral de gallinas" and Game.herd.corral_name(0) == "Corral de ovejas", "separar a otro corral")
+	ok(not Game.herd.transfer(Game.herd.members(0)[0], 1), "una oveja no entra con gallinas")
+	var d := Game.herd.to_save().duplicate(true)
+	d["corrals"][0].erase("gate")
+	Game.herd.from_save(d)
+	ok(Game.herd.corrals[0]["gate"].size() == 2, "corral de la versión anterior recibe su puerta")
+
+func test_untill() -> void:
+	var t := free_tile()
+	Game.tools.equip("azadon")
+	Game.tools.begin_stroke(t)
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"], "arar")
+	Game.farm.get_tile(t).fertility = 0.11
+	Game.tools.begin_stroke(t)
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and Game.farm.get_tile(t) == null, "el azadón quita el arado")
+	Game.tools.begin_stroke(t)
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and Game.farm.get_tile(t).fertility == 0.11, "volver a arar no regala fertilidad")
+	Game.farm.plant(t, "trigo")
+	Game.tools.begin_stroke(t)
+	ok(not Game.tools.use(t, Vector2i(1, 0))["ok"] and Game.farm.get_tile(t).crop == "trigo", "no arranca un cultivo vivo")
 
 func test_feeding_and_products() -> void:
 	pen()

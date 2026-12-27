@@ -155,7 +155,7 @@ func _animals_page() -> void:
 		var full := Game.herd.corral_for(a.species) < 0
 		var info := a.info()
 		var gives := "Se vende por peso" if not info.has("product") else "Da " + Data.item_name(info["product"]).to_lower() if a.gives_product() else "Para criar"
-		var b := _animal_line(list, a, "Sin lugar: necesitas un corral con espacio" if full else "%s · ocupa %d de espacio" % [gives, int(info["space"])], UiKit.money(Game.herd.price(a)), func() -> void:
+		var b := _animal_line(list, a, "Necesitas un corral vacío o de %s con espacio" % str(info["name"]).to_lower() if full else "%s · ocupa %d de espacio" % [gives, int(info["space"])], UiKit.money(Game.herd.price(a)), func() -> void:
 			if Game.herd.buy(a):
 				Sfx.play(a.species)
 				Events.toast.emit("%s ya está en tu corral" % a.name, "corazon")

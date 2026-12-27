@@ -32,7 +32,7 @@ var chunks: Dictionary[Vector2i, Chunk] = {}
 var lights: Array[Sprite2D] = []
 ## Comederos y bebederos a la vista.
 var troughs: Dictionary[Vector2i, Sprite2D] = {}
-var _footprint: Polygon2D
+var _ghost: Node2D
 var _decor: Dictionary[Vector2i, String] = {}
 var _building := Vector2i(-1, -1)
 var _faded: Array[Vector2i] = []
@@ -49,8 +49,6 @@ func _ready() -> void:
 	cursor.region_enabled = true
 	cursor.offset = Vector2(0, 2)
 	add_child(cursor)
-	_footprint = Polygon2D.new()
-	add_child(_footprint)
 	entities = Node2D.new()
 	entities.y_sort_enabled = true
 	add_child(entities)
@@ -273,17 +271,19 @@ func _make_corral(ch: Chunk, t: Vector2i) -> void:
 	if not Game.herd.tile_at.has(t): return
 	var c: Dictionary = Game.herd.corrals[Game.herd.tile_at[t]]
 	var p: Vector2i = t - c["at"]
-	var id := ""
-	if p == HerdSystem.FOOD_SPOT: id = "comedero_%d" % int(c["food"] > 0.0)
-	elif p == HerdSystem.WATER_SPOT: id = "bebedero_%d" % int(c["water"] > 0.0)
-	elif HerdSystem.is_fence(p):
-		var last := HerdSystem.SIZE - 1
-		var corner := [Vector2i(0, 0), Vector2i(last, 0), Vector2i(last, last), Vector2i(0, last)].find(p)
-		id = "fence_c%d" % corner if corner >= 0 else "fence_x" if p.y == 0 or p.y == last else "fence_y"
+	var id := _corral_sprite(p, c)
 	if id == "": return
 	var s := Art.sprite(id)
 	_place(ch, s, Iso.center(t))
 	if p == HerdSystem.FOOD_SPOT or p == HerdSystem.WATER_SPOT: troughs[t] = s
+
+func _corral_sprite(p: Vector2i, c: Dictionary) -> String:
+	if p == HerdSystem.FOOD_SPOT: return "comedero_%d" % int(c["food"] > 0.0)
+	if p == HerdSystem.WATER_SPOT: return "bebedero_%d" % int(c["water"] > 0.0)
+	if not HerdSystem.is_fence(p, c["gate"]): return ""
+	var last := HerdSystem.SIZE - 1
+	var corner := [Vector2i(0, 0), Vector2i(last, 0), Vector2i(last, last), Vector2i(0, last)].find(p)
+	return "fence_c%d" % corner if corner >= 0 else "fence_x" if p.y == 0 or p.y == last else "fence_y"
 
 func _refresh_troughs() -> void:
 	for t: Vector2i in troughs.keys():
@@ -374,6 +374,8 @@ func _on_path_changed(t: Vector2i) -> void:
 	_on_object_changed(t)
 
 func _reload_area(r: Rect2i) -> void:
+	for t: Vector2i in troughs.keys():
+		if r.has_point(t): troughs.erase(t)
 	for c: Vector2i in chunks.keys():
 		if r.intersects(Rect2i(c * Game.world.chunk_size, Vector2i.ONE * Game.world.chunk_size)):
 			_unload_chunk(c)
@@ -480,11 +482,31 @@ func show_cursor(t: Vector2i, color: int) -> void:
 	cursor.position = Iso.center(t)
 	cursor.region_rect = Rect2(color * ATLAS_W, (ROW_SOIL + 1) * ATLAS_H, ATLAS_W, ATLAS_H)
 
-## Sombra verde o roja de lo que se va a construir.
-func show_footprint(r: Rect2i, fits: bool) -> void:
-	_footprint.visible = r.has_area()
-	if not r.has_area(): return
+## Corral transparente mientras se elige dónde va: suelo verde o rojo, cerca y puerta en amarillo.
+func show_ghost(at: Vector2i, gate: Array, fits: bool) -> void:
+	hide_ghost()
+	_ghost = Node2D.new()
+	_ghost.z_index = 4
+	add_child(_ghost)
+	_ghost_floor(Rect2i(at, Vector2i.ONE * HerdSystem.SIZE), Color(0.6, 0.95, 0.4, 0.5) if fits else Color(0.9, 0.25, 0.2, 0.5))
+	for g: Vector2i in gate: _ghost_floor(Rect2i(at + g, Vector2i.ONE), Color(1.0, 0.85, 0.3, 0.9))
+	for y in HerdSystem.SIZE:
+		for x in HerdSystem.SIZE:
+			var id := _corral_sprite(Vector2i(x, y), {"gate": gate, "food": 0.0, "water": 0.0})
+			if id == "": continue
+			var s := Art.sprite(id)
+			s.position = Iso.center(at + Vector2i(x, y))
+			s.modulate.a = 0.75
+			_ghost.add_child(s)
+
+func hide_ghost() -> void:
+	if _ghost != null: _ghost.queue_free()
+	_ghost = null
+
+func _ghost_floor(r: Rect2i, color: Color) -> void:
+	var p := Polygon2D.new()
 	var a := Vector2(r.position)
 	var b := Vector2(r.end)
-	_footprint.polygon = PackedVector2Array([Iso.to_world(a), Iso.to_world(Vector2(b.x, a.y)), Iso.to_world(b), Iso.to_world(Vector2(a.x, b.y))])
-	_footprint.color = Color(0.6, 0.95, 0.4, 0.45) if fits else Color(0.9, 0.25, 0.2, 0.45)
+	p.polygon = PackedVector2Array([Iso.to_world(a), Iso.to_world(Vector2(b.x, a.y)), Iso.to_world(b), Iso.to_world(Vector2(a.x, b.y))])
+	p.color = color
+	_ghost.add_child(p)

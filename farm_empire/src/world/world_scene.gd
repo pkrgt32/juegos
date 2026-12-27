@@ -37,6 +37,12 @@ func _ready() -> void:
 	add_child(_tint)
 	Events.item_popup.connect(_popup)
 	Events.herd_changed.connect(_update_herd)
+	# Al mover un corral o cambiar de corral, los animales aparecen en su nuevo sitio.
+	Events.corral_changed.connect(func(_r: Rect2i) -> void:
+		_visit = {}
+		for n: AnimalNode in herd.values(): n.queue_free()
+		herd.clear()
+		_update_herd())
 	camera.reset_smoothing()
 	camera.force_update_scroll()
 	view.load_visible_now()
@@ -130,7 +136,7 @@ func interactables() -> Array[Dictionary]:
 		for x in range(-2, 3):
 			var t := here + Vector2i(x, y)
 			var d := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(player.tpos)
-			if Game.herd.tile_at.has(t): _offer(found, "corral", str(Game.herd.tile_at[t]), "Corral", d)
+			if Game.herd.tile_at.has(t): _offer(found, "corral", str(Game.herd.tile_at[t]), Game.herd.corral_name(Game.herd.tile_at[t]), d)
 			elif Game.world.structure_at.has(t):
 				var w := structure_action(Game.world.structure_at[t])
 				if not w.is_empty(): _offer(found, w["kind"], w["id"], w["name"], d)
@@ -154,18 +160,17 @@ func structure_action(index: int) -> Dictionary:
 
 ## Tocar un vecino o un edificio con uso camina hasta él y lo abre. Devuelve false si ahí no hay ninguno.
 func visit(at: Vector2) -> bool:
-	if Game.tools.equipped != "kit_corral":
-		for t: Vector2i in view.troughs:
-			if at.distance_to(Iso.center(t) - Vector2(0, 4)) < 11.0:
-				_start_visit({"kind": "trough", "id": var_to_str(t)}, Vector2(t) + Vector2(0.5, 0.5), 1.6)
-				return true
-		for id: int in herd:
-			var n := herd[id]
-			if at.distance_to(n.position - Vector2(0, n.height() * 0.4)) < maxf(12.0, n.height() * 0.55):
-				_start_visit({"kind": "animal", "id": str(id)}, n.tpos, 1.6)
-				n.called = true
-				Sfx.play(n.animal.species)
-				return true
+	for t: Vector2i in view.troughs:
+		if at.distance_to(Iso.center(t) - Vector2(0, 4)) < 11.0:
+			_start_visit({"kind": "trough", "id": var_to_str(t)}, Vector2(t) + Vector2(0.5, 0.5), 1.6)
+			return true
+	for id: int in herd:
+		var n := herd[id]
+		if at.distance_to(n.position - Vector2(0, n.height() * 0.4)) < maxf(12.0, n.height() * 0.55):
+			_start_visit({"kind": "animal", "id": str(id)}, n.tpos, 1.6)
+			n.called = true
+			Sfx.play(n.animal.species)
+			return true
 	for id: String in npcs:
 		var n := npcs[id]
 		if n.is_available() and at.distance_to(n.position + Vector2(0, -15)) < 17.0:

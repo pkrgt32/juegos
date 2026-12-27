@@ -6,7 +6,7 @@ const SPEED := 6.0
 const REACH := 2.3
 const SWING := 0.26
 ## Con esto en la mano se trabaja justo la casilla señalada, sin ajustar a la de al lado.
-const EXACT: Array[String] = ["azadon", "camino", "kit_corral"]
+const EXACT: Array[String] = ["azadon", "camino"]
 
 ## El jugador tomó el control con el joystick.
 signal steered
@@ -37,9 +37,9 @@ func _ready() -> void:
 	pose(0)
 	_hold_tool()
 
-## Al empezar a apretar se decide si el trazo pone o quita camino.
+## Al empezar a apretar se decide si el trazo pone o quita.
 func _set_holding(v: bool) -> void:
-	if v and not holding: Game.tools.path_mode = not Game.land.is_path(target())
+	if v and not holding: Game.tools.begin_stroke(target())
 	holding = v
 
 func input_dir() -> Vector2:
@@ -89,9 +89,7 @@ func _process(delta: float) -> void:
 		if holding and queue.is_empty(): use_tool()
 	if _busy <= 0.0: _hold_tool()
 	var t := Iso.cell(walk_goal) if walk_goal != Vector2.INF else target()
-	var color := _cursor_color(t)
-	view.show_cursor(t, color)
-	view.show_footprint(HerdSystem.footprint(t) if Game.tools.equipped == "kit_corral" else Rect2i(), color == 2)
+	view.show_cursor(t, _cursor_color(t))
 
 func _work_queue(delta: float) -> void:
 	var t := queue[0]
@@ -144,7 +142,7 @@ func stepped() -> void: Sfx.play("paso")
 ## Tocar una casilla la trabaja, caminando hasta ella si hace falta. Tocar otro lugar camina hacia allá.
 func tap(world_pos: Vector2) -> void:
 	var tp := Iso.to_tile(world_pos)
-	if queue.is_empty(): Game.tools.path_mode = not Game.land.is_path(Iso.cell(tp))
+	if queue.is_empty(): Game.tools.begin_stroke(Iso.cell(tp))
 	var t := _snap(tp)
 	# El dedo va al dibujo, no a su base: una roca gana siempre; un árbol, si detrás no hay trabajo.
 	var under := view.object_under(world_pos, can_work(t))
@@ -245,9 +243,8 @@ func _cursor_color(t: Vector2i) -> int:
 	var dead := ft != null and ft.is_dead()
 	if dead and id in ["azadon", "hoz", "mano"]: return 2
 	match id:
-		"camino": return 2 if Game.land.can_edit_path(t) and Game.land.is_path(t) != Game.tools.path_mode else 0
-		"kit_corral": return 2 if Game.herd.why_not_place(t) == "" else 1
-		"azadon": return 2 if Game.farm.can_till(t) else 0
+		"camino": return 2 if Game.land.can_edit_path(t) and Game.land.is_path(t) != Game.tools.adding else 0
+		"azadon": return 2 if (Game.farm.can_till(t) if Game.tools.adding else ft != null and ft.crop == "") else 0
 		"regadera":
 			if ToolSystem.is_water_source(t): return 2 if Game.tools.can_water < Game.tools.can_capacity() else 0
 			return 2 if ft != null and ft.water <= 0.9 else 0

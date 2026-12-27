@@ -15,6 +15,11 @@
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
 
+## 0.2.1: corrales a tu gusto
+- Modo de colocar: arrastrar el corral, tocar la cerca para elegir la puerta, girar y confirmar. Sirve para corrales nuevos y para mover los que ya hay, con sus animales.
+- Cada corral admite un solo tipo de animal, y se puede pasar un animal a otro corral.
+- El azadón también quita el arado de la tierra vacía; la tierra recuerda su fertilidad.
+
 ## 0.2.0: Fase 5, animales y genética
 - Corral de 6 x 6 que se arma en terreno propio, con cerca, entrada, comedero y bebedero.
 - Gallinas, ovejas, cerdos y vacas: individuos con edad, peso, salud, hambre, sed y enfermedad. Dan huevo, lana y leche, o se venden por peso.

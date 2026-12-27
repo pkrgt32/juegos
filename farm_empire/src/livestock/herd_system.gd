@@ -9,11 +9,11 @@ const FOOD_MAX := 80.0
 const WATER_MAX := 80.0
 const FOOD_SPOT := Vector2i(1, 1)
 const WATER_SPOT := Vector2i(4, 1)
-## Abertura en el lado que mira al frente.
+## Puerta de dos casillas; el jugador puede ponerla en cualquier parte de la cerca.
 const GATE: Array[Vector2i] = [Vector2i(2, 5), Vector2i(3, 5)]
 const NAMES: Array[String] = ["Luna", "Canela", "Nube", "Pinta", "Coco", "Trufa", "Miel", "Lola", "Bruno", "Chispa", "Pancho", "Rayo", "Perla", "Tina", "Max", "Flor", "Sol", "Mora", "Tito", "Estrella", "Duque", "Nieve", "Pepa", "Simón"]
 
-## Cada corral: {"at": Vector2i, "food": float, "water": float}. null si se quitó.
+## Cada corral: {"at": Vector2i, "gate": [casilla, casilla], "food": float, "water": float}. null si se quitó.
 var corrals: Array = []
 var animals: Dictionary[int, Animal] = {}
 ## Los que Fermín ofrece hoy.
@@ -36,18 +36,31 @@ func new_game() -> void:
 
 func rect(i: int) -> Rect2i: return Rect2i(corrals[i]["at"], Vector2i.ONE * SIZE)
 
-static func is_fence(local: Vector2i) -> bool:
-	return (local.x == 0 or local.y == 0 or local.x == SIZE - 1 or local.y == SIZE - 1) and not local in GATE
+static func is_border(p: Vector2i) -> bool: return p.x == 0 or p.y == 0 or p.x == SIZE - 1 or p.y == SIZE - 1
+static func is_fence(p: Vector2i, gate: Array) -> bool: return is_border(p) and not p in gate
+
+## Puerta que empieza en esa casilla de la cerca; [] si es esquina o no es cerca.
+static func gate_from(p: Vector2i) -> Array[Vector2i]:
+	var last := SIZE - 1
+	if not Rect2i(0, 0, SIZE, SIZE).has_point(p) or not is_border(p) or (p.x in [0, last] and p.y in [0, last]): return []
+	var along := Vector2i(0, 1) if p.x in [0, last] else Vector2i(1, 0)
+	var first := p if maxi(p.x * along.x, p.y * along.y) < last - 1 else p - along
+	return [first, first + along]
+
+static func outside(p: Vector2i) -> Vector2i:
+	var last := SIZE - 1
+	return p + (Vector2i(-1, 0) if p.x == 0 else Vector2i(1, 0) if p.x == last else Vector2i(0, -1) if p.y == 0 else Vector2i(0, 1))
 
 func is_solid(t: Vector2i) -> bool:
 	if not tile_at.has(t): return false
 	var local: Vector2i = t - corrals[tile_at[t]]["at"]
-	return is_fence(local) or local == FOOD_SPOT or local == WATER_SPOT
+	return is_fence(local, corrals[tile_at[t]]["gate"]) or local == FOOD_SPOT or local == WATER_SPOT
 
 static func footprint(center: Vector2i) -> Rect2i: return Rect2i(center - Vector2i.ONE * 3, Vector2i.ONE * SIZE)
 
 ## Por qué no cabe un corral aquí, o "" si cabe.
-func why_not_place(center: Vector2i) -> String:
+## skip: corral que se está moviendo, que no se estorba a sí mismo.
+func why_not_place(center: Vector2i, gate: Array = GATE, skip := -1) -> String:
 	var r := footprint(center)
 	var parcel := Game.land.parcel_at(center)
 	if not Game.land.owned.has(parcel): return "Solo puedes ponerlo en tu terreno"
@@ -56,25 +69,39 @@ func why_not_place(center: Vector2i) -> String:
 		for x in range(r.position.x, r.end.x):
 			var t := Vector2i(x, y)
 			if Game.farm.tiles.has(t): return "Ahí hay tierra arada: quítala con la pala"
-			if tile_at.has(t): return "Ahí ya hay un corral"
+			if tile_at.get(t, skip) != skip: return "Ahí ya hay un corral"
 			if not Game.world.is_arable(t) or t == Game.land.sign_tile(parcel): return "Ahí no cabe: estorba un edificio, camino o agua"
 			var o := Game.world.object_at(t)
 			if o != "" and not Data.objects[o].get("soft", false): return "Estorba: " + str(Data.objects[o]["name"]) + ". Quítalo primero"
-	for g in GATE:
-		if Game.world.is_solid(r.position + g + Vector2i(0, 1)): return "La entrada quedaría tapada"
+	for g: Vector2i in gate:
+		var t := r.position + outside(g)
+		if Game.world.is_solid(t) and tile_at.get(t, -2) != skip: return "La puerta quedaría tapada"
 	return ""
 
-func place(center: Vector2i) -> bool:
-	if why_not_place(center) != "": return false
-	var r := footprint(center)
-	corrals.append({"at": r.position, "food": 0.0, "water": 0.0})
+func place(center: Vector2i, gate: Array = GATE) -> bool:
+	if why_not_place(center, gate) != "": return false
+	corrals.append({"at": Vector2i.ZERO, "gate": [], "food": 0.0, "water": 0.0})
+	_settle(corrals.size() - 1, center, gate)
+	Events.deed.emit("corral", 1)
+	return true
+
+## Lo cambia de sitio o de puerta, con sus animales, comida y agua.
+func move(i: int, center: Vector2i, gate: Array) -> bool:
+	if why_not_place(center, gate, i) != "": return false
+	var before := rect(i)
+	_settle(i, center, gate)
+	Events.corral_changed.emit(before)
+	return true
+
+func _settle(i: int, center: Vector2i, gate: Array) -> void:
+	corrals[i]["at"] = footprint(center).position
+	corrals[i]["gate"] = Array(gate)
 	_index_tiles()
+	var r := rect(i)
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			if Game.world.natural_object(Vector2i(x, y)) != "": Game.world.removed[Vector2i(x, y)] = Game.clock.absolute_hour()
 	Events.corral_changed.emit(r)
-	Events.deed.emit("corral", 1)
-	return true
 
 ## Solo se quita vacío; el corral vuelve a la mochila.
 func remove_corral(i: int) -> bool:
@@ -110,11 +137,38 @@ func room(i: int) -> int:
 	for a in members(i): n -= int(a.info()["space"])
 	return n
 
-## Primer corral donde cabe la especie, o -1.
+## Especies que hay en el corral. Solo se admite una; las partidas viejas pueden traer mezcla.
+func kinds(i: int) -> Array[String]:
+	var out: Array[String] = []
+	for a in members(i):
+		if not a.species in out: out.append(a.species)
+	return out
+
+func corral_name(i: int) -> String:
+	var k := kinds(i)
+	return "Corral vacío" if k.is_empty() else "Corral de " + str(Data.animals[k[0]]["name"]).to_lower() if k.size() == 1 else "Corral mezclado"
+
+## Un corral vacío admite cualquier especie; uno ocupado, solo la suya.
+func admits(i: int, species: String) -> bool:
+	if corrals[i] == null or room(i) < int(Data.animals[species]["space"]): return false
+	var k := kinds(i)
+	return k.is_empty() or (k.size() == 1 and k[0] == species)
+
+func transfer(a: Animal, i: int) -> bool:
+	if i == a.corral or not admits(i, a.species): return false
+	a.corral = i
+	Events.corral_changed.emit(rect(i))
+	Events.herd_changed.emit()
+	return true
+
+## Corral donde cabe la especie: primero uno que ya sea suyo, luego uno vacío. -1 si no hay.
 func corral_for(species: String) -> int:
+	var empty := -1
 	for i in corrals.size():
-		if corrals[i] != null and room(i) >= int(Data.animals[species]["space"]): return i
-	return -1
+		if not admits(i, species): continue
+		if not kinds(i).is_empty(): return i
+		if empty < 0: empty = i
+	return empty
 
 # --- cuidado ---
 
@@ -342,6 +396,8 @@ func to_save() -> Dictionary:
 
 func from_save(d: Dictionary) -> void:
 	corrals = d.get("corrals", []).duplicate(true)
+	for c: Variant in corrals:
+		if c != null and not c.has("gate"): c["gate"] = Array(GATE)
 	next_id = d.get("next", 1)
 	interest.assign(d.get("interest", {}))
 	animals.clear()

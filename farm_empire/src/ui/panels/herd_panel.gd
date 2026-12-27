@@ -5,6 +5,7 @@ extends GamePanel
 var corral := -1
 var animal: Animal
 var mating := false
+var moving := false
 
 func _init(corral_ := -1, animal_id := 0) -> void:
 	corral = corral_
@@ -14,9 +15,11 @@ func _init(corral_ := -1, animal_id := 0) -> void:
 	super("Corral")
 
 func build() -> void:
+	if Game.herd.corrals[corral] != null: (header.get_child(0) as Label).text = Game.herd.corral_name(corral)
 	if Game.herd.corrals[corral] == null: close()
 	elif animal == null: _corral()
 	elif mating: _mates()
+	elif moving: _homes()
 	else: _animal()
 
 static func portrait(a: Animal, s := 84) -> TextureRect:
@@ -60,7 +63,11 @@ func _corral() -> void:
 	if not ready.is_empty(): top.add_child(UiKit.button("Recoger todo (%d)" % ready.size(), func() -> void:
 		for a: Animal in ready: take(a)
 		rebuild(), true))
+	top.add_child(UiKit.button("Mover corral o puerta", func() -> void:
+		close()
+		Events.edit_corral.emit(corral)))
 	content.add_child(top)
+	if Game.herd.kinds(corral).size() > 1: content.add_child(UiKit.label("Hay varios tipos juntos. Toca Ver y luego Otro corral para separarlos.", 27, UiKit.RED))
 	var v := UiKit.column(8)
 	content.add_child(UiKit.scroll(v))
 	for a in list: v.add_child(_row(a, a.status(), "Ver", func() -> void:
@@ -129,7 +136,31 @@ func _animal() -> void:
 	if a.is_adult(): row.add_child(UiKit.button("Cruzar", func() -> void:
 		mating = true
 		rebuild(), true, "corazon"))
+	row.add_child(UiKit.button("Otro corral", func() -> void:
+		moving = true
+		rebuild()))
 	content.add_child(row)
+
+func _homes() -> void:
+	content.add_child(UiKit.label("¿A qué corral pasa %s? Cada corral es para un solo tipo de animal." % animal.name, 27))
+	var v := UiKit.column(8)
+	content.add_child(UiKit.scroll(v))
+	for i in Game.herd.corrals.size():
+		if not Game.herd.admits(i, animal.species) or i == corral: continue
+		var r := UiKit.row(14)
+		r.add_child(UiKit.icon("kit_corral", 48))
+		r.add_child(UiKit.grow(UiKit.label("%d. %s · espacio libre %d" % [i + 1, Game.herd.corral_name(i), Game.herd.room(i)], 40)))
+		r.add_child(UiKit.button("Pasar aquí", func() -> void:
+			Game.herd.transfer(animal, i)
+			Sfx.play(animal.species)
+			corral = i
+			moving = false
+			rebuild(), true))
+		v.add_child(UiKit.inset(r))
+	if v.get_child_count() == 0: v.add_child(UiKit.label("No hay otro corral vacío o de %s con espacio. Fermín vende corrales." % str(animal.info()["name"]).to_lower(), 27))
+	content.add_child(UiKit.button("Volver", func() -> void:
+		moving = false
+		rebuild()))
 
 func _name(id: int) -> String: return Game.herd.animals[id].name if Game.herd.animals.has(id) else "vendido"
 

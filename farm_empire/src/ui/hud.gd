@@ -30,6 +30,11 @@ var _needs_dirty := true
 var _toasts: VBoxContainer
 var _near: Array[Dictionary] = []
 var _root: Control
+## Colocando un corral: {index (-1 = nuevo), center, gate, drag}. Vacío si no se está colocando.
+var _build := {}
+var _build_box: Control
+var _build_text: Label
+var _build_ok: Button
 var _taps: Control
 
 func _ready() -> void:
@@ -47,9 +52,14 @@ func _ready() -> void:
 	add_child(_root)
 	_build_controls()
 	_build_info()
+	_build_placer()
 	resized.connect(_layout)
 	Events.money_changed.connect(func(_m: int) -> void: _refresh())
-	Events.tool_changed.connect(func(_t: String) -> void: _refresh())
+	Events.tool_changed.connect(func(t: String) -> void:
+		_refresh()
+		if t == "kit_corral": start_build(-1)
+		else: end_build())
+	Events.edit_corral.connect(start_build)
 	Events.inventory_changed.connect(_refresh)
 	Events.quest_changed.connect(_refresh)
 	Events.weather_changed.connect(func(_w: String) -> void:
@@ -149,6 +159,86 @@ func _build_info() -> void:
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toasts)
 
+func _build_placer() -> void:
+	var v := UiKit.column(8)
+	_build_text = UiKit.hud_label("", 27)
+	_build_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_build_text)
+	var r := UiKit.row(12)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_child(UiKit.button("Cancelar", func() -> void:
+		if _build["index"] < 0: Game.tools.equip("azadon")
+		end_build()))
+	r.add_child(UiKit.button("Girar puerta", _turn_gate))
+	_build_ok = UiKit.button("Poner aquí", _confirm_build, true)
+	r.add_child(_build_ok)
+	v.add_child(r)
+	_build_box = _tag(v)
+	_build_box.visible = false
+
+func start_build(index: int) -> void:
+	var at: Vector2i = Iso.cell(world.player.tpos) if index < 0 else Game.herd.corrals[index]["at"] + Vector2i.ONE * 3
+	var gate: Array = Array(HerdSystem.GATE) if index < 0 else Game.herd.corrals[index]["gate"]
+	world.player.cancel()
+	_build = {"index": index, "center": at, "gate": gate, "drag": null}
+	_show_build()
+
+func end_build() -> void:
+	if _build.is_empty(): return
+	_build = {}
+	world.view.hide_ghost()
+	_show_build()
+
+func _show_build() -> void:
+	var on := not _build.is_empty()
+	_build_box.visible = on
+	_bar.visible = not on
+	use_button.visible = not on
+	if not on: return
+	var no := Game.herd.why_not_place(_build["center"], _build["gate"], _build["index"])
+	_build_ok.disabled = no != ""
+	_build_text.text = no if no != "" else "Arrastra el corral. Toca la cerca para poner ahí la puerta."
+	world.view.show_ghost(HerdSystem.footprint(_build["center"]).position, _build["gate"], no == "")
+
+## La puerta pasa al centro del siguiente lado.
+func _turn_gate() -> void:
+	var last := HerdSystem.SIZE - 1
+	var sides: Array[Vector2i] = [Vector2i(2, last), Vector2i(last, 2), Vector2i(2, 0), Vector2i(0, 2)]
+	var g: Vector2i = _build["gate"][0]
+	var now := 0 if g.y == last else 1 if g.x == last else 2 if g.y == 0 else 3
+	_build["gate"] = HerdSystem.gate_from(sides[(now + 1) % 4])
+	_show_build()
+
+func _confirm_build() -> void:
+	var b := _build
+	if b.is_empty(): return
+	if b["index"] >= 0: Game.herd.move(b["index"], b["center"], b["gate"])
+	elif Game.herd.place(b["center"], b["gate"]):
+		Game.inventory.remove("kit_corral", 1)
+		Game.tools.equip("mano", false)
+		toast("¡Corral listo! Toca el comedero y el bebedero para llenarlos", "kit_corral")
+	Sfx.play("caida")
+	end_build()
+
+func _build_tap(e: InputEvent, at: Vector2) -> void:
+	var t := Iso.cell(Iso.to_tile(at))
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_build["drag"] = null
+		if not e.pressed: return
+		var p: Vector2i = t - HerdSystem.footprint(_build["center"]).position
+		var gate := HerdSystem.gate_from(p)
+		if not gate.is_empty():
+			_build["gate"] = gate
+			Sfx.play("clic")
+		else:
+			# Dentro: se arrastra desde donde se tocó. Fuera: salta hasta ahí.
+			if not Rect2i(0, 0, HerdSystem.SIZE, HerdSystem.SIZE).has_point(p): _build["center"] = t
+			_build["drag"] = t - _build["center"]
+		_show_build()
+	elif e is InputEventMouseMotion and _build["drag"] != null and e.button_mask & MOUSE_BUTTON_MASK_LEFT and t - _build["drag"] != _build["center"]:
+		_build["center"] = t - _build["drag"]
+		_show_build()
+
 func _layout() -> void:
 	var m := UiKit.safe_margins(self)
 	var a := Vector2(m.x + 20, m.y + 16)
@@ -181,6 +271,8 @@ func _arrange() -> void:
 	_info_box.position = Vector2(date.position.x, y)
 	_bar.reset_size()
 	_bar.position = Vector2((size.x - _bar.size.x) * 0.5, size.y - _bar.size.y - 12)
+	_build_box.reset_size()
+	_build_box.position = Vector2((size.x - _build_box.size.x) * 0.5, size.y - _build_box.size.y - 12)
 	_toasts.reset_size()
 	_toasts.position = Vector2((size.x - _toasts.size.x) * 0.5, 116 if _root.visible else size.y - _toasts.size.y - 8)
 
@@ -188,14 +280,14 @@ func _process(_delta: float) -> void:
 	if world == null: return
 	_taps.mouse_filter = Control.MOUSE_FILTER_STOP if _root.visible else Control.MOUSE_FILTER_IGNORE
 	world.player.stick = stick.value
-	world.player.holding = use_button.held or Input.is_physical_key_pressed(KEY_SPACE)
+	world.player.holding = use_button.held or (_build.is_empty() and Input.is_physical_key_pressed(KEY_SPACE))
 	_time.text = "%02d:%02d" % [Game.clock.hour(), Game.clock.minute() / 10 * 10]
 	_date.text = "%s\n%s %d · Año %d" % [Game.weather.display_name() + (": riega sola" if Game.weather.is_raining() else ""), Game.clock.season_name(), Game.clock.day_of_season(), Game.clock.year()]
 	_speed.caption = "x%d" % Game.clock.speed
 	_near = world.interactables()
 	for i in 3:
 		var b := talk_buttons[i]
-		b.visible = i < _near.size()
+		b.visible = i < _near.size() and _build.is_empty()
 		if b.visible:
 			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
@@ -287,6 +379,9 @@ func _do(what: Dictionary) -> void:
 func _on_world_tap(e: InputEvent) -> void:
 	if world == null: return
 	var at: Vector2 = world.get_canvas_transform().affine_inverse() * (e as InputEventMouse).global_position if e is InputEventMouse else Vector2.ZERO
+	if not _build.is_empty():
+		_build_tap(e, at)
+		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		if not world.visit(at): world.player.tap(at)
 	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: world.player.paint(at)

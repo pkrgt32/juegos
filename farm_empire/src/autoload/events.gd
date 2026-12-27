@@ -12,6 +12,8 @@ signal land_changed(parcel_id: String)
 signal path_changed(tile: Vector2i)
 signal corral_changed(area: Rect2i)
 signal herd_changed
+## Pide a la interfaz mover un corral o su puerta.
+signal edit_corral(index: int)
 signal inventory_changed
 signal money_changed(money: int)
 signal market_changed

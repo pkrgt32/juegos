@@ -15,8 +15,8 @@ var levels: Dictionary[String, int] = {}
 var can_water := 0
 ## Lo que se usó en el último golpe (puede no ser lo equipado): se dibuja en la mano.
 var last_used := "azadon"
-## Lo que hace la herramienta Camino en este trazo: poner o quitar.
-var path_mode := true
+## Camino y azadón ponen o quitan según la primera casilla del trazo.
+var adding := true
 var _hits: Dictionary[Vector2i, int] = {}
 
 func _init() -> void: Events.inventory_changed.connect(sync_bar)
@@ -80,6 +80,10 @@ func sync_bar() -> void:
 		if i < 0: return
 		if not id in bar: bar[i] = id
 
+func begin_stroke(t: Vector2i) -> void:
+	var ft := Game.farm.get_tile(t)
+	adding = not Game.land.is_path(t) if equipped == "camino" else ft == null or ft.crop != ""
+
 func refill() -> bool:
 	if can_water >= can_capacity(): return false
 	can_water = can_capacity()
@@ -137,10 +141,13 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 		return _hit(t, obj, id) if Game.land.can_clear(t) else _res(false, Game.land.why_not_clear(t))
 	match id:
 		"azadon":
-			if farm.till(t):
+			if not adding and ft != null and ft.crop == "":
+				farm.untill(t)
+				return _done("untill", "azada")
+			if adding and farm.till(t):
 				if obj != "": _drop(t, obj)
 				return _done("till", "azada")
-			if ft != null: return _res(false, "Esta tierra ya está arada")
+			if ft != null: return _res(false, "Aquí hay un cultivo. Si lo quieres quitar, usa la pala" if ft.crop != "" else "")
 			if not Game.land.is_owned(t): return _res(false, "Este terreno no es tuyo")
 			if Game.herd.tile_at.has(t): return _res(false, "Aquí está el corral")
 			if Game.land.is_path(t): return _res(false, "Esto es camino. Para cultivar aquí, quítalo con la herramienta Camino")
@@ -160,7 +167,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 				return _done("weed", "cosecha")
 			return _res(false, "Aquí no hay nada que cortar")
 		"camino":
-			if Game.land.set_path(t, path_mode): return _done("path", "azada")
+			if Game.land.set_path(t, adding): return _done("path", "azada")
 			if not Game.land.is_owned(t): return _res(false, "Este terreno no es tuyo")
 			return _res(false, "Ahí hay tierra arada: quítala con la pala" if ft != null else "" if Game.land.can_edit_path(t) else "Ahí no se puede poner camino")
 		"pala":
@@ -183,13 +190,7 @@ func _use_item(id: String, t: Vector2i) -> Dictionary:
 		equip("mano", false)
 		return _res(false, "Ya no te queda")
 	if id == "kit_corral":
-		var no := Game.herd.why_not_place(t)
-		if no != "": return _res(false, no)
-		Game.inventory.remove(id, 1)
-		equip("mano", false)
-		Game.herd.place(t)
-		Events.toast.emit("¡Corral listo! Toca el comedero y el bebedero para llenarlos", "kit_corral")
-		return _done("build", "caida")
+		return _res(false, "Toca el corral en la barra para colocarlo")
 	var farm := Game.farm
 	var ft := farm.get_tile(t)
 	if ft != null and ft.is_ripe(): return _harvest(t)

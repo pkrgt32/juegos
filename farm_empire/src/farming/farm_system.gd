@@ -15,7 +15,12 @@ const SEASON_HEAT := [1.0, 1.35, 0.9, 0.6]
 
 var tiles: Dictionary[Vector2i, FarmTile] = {}
 
-func new_game() -> void: tiles.clear()
+## Fertilidad de la tierra que dejó de estar arada: quitar y volver a arar no la renueva.
+var fallow: Dictionary[Vector2i, float] = {}
+
+func new_game() -> void:
+	tiles.clear()
+	fallow.clear()
 
 func get_tile(t: Vector2i) -> FarmTile: return tiles.get(t)
 
@@ -30,13 +35,16 @@ func till(t: Vector2i) -> bool:
 	if not can_till(t): return false
 	if Game.world.object_at(t) != "": Game.world.remove_object(t)
 	var ft := FarmTile.new()
-	ft.fertility = float(Data.parcels[Game.land.parcel_at(t)]["fertility"])
+	ft.fertility = float(fallow.get(t, Data.parcels[Game.land.parcel_at(t)]["fertility"]))
+	fallow.erase(t)
 	if Game.weather.is_raining(): ft.water = 1.0
 	tiles[t] = ft
 	_changed(t)
 	return true
 
 func untill(t: Vector2i) -> void:
+	if not tiles.has(t): return
+	fallow[t] = tiles[t].fertility
 	tiles.erase(t)
 	_changed(t)
 	if Game.land.is_path(t): Events.path_changed.emit(t)
@@ -189,7 +197,7 @@ func clear_rect(r: Rect2i) -> void:
 func describe(t: Vector2i) -> String:
 	var ft := get_tile(t)
 	if ft == null: return ""
-	var s := "Tierra lista: siembra algo"
+	var s := "Tierra lista: siembra algo\n(azadón: quitar el arado)"
 	if ft.is_dead(): s = "Cultivo marchito: siembra encima o quítalo"
 	elif ft.crop != "":
 		s = "%s %s" % [Data.crops[ft.crop]["name"], "listo" if ft.is_ripe() else "%d%%" % int(ft.growth * 100)]
@@ -204,10 +212,11 @@ func _changed(t: Vector2i) -> void: Events.tile_changed.emit(t)
 func to_save() -> Dictionary:
 	var d := {}
 	for t: Vector2i in tiles: d[t] = tiles[t].to_dict()
-	return {"tiles": d, "weeds_v": 2}
+	return {"tiles": d, "weeds_v": 2, "fallow": fallow}
 
 func from_save(d: Dictionary) -> void:
 	tiles.clear()
+	fallow.assign(d.get("fallow", {}))
 	var saved: Dictionary = d.get("tiles", {})
 	for t: Vector2i in saved:
 		tiles[t] = FarmTile.from_dict(saved[t])
