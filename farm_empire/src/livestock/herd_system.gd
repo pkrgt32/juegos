@@ -148,24 +148,50 @@ func corral_name(i: int) -> String:
 	var k := kinds(i)
 	return "Corral vacío" if k.is_empty() else "Corral de " + str(Data.animals[k[0]]["name"]).to_lower() if k.size() == 1 else "Corral mezclado"
 
+## Nació en ese corral: los hijos se quedan con su familia y no cuentan para el límite de machos.
+func is_son(a: Animal) -> bool: return a.born == a.corral
+
+## Hay un macho traído de fuera.
+func has_male(i: int) -> bool: return members(i).any(func(a: Animal) -> bool: return a.sex == "m" and not is_son(a))
+
+## El macho traído de fuera que manda en el corral: el adulto de más edad. null si no hay.
+func stud(i: int, species: String) -> Animal:
+	var best: Animal = null
+	for a: Animal in animals.values():
+		if a.corral == i and a.species == species and a.sex == "m" and a.is_adult() and not is_son(a) and (best == null or a.age > best.age or (a.age == best.age and a.id < best.id)): best = a
+	return best
+
+## Partidas viejas con varios machos de fuera juntos: los que sobran ni cruzan ni producen hasta que salgan.
+func is_spare(a: Animal) -> bool: return a.sex == "m" and a.is_adult() and not is_son(a) and stud(a.corral, a.species) != a
+
+func detail(a: Animal) -> String: return "sobra: ya hay otro macho" if is_spare(a) else a.status()
+
+## Por qué no cabe un animal más de ese tipo, o "".
+func why_no_home(species: String, sex: String) -> String:
+	if corral_for(species, sex) >= 0: return ""
+	var name_ := str(Data.animals[species]["name"]).to_lower()
+	if sex == "m" and corral_for(species, "h") >= 0: return "Ya hay un macho en tu corral: necesitas otro"
+	return "Necesitas un corral vacío o de %s con espacio" % name_
+
 ## Un corral vacío admite cualquier especie; uno ocupado, solo la suya.
-func admits(i: int, species: String) -> bool:
+func admits(i: int, species: String, sex: String) -> bool:
+	if sex == "m" and has_male(i): return false
 	if corrals[i] == null or room(i) < int(Data.animals[species]["space"]): return false
 	var k := kinds(i)
 	return k.is_empty() or (k.size() == 1 and k[0] == species)
 
 func transfer(a: Animal, i: int) -> bool:
-	if i == a.corral or not admits(i, a.species): return false
+	if i == a.corral or not admits(i, a.species, a.sex): return false
 	a.corral = i
 	Events.corral_changed.emit(rect(i))
 	Events.herd_changed.emit()
 	return true
 
 ## Corral donde cabe la especie: primero uno que ya sea suyo, luego uno vacío. -1 si no hay.
-func corral_for(species: String) -> int:
+func corral_for(species: String, sex: String) -> int:
 	var empty := -1
 	for i in corrals.size():
-		if not admits(i, species): continue
+		if not admits(i, species, sex): continue
 		if not kinds(i).is_empty(): return i
 		if empty < 0: empty = i
 	return empty
@@ -221,7 +247,7 @@ func collect(a: Animal) -> Dictionary:
 # --- compra y venta ---
 
 func buy(a: Animal) -> bool:
-	var i := corral_for(a.species)
+	var i := corral_for(a.species, a.sex)
 	if i < 0 or not a in offers or not Game.pay(price(a)): return false
 	offers.erase(a)
 	_join(a, i)
@@ -230,7 +256,7 @@ func buy(a: Animal) -> bool:
 
 ## Recibe un animal ya pagado en otra parte (subasta).
 func adopt(a: Animal) -> bool:
-	var i := corral_for(a.species)
+	var i := corral_for(a.species, a.sex)
 	if i < 0: return false
 	_join(a, i)
 	Events.deed.emit("buy_animal", 1)
@@ -289,6 +315,7 @@ func why_not_breed(f: Animal, m: Animal) -> String:
 		if not a.is_adult(): return "%s todavía es cría" % a.name
 		if a.sick: return "%s tiene una enfermedad" % a.name
 		if a.health < 0.5 or a.fed < 0.3 or a.watered < 0.3: return "%s necesita comida y cuidados" % a.name
+	if is_spare(m): return "%s no es el macho del corral" % m.name
 	if f.preg > 0: return "%s ya espera cría" % f.name
 	for a: Animal in [f, m]:
 		if a.rest > 0: return "%s descansa %d h más" % [a.name, a.rest]
@@ -338,7 +365,10 @@ func _birth(f: Animal) -> void:
 	var l: Array = f.info()["litter"]
 	var n := clampi(roundi(lerpf(l[0], l[1], f.gene("fertilidad")) + Game.rng.randf_range(-0.5, 0.5)), int(l[0]), int(l[1]))
 	n = mini(n, maxi(1, room(f.corral) / int(f.info()["space"])))
-	for i in n: _join(make_child(f, f.mate), f.corral)
+	for i in n:
+		var child := make_child(f, f.mate)
+		child.born = f.corral
+		_join(child, f.corral)
 	f.mate = {}
 	f.rest = 24
 	Events.toast.emit("¡%s tuvo %s!" % [f.name, "una cría" if n == 1 else "%d crías" % n], "corazon")
@@ -356,6 +386,19 @@ func on_hour(_hour: int) -> void:
 		if c != null and rain: c["water"] = WATER_MAX
 	for a: Animal in animals.values(): _tick(a)
 	if not animals.is_empty(): Events.herd_changed.emit()
+
+## Avance del producto por hora.
+func output_rate(a: Animal) -> float:
+	return (0.7 + 0.6 * a.gene("produccion")) * (1.0 if a.fed > 0.3 and a.watered > 0.3 else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0)
+
+## Horas para el próximo producto del corral, o -1 si nadie está produciendo.
+func next_output(i: int) -> int:
+	var best := -1
+	for a in members(i):
+		if not a.gives_product() or a.ready or is_spare(a): continue
+		var h := maxi(1, ceili((float(a.info()["every"]) - a.timer) / output_rate(a)))
+		if best < 0 or h < best: best = h
+	return best
 
 func _tick(a: Animal) -> void:
 	var c: Dictionary = corrals[a.corral]
@@ -376,8 +419,8 @@ func _tick(a: Animal) -> void:
 	var harm := (0.008 if a.fed <= 0.0 else 0.0) + (0.008 if a.watered <= 0.0 else 0.0) + (0.006 * (1.3 - tough) if a.sick else 0.0)
 	a.health = clampf(a.health - harm if harm > 0.0 else a.health + 0.012, 0.0, 1.0)
 	if not a.sick and Game.rng.randf() < 0.0006 * (1.7 - 1.4 * tough) * (1.0 if ok else 3.0): a.sick = true
-	if a.gives_product() and not a.ready:
-		a.timer += (0.7 + 0.6 * a.gene("produccion")) * (1.0 if ok else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0)
+	if a.gives_product() and not a.ready and not is_spare(a):
+		a.timer += output_rate(a)
 		if a.timer >= float(a.info()["every"]): a.ready = true
 	if a.preg > 0:
 		a.preg -= 1
@@ -409,7 +452,11 @@ func from_save(d: Dictionary) -> void:
 	next_id = d.get("next", 1)
 	interest.assign(d.get("interest", {}))
 	animals.clear()
-	for s: Dictionary in d.get("animals", []): animals[int(s["id"])] = Animal.from_dict(s)
+	for s: Dictionary in d.get("animals", []):
+		var a := Animal.from_dict(s)
+		# Antes no se guardaba dónde nació: las crías de la granja cuentan como hijas de su corral.
+		if not s.has("born") and a.sire > 0: a.born = a.corral
+		animals[int(s["id"])] = a
 	if d.has("offers"):
 		offers.clear()
 		for s: Dictionary in d["offers"]: offers.append(Animal.from_dict(s))

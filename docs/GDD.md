@@ -42,7 +42,7 @@ Además, el terreno pegado a lo propio se compra por ampliaciones; cada una cues
 ## Ganadería
 - **Individuo:** edad, peso, salud, comida, agua, enfermedad y dos copias por gen (tamaño, producción, fertilidad, resistencia y color).
 - **Cría:** toma una copia al azar de cada progenitor, con mutación pequeña. Los parientes dan crías menos fértiles y resistentes. El dorado solo se ve con dos copias y vale 80% más.
-- **Corral:** 12 de espacio (gallina 1, oveja y cerdo 2, vaca 3). La lluvia llena el bebedero.
+- **Corral:** 12 de espacio (gallina 1, oveja y cerdo 2, vaca 3). La lluvia llena el bebedero. Un solo macho traído de fuera; los hijos nacidos ahí se quedan.
 - **Descuido:** primero avisa, luego baja la salud; un animal aguanta varios días sin comida ni agua.
 
 ## Economía

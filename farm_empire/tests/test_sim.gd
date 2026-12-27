@@ -413,9 +413,9 @@ func test_one_kind() -> void:
 	pen()
 	couple("oveja")
 	var hen := Game.herd.random_animal("gallina", "h")
-	ok(Game.herd.corral_for("gallina") == -1 and Game.herd.corral_for("oveja") == 0, "no se mezclan tipos")
+	ok(Game.herd.corral_for("gallina", "h") == -1 and Game.herd.corral_for("oveja", "h") == 0, "no se mezclan tipos")
 	Game.herd._join(hen, 0)
-	ok(Game.herd.corral_name(0) == "Corral mezclado" and Game.herd.corral_for("oveja") == -1, "partida vieja mezclada")
+	ok(Game.herd.corral_name(0) == "Corral mezclado" and Game.herd.corral_for("oveja", "h") == -1, "partida vieja mezclada")
 	Game.land.owned["p_oeste"] = true
 	var r := Game.land.rect("p_oeste")
 	for y in range(r.position.y, r.end.y):
@@ -804,6 +804,62 @@ func test_corral_across_lands() -> void:
 			if not placed and Game.herd.why_not_place(c) == "": placed = Game.herd.place(c)
 	ok(placed, "un corral cabe entre dos terrenos propios")
 	ok(not Game.land.sell("p_vecina") and Game.land.owned.size() == 4, "no se vende el suelo bajo el corral")
+
+func test_one_male() -> void:
+	pen()
+	var c := couple("oveja")
+	var ram := c[1]
+	for a in c: a.age = a.adult_hours() + 10
+	ok(Game.herd.corral_for("oveja", "m") == -1 and Game.herd.corral_for("oveja", "h") == 0, "un macho por corral")
+	ok("macho" in Game.herd.why_no_home("oveja", "m") and Game.herd.why_no_home("oveja", "h") == "", "explica por qué no cabe otro macho")
+	Game.money = 100000
+	var offer := Game.herd.random_animal("oveja", "m")
+	Game.herd.offers.append(offer)
+	ok(not Game.herd.buy(offer) and Game.money == 100000 and not Game.herd.adopt(offer), "no se compra un segundo macho")
+	# los hijos se quedan con su padre, también de adultos
+	c[0].mate = {"id": ram.id, "genes": ram.genes, "color": ram.color, "generation": 1, "kin": false}
+	var son: Animal = null
+	while son == null:
+		Game.herd._birth(c[0])
+		for a in Game.herd.members(0):
+			if a.sire == ram.id and a.sex == "m": son = a
+			elif a.sire == ram.id: Game.herd.sell(a)
+		c[0].mate = {"id": ram.id, "genes": ram.genes, "color": ram.color, "generation": 1, "kin": false}
+	c[0].mate = {}
+	son.age = son.adult_hours() + 5
+	feed_all()
+	hours(1)
+	ok(not Game.herd.is_spare(son) and Game.herd.stud(0, "oveja") == ram, "el hijo adulto se queda")
+	ok(son.timer > 0.0, "el hijo adulto produce")
+	c[0].rest = 0
+	ok(Game.herd.why_not_breed(c[0], son) == "", "el hijo adulto cruza: " + Game.herd.why_not_breed(c[0], son))
+	# partida vieja: otro macho de fuera sí sobra
+	var extra := Game.herd.random_animal("oveja", "m")
+	Game.herd._join(extra, 0)
+	extra.age = extra.adult_hours() + 2
+	extra.timer = 0.0
+	hours(3)
+	ok(Game.herd.is_spare(extra) and extra.timer == 0.0 and Game.herd.why_not_breed(c[0], extra) != "", "otro macho de fuera sobra")
+	Game.herd.sell(extra)
+	var old := Game.herd.to_save()
+	for d: Dictionary in old["animals"]: d.erase("born")
+	Game.herd.from_save(old)
+	ok(Game.herd.is_son(Game.herd.animals[son.id]) and not Game.herd.is_son(Game.herd.animals[ram.id]), "partida anterior reconoce a los hijos")
+	son = Game.herd.animals[son.id]
+	ram = Game.herd.animals[ram.id]
+	c = [Game.herd.animals[c[0].id], ram]
+	# listo y recoger todo desde el menú
+	var wait := Game.herd.next_output(0)
+	ok(wait > 0, "avisa cuánto falta")
+	for i in 80:
+		feed_all()
+		hours(1)
+		if wait > 0 and i + 1 == wait: ok(Game.herd.members(0).any(func(a: Animal) -> bool: return a.ready), "acierta la hora: %d" % wait)
+	var before := Game.inventory.count("lana")
+	HerdPanel.take_all(0)
+	ok(Game.inventory.count("lana") > before and not c[0].ready and not ram.ready, "recoger todo")
+	Game.herd.sell(ram)
+	ok(Game.herd.corral_for("oveja", "m") == 0, "sin el padre cabe un macho nuevo aunque estén los hijos")
 
 func test_dev() -> void:
 	Settings.dev = true

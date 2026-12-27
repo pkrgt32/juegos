@@ -68,8 +68,10 @@ static func animals_ready() -> void:
 
 ## Una hembra y un macho de la especie; false si no hay corral donde quepan.
 static func couple(species: String) -> bool:
-	for s: String in ["h", "m"]:
-		if not Game.herd.adopt(Game.herd.random_animal(species, s)): return false
+	if not Game.herd.adopt(Game.herd.random_animal(species, "h")): return false
+	# Si su corral ya tiene macho, basta con la hembra.
+	var home: int = Game.herd.animals.values()[-1].corral
+	if Game.herd.admits(home, species, "m"): Game.herd.adopt(Game.herd.random_animal(species, "m"))
 	return true
 
 static func give(items: Dictionary) -> void:

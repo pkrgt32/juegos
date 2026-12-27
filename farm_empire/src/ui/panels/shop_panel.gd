@@ -161,23 +161,23 @@ func _animal_line(list: Control, a: Animal, detail: String, text: String, action
 
 func _animals_page() -> void:
 	var list := _list()
-	list.add_child(UiKit.label("Cambian cada día. Fíjate en los genes: de 0 a 100, más alto es mejor.", 27))
+	list.add_child(UiKit.label("Cambian cada día. Genes de 0 a 100: más alto es mejor. Un macho por corral, sin contar sus hijos.", 27))
 	for a: Animal in Game.herd.offers:
-		var full := Game.herd.corral_for(a.species) < 0
+		var no := Game.herd.why_no_home(a.species, a.sex)
 		var info := a.info()
 		var gives := "Se vende por peso" if not info.has("product") else "Da " + Data.item_name(info["product"]).to_lower() if a.gives_product() else "Para criar"
-		var b := _animal_line(list, a, "Necesitas un corral vacío o de %s con espacio" % str(info["name"]).to_lower() if full else "%s · ocupa %d de espacio" % [gives, int(info["space"])], UiKit.money(Game.herd.price(a)), func() -> void:
+		var b := _animal_line(list, a, no if no != "" else "%s · ocupa %d de espacio" % [gives, int(info["space"])], UiKit.money(Game.herd.price(a)), func() -> void:
 			if Game.herd.buy(a):
 				Sfx.play(a.species)
 				Events.toast.emit("%s ya está en tu corral" % a.name, "corazon")
 			rebuild())
-		b.disabled = full or Game.money < Game.herd.price(a)
+		b.disabled = no != "" or Game.money < Game.herd.price(a)
 
 func _my_animals_page() -> void:
 	var list := _list()
 	list.add_child(UiKit.label("Si vendes varios de la misma especie seguidos, el precio baja unos días.", 27))
 	for a: Animal in Game.herd.animals.values():
-		_animal_line(list, a, "%.1f kg · %s" % [a.weight, a.status()], UiKit.money(Game.herd.sale_value(a)), func() -> void:
+		_animal_line(list, a, "%.1f kg · %s" % [a.weight, Game.herd.detail(a)], UiKit.money(Game.herd.sale_value(a)), func() -> void:
 			confirm("¿Vender a %s por %s?" % [a.name, UiKit.money(Game.herd.sale_value(a))], func() -> void:
 				Game.herd.sell(a)
 				Sfx.play("moneda")

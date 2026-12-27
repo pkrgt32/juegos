@@ -3,7 +3,7 @@ extends RefCounted
 ## Un individuo: dos copias de cada gen, salud, peso y estado.
 
 const FIELDS: Array[String] = ["id", "species", "sex", "name", "age", "genes", "color", "weight", "health", "fed", "watered",
-	"sick", "timer", "ready", "preg", "mate", "rest", "sire", "dam", "generation", "corral"]
+	"sick", "timer", "ready", "preg", "mate", "rest", "sire", "dam", "generation", "corral", "born"]
 
 var id := 0
 var species := "gallina"
@@ -32,6 +32,8 @@ var sire := 0
 var dam := 0
 var generation := 1
 var corral := -1
+## Corral donde nació (-2 = vino de fuera).
+var born := -2
 
 func info() -> Dictionary: return Data.animals[species]
 func gene(k: String) -> float: return (float(genes[k][0]) + float(genes[k][1])) * 0.5

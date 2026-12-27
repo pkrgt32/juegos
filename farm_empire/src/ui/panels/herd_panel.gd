@@ -57,12 +57,9 @@ func _corral() -> void:
 		give_water(corral)
 		rebuild())
 	var list := Game.herd.members(corral)
+	_output(list)
 	var top := UiKit.row(14)
 	top.add_child(UiKit.grow(UiKit.label("Espacio ocupado: %d de %d" % [HerdSystem.ROOM - Game.herd.room(corral), HerdSystem.ROOM], 27)))
-	var ready := list.filter(func(a: Animal) -> bool: return a.ready)
-	if not ready.is_empty(): top.add_child(UiKit.button("Recoger todo (%d)" % ready.size(), func() -> void:
-		for a: Animal in ready: take(a)
-		rebuild(), true))
 	top.add_child(UiKit.button("Mover corral o puerta", func() -> void:
 		close()
 		Events.edit_corral.emit(corral)))
@@ -70,14 +67,48 @@ func _corral() -> void:
 	if Game.herd.kinds(corral).size() > 1: content.add_child(UiKit.label("Hay varios tipos juntos. Toca Ver y luego Otro corral para separarlos.", 27, UiKit.RED))
 	var v := UiKit.column(8)
 	content.add_child(UiKit.scroll(v))
-	for a in list: v.add_child(_row(a, a.status(), "Ver", func() -> void:
-		animal = a
-		rebuild()))
+	for a in list:
+		var r := _row(a, Game.herd.detail(a), "Ver", func() -> void:
+			animal = a
+			rebuild())
+		if a.ready:
+			var line := r.get_child(0)
+			line.add_child(UiKit.button("Recoger", func() -> void:
+				take(a)
+				rebuild(), true))
+			line.move_child(line.get_child(-1), line.get_child_count() - 2)
+		v.add_child(r)
 	if list.is_empty():
 		v.add_child(UiKit.label("Está vacío. Compra animales a Fermín, en el Rancho del este.", 27))
 		v.add_child(UiKit.button("Quitar el corral y guardarlo", func() -> void:
 			if Game.herd.remove_corral(corral): close()
 			else: Events.toast.emit("No cabe en la mochila", "bolsa")))
+
+## Lo que ha producido el corral, con su botón para guardarlo en la mochila.
+func _output(list: Array[Animal]) -> void:
+	if list.is_empty(): return
+	var info := list[0].info()
+	for a in list:
+		if a.info().has("product"): info = a.info()
+	if not info.has("product"):
+		content.add_child(UiKit.label("Los %s no dan producto: se venden por su peso." % str(info["name"]).to_lower(), 27))
+		return
+	var ready := list.filter(func(a: Animal) -> bool: return a.ready).size()
+	var wait := Game.herd.next_output(corral)
+	var r := UiKit.row(14)
+	r.add_child(UiKit.icon(info["product"], 48))
+	var l := UiKit.label(Data.item_name(info["product"]), 40)
+	l.custom_minimum_size.x = 130
+	r.add_child(l)
+	var text := "Listo para recoger: %d" % ready if ready > 0 else "El próximo en %d h" % wait if wait > 0 else "Aún no hay adultos que produzcan"
+	r.add_child(UiKit.grow(UiKit.label(text, 27, UiKit.GREEN if ready > 0 else Color("8a5b40"))))
+	var b := UiKit.button("Recoger (%d)" % ready, func() -> void:
+		take_all(corral)
+		rebuild(), true)
+	b.custom_minimum_size.x = 250
+	b.disabled = ready == 0
+	r.add_child(b)
+	content.add_child(r)
 
 func _row(a: Animal, detail: String, text: String, action: Callable) -> Control:
 	var r := UiKit.row(14)
@@ -104,7 +135,7 @@ func _animal() -> void:
 	left.custom_minimum_size.x = 440
 	left.add_child(portrait(a, 130))
 	left.add_child(UiKit.label(a.title(), 40))
-	for t: String in ["Estado: " + a.status(), "Salud %d%%   Comida %d%%   Agua %d%%" % [int(a.health * 100), int(a.fed * 100), int(a.watered * 100)],
+	for t: String in ["Estado: " + Game.herd.detail(a), "Salud %d%%   Comida %d%%   Agua %d%%" % [int(a.health * 100), int(a.fed * 100), int(a.watered * 100)],
 			"Edad: %d días   Peso: %.1f kg" % [a.age / 24, a.weight], "Generación %d   Vale %s" % [a.generation, UiKit.money(Game.herd.sale_value(a))]]:
 		left.add_child(UiKit.label(t, 27))
 	body.add_child(left)
@@ -142,11 +173,11 @@ func _animal() -> void:
 	content.add_child(row)
 
 func _homes() -> void:
-	content.add_child(UiKit.label("¿A qué corral pasa %s? Cada corral es para un solo tipo de animal." % animal.name, 27))
+	content.add_child(UiKit.label("¿A qué corral pasa %s? Un solo tipo por corral y un macho, sin contar a sus hijos." % animal.name, 27))
 	var v := UiKit.column(8)
 	content.add_child(UiKit.scroll(v))
 	for i in Game.herd.corrals.size():
-		if not Game.herd.admits(i, animal.species) or i == corral: continue
+		if not Game.herd.admits(i, animal.species, animal.sex) or i == corral: continue
 		var r := UiKit.row(14)
 		r.add_child(UiKit.icon("kit_corral", 48))
 		r.add_child(UiKit.grow(UiKit.label("%d. %s · espacio libre %d" % [i + 1, Game.herd.corral_name(i), Game.herd.room(i)], 40)))
@@ -157,7 +188,7 @@ func _homes() -> void:
 			moving = false
 			rebuild(), true))
 		v.add_child(UiKit.inset(r))
-	if v.get_child_count() == 0: v.add_child(UiKit.label("No hay otro corral vacío o de %s con espacio. Fermín vende corrales." % str(animal.info()["name"]).to_lower(), 27))
+	if v.get_child_count() == 0: v.add_child(UiKit.label("No hay otro corral vacío o de %s con espacio%s. Fermín vende corrales." % [str(animal.info()["name"]).to_lower(), " y sin otro macho" if animal.sex == "m" else ""], 27))
 	content.add_child(UiKit.button("Volver", func() -> void:
 		moving = false
 		rebuild()))
@@ -201,6 +232,18 @@ static func give_water(i: int) -> void:
 	if Game.herd.add_water(i) > 0: Sfx.play("agua")
 	elif Game.tools.can_water <= 0: Events.toast.emit("Regadera vacía: llénala en un pozo o en el río", "gota")
 	else: Events.toast.emit("El bebedero está lleno", "gota")
+
+static func take_all(i: int) -> void:
+	var got: Dictionary[String, int] = {}
+	var full := false
+	for a in Game.herd.members(i):
+		if not a.ready: continue
+		var g := Game.herd.collect(a)
+		if g.is_empty(): full = true
+		else: got[g["item"]] = got.get(g["item"], 0) + int(g["amount"])
+	if not got.is_empty(): Sfx.play("cosecha")
+	for id in got: Events.toast.emit("+%d %s" % [got[id], Data.item_name(id)], id)
+	if full: Events.toast.emit("Mochila llena", "bolsa")
 
 static func take(a: Animal) -> bool:
 	var got := Game.herd.collect(a)

@@ -263,7 +263,11 @@ func menus() -> void:
 	await teleport(Vector2(134.0, 123.7))
 	await secs(0.6)
 	await shot("pueblo")
-	await tap(mid(main.hud.talk_buttons[0]))
+	# Un vecino que pasea puede ponerse delante: se elige al vendedor.
+	for i in main.hud._near.size():
+		if main.hud._near[i]["id"] == "tomas":
+			await tap(mid(main.hud.talk_buttons[i]))
+			break
 	await secs(0.3)
 	await shot("vender")
 	var m := Game.money
@@ -647,3 +651,36 @@ func pruebas() -> void:
 	Settings.dev = false
 	Settings.save()
 	DirAccess.remove_absolute(Game.save_path + DevTools.COPY)
+
+func recoger() -> void:
+	Game.land.buy("p_vecina", 0)
+	var r := Game.land.rect("p_vecina")
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if Game.herd.corrals.is_empty(): Game.herd.place(Vector2i(x, y))
+	for sex: String in ["h", "h", "m", "m"]:
+		var a := Game.herd.random_animal("oveja", sex)
+		Game.herd._join(a, 0)
+		a.age = a.adult_hours() + 40 - a.id
+	var list := Game.herd.members(0)
+	list[0].ready = true
+	list[1].ready = true
+	main.open_panel("corral", "0")
+	await frames(6)
+	await shot("menu")
+	await press("Recoger (2)")
+	await frames(6)
+	ok(Game.inventory.count("lana") >= 2 and not list[0].ready and not list[1].ready, "recoger desde el menú del corral")
+	await shot("recogido")
+	list[0].ready = true
+	main.panel().rebuild()
+	await frames(4)
+	var had := Game.inventory.count("lana")
+	for b: Button in main.panel().find_children("*", "Button", true, false):
+		if b.text == "Recoger":
+			await tap(mid(b))
+			break
+	await frames(4)
+	ok(Game.inventory.count("lana") > had, "recoger de un solo animal")
+	main.panel().close()
+	await frames(3)

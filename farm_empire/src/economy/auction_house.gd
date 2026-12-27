@@ -67,7 +67,9 @@ func why_not(i: int) -> String:
 	if l["result"] != "": return l["result"]
 	if l["kind"] == "land" and Game.land.owned.has(l["parcel"]): return "Ya es tuyo"
 	if not is_open(): return "Todavía no empieza"
-	if l["kind"] == "animal" and Game.herd.corral_for(l["animal"]["species"]) < 0: return "Necesitas un corral vacío o de %s" % str(Data.animals[l["animal"]["species"]]["name"]).to_lower()
+	if l["kind"] == "animal":
+		var no := Game.herd.why_no_home(l["animal"]["species"], l["animal"]["sex"])
+		if no != "": return no
 	if Game.money < int(l["start"]): return "No te alcanza"
 	return ""
 
@@ -148,7 +150,7 @@ func _settle() -> void:
 		return
 	var ok := false
 	if l["kind"] == "land": ok = Game.land.buy(l["parcel"], live["price"])
-	elif Game.herd.corral_for(l["animal"]["species"]) >= 0 and Game.pay(live["price"]):
+	elif Game.herd.corral_for(l["animal"]["species"], l["animal"]["sex"]) >= 0 and Game.pay(live["price"]):
 		Game.herd.adopt(Animal.from_dict(l["animal"].duplicate(true)))
 		ok = true
 	l["result"] = "¡Lo ganaste por $%d!" % live["price"] if ok else "No se pudo cerrar la compra"

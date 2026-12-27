@@ -52,9 +52,13 @@ def voice(d, pitch, formants, am=(0, 0), breath=0., jitter=0., attack=.04, relea
     out = out * (1 - am[1] * (.5 + .5 * np.sin(2 * np.pi * am[0] * x)))
     out = out * np.minimum(1, u * d / attack) * np.minimum(1, (1 - u) * d / release)
     out /= np.abs(out).max(); return np.tanh(out * 1.8)
+def recorded(name, a, b):
+    """Toma real de tools_dev/voces (ver docs/CREDITOS.md): recorta un solo llamado, quita el zumbido grave y suaviza los extremos."""
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'voces', name + '.ogg'), '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, '<i2')[int(a * SR):int(b * SR)] / 32768; f = np.fft.rfftfreq(len(x), 1 / SR)
+    x = np.fft.irfft(np.fft.rfft(x) * f ** 4 / (f ** 4 + 140 ** 4), len(x)); k = int(.03 * SR); x[:k] *= np.linspace(0, 1, k); x[-2 * k:] *= np.linspace(1, 0, 2 * k); return x
 def animals():
-    save('vaca', voice(1.35, (118, 158, 165, 150, 112), (((330, 620, 720, 640, 420), 170, 1), ((900, 1150, 1250, 1150, 950), 240, .85), ((2300, 2450, 2300), 350, .45)), (23, .12), .05, .012, .12, .4), .85)
-    save('oveja', voice(.85, (300, 345, 335, 290), (((620, 850, 800), 220, 1), ((1650, 1800, 1700), 280, .9), ((2700, 2800, 2700), 350, .5)), (9.5, .75), .06, .02, .04, .2), .8)
+    save('vaca', recorded('vaca', .83, 1.95), .85); save('oveja', recorded('oveja', .1, 1.25), .8)
     cluck = lambda f, d: voice(d, (f, f * 1.25, f * .9), (((900, 1250, 1000), 300, 1), ((2300, 2600, 2400), 450, .7)), (0, 0), .1, .02, .008, d * .6)
     save('gallina', seq((0, cluck(420, .09)), (.17, cluck(440, .09)), (.33, cluck(430, .08)), (.47, voice(.38, (470, 760, 700, 520), (((1000, 1500, 1200), 350, 1), ((2600, 3000, 2600), 500, .8)), (28, .25), .1, .02, .02, .2))), .8)
     save('cerdo', seq((0, grunt(.2, (62, 78, 55))), (.3, grunt(.17, (66, 80, 60))), (.56, grunt(.36, (58, 96, 84, 50), .35))), .8)

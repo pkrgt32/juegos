@@ -15,6 +15,11 @@
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
 
+## 0.3.2: corrales y voces
+- Oveja y vaca suenan con grabaciones reales (ver [créditos](CREDITOS.md)).
+- Un solo macho de fuera por corral; los hijos nacidos ahí se quedan, producen y cruzan.
+- El menú del corral muestra lo producido, cuánto falta para lo próximo y botones para recoger todo o de un animal.
+
 ## 0.3.1: ampliaciones y modo desarrollador
 - Se puede comprar el terreno que colinda con el propio, en cuadros de 12 x 10 que rellenan también las franjas entre terrenos. Cada compra sube 8% el precio de la siguiente. Se marca en amarillo al acercarse.
 - Un corral puede ocupar dos terrenos propios vecinos.
