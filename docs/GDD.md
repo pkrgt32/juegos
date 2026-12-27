@@ -13,7 +13,7 @@ Heredas una finca pequeña en un valle abierto y la conviertes en un negocio. Ca
 - **Minuto:** arar, sembrar, regar, cosechar.
 - **Día (6 min, configurable):** cuidar cultivos, vender al mejor comprador, dormir.
 - **Estación (7 días):** cambian cultivos posibles, clima y precios.
-- **Largo plazo:** comprar tierras, mejorar herramientas y, en próximas fases, ganado, máquinas e industria.
+- **Largo plazo:** comprar tierras, mejorar herramientas, ganado, máquinas, industria y especialidades.
 
 ## Mundo
 256 x 256 casillas continuas, alrededor de 1 minuto de lado a lado en línea recta.
@@ -63,6 +63,6 @@ Precio = base x (demanda / oferta)^0.8, entre x0.3 y x3. Vender sube la oferta, 
 
 ## Diseño previsto para las próximas fases
 - **Construcción (7, hecha):** colocación libre por casillas en terrenos propios. Cuesta dinero, madera y horas de obra. Todo sale de `data/buildings.json`.
-- **Maquinaria (8):** vehículos que se conducen y trabajan franjas usando las mismas reglas que las herramientas.
-- **Industria (9):** recetas en datos; cada edificio procesa por horas del juego.
-- **Progresión (10):** cinco especializaciones alimentadas por las mismas acciones que ya registran las misiones.
+- **Maquinaria (8, hecha):** vehículos que se conducen y trabajan franjas usando las mismas reglas que las herramientas.
+- **Industria (9, hecha):** recetas en datos; cada edificio procesa por horas del juego.
+- **Progresión (10, hecha):** cinco especializaciones alimentadas por las mismas acciones que ya registran las misiones.

@@ -32,3 +32,6 @@ La simulación no conoce la pantalla. Los módulos de `Game` son objetos puros q
 - **Edificio nuevo:** una entrada en `data/buildings.json` y su dibujo `b_<id>` en `tools_dev/art/buildings.py`. Si su `kind` ya existe (store, feed, water, shelter) no hace falta código.
 - **Implemento de tractor:** entrada en `data/machines.json`, su caso en `MachineSystem._work_tile` y su modelo en `tools_dev/art/machines.py`.
 - **Versión nueva:** `python3 tools_dev/version.py X.Y.Z` cambia el juego, el APK y el nombre bajo el icono.
+- **Receta:** entrada en `data/recipes.json`. **Habilidad:** entrada en `data/skills.json` y leer `Game.progress.bonus("id")` donde aplique.
+- **Animal:** entrada en `data/animals.json` (con `breeds`), dibujo en `tools_dev/art/animals.py`, voz en `tools_dev/audio.py` y refugio en `data/buildings.json`.
+- **APK:** `godot --headless --export-release Android build/FarmEmpire-X.Y.Z.apk` con las variables `GODOT_ANDROID_KEYSTORE_RELEASE_PATH/USER/PASSWORD`. La firma debe ser siempre la misma o Android no deja actualizar.

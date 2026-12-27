@@ -6,14 +6,29 @@
 | 2. Terrenos, interacción, parcelas | Hecha |
 | 3. Agricultura | Hecha |
 | 4. Inventario y herramientas | Hecha: herramientas y carretilla con 3 niveles que se ganan con práctica |
-| 5. Ganadería y genética | Hecha: 4 especies, corral, cría con herencia. Pasa a prueba en teléfono |
+| 5. Ganadería y genética | Hecha: 8 especies con razas, corral, cría con herencia, ánimo y caballos de montar |
 | 6. Economía | Hecha: oferta y demanda, eventos, pedidos, contratos, confianza y subastas |
 | 7. Terrenos y construcción | Hecha: terrenos, ampliaciones, caminos, corrales, cinco edificios con niveles y cercas |
 | 8. Maquinaria | Hecha: tractor que se maneja, 7 implementos, aspersores, invernadero y taller |
 | 9. Industria | Hecha: 4 edificios, 12 recetas en cadena, trabajo por horas y en automático |
 | 10. Progresión | Hecha: niveles, 5 especialidades y 20 habilidades, más misiones guiadas |
-| 11. Interfaz, sonido, animación | Base hecha |
-| 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
+| 11. Interfaz, sonido, animación | Hecha: animaciones, partículas, voces, ayuda y ambiente |
+| 12. Optimización y Android | Hecha en lo que se puede medir aquí. **Falta probar en teléfonos reales** |
+
+## 0.9.0: optimización y Android (fase 12)
+- La hora de los cultivos se reparte entre fotogramas: con 2000 plantas pasa de 22 ms de golpe a 1.4 ms por fotograma en el equipo de pruebas.
+- El guardado automático escribe en otro hilo. Al salir o minimizar sigue esperando a que termine.
+- Ajuste "Fluidez": normal (60) o ahorrar batería (30).
+- Comprobado en pantallas 4:3, 16:9 y 20:9, y con una partida guardada en la versión 0.4.1.
+- El APK se genera en modo optimizado (release) con la misma firma, así que se instala encima sin perder la partida.
+- Pendiente: medir en teléfonos reales, y resolver la licencia de dos voces antes de publicar (ver [créditos](CREDITOS.md)).
+
+## 0.8.0: animales, ambiente y ayuda (fase 11)
+- Patos (huevo), conejos (pelo), cabras (leche) y caballos, con razas, voz y refugio. Sus productos sirven en las fábricas.
+- Los caballos se montan: más rápido que a pie. Al bajar vuelven solos a su corral.
+- Ánimo: sube con comida, compañía, cosechas, refugio y caricias; cambia cuánto producen.
+- Los animales respiran y duermen de noche; tierra, agua, hojas y astillas saltan al trabajar; humo del tractor, pétalos, hojas de otoño y luciérnagas.
+- Ayuda con dos partes: qué significa cada marca y cómo se juega.
 
 ## 0.7.0: progresión (fase 10)
 - Todo lo que se hace da experiencia en Agricultura, Ganadería, Comercio, Maquinaria o Industria.
