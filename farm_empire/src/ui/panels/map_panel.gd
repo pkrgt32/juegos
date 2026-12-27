@@ -7,7 +7,7 @@ signal travel
 signal land(id: String)
 
 const TERRAIN_COLORS := {WorldMap.T.ROAD: "c89a66", WorldMap.T.ASPHALT: "4a4e5b", WorldMap.T.WATER: "3f8fc0", WorldMap.T.BRIDGE: "7f4f3c", WorldMap.T.PAVE: "cdd2ca", WorldMap.T.SAND: "dfc27c", WorldMap.T.ROCK: "a1aaae", WorldMap.T.SNOW: "eaf3f5"}
-const VIEWS := {WorldMap.Area.RANCH: Rect2i(94, 110, 98, 98), WorldMap.Area.TOWN: Rect2i(229, 101, 66, 48)}
+const VIEWS := {WorldMap.Area.RANCH: Rect2i(94, 110, 116, 98), WorldMap.Area.TOWN: Rect2i(229, 101, 66, 48)}
 const SHUT := Color("6d6078")
 
 ## Imagen del terreno de cada mapa; no cambia durante la partida.
@@ -46,7 +46,10 @@ func build() -> void:
 	if not town:
 		for id: String in Data.parcels:
 			if Game.land.is_open(id): continue
-			for t: Vector2i in Game.land.tiles_of(id): img.set_pixelv(t - r.position, img.get_pixelv(t - r.position).lerp(Color("2a2140"), 0.6))
+			for t: Vector2i in Game.land.tiles_of(id):
+				if not Game.world.is_wet(t): img.set_pixelv(t - r.position, img.get_pixelv(t - r.position).lerp(Color("2a2140"), 0.6))
+		for i in Game.world.bridges.size():
+			for t: Vector2i in Game.world.bridges[i]["tiles"]: img.set_pixelv(t - r.position, Color(TERRAIN_COLORS[Game.world.terrain(t)] as String))
 	_texture = ImageTexture.create_from_image(img)
 	var row := UiKit.row(16)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -106,7 +109,7 @@ func _draw_borders() -> void:
 		for t: Vector2i in Game.land.tiles_of(id):
 			for i in 4:
 				var o: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
-				if Game.land.parcel_at(t + o) == id: continue
+				if Game.land.parcel_at(t + o) == id or Game.world.is_wet(t): continue
 				var c := Vector2(t)
 				var corners: Array[Vector2] = [c, c + Vector2(1, 0), c + Vector2(1, 1), c + Vector2(0, 1)]
 				var to := own if mine else sale if Game.land.is_open(id) else shut

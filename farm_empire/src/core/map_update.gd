@@ -3,8 +3,8 @@ extends RefCounted
 ## Pasa una partida del mapa anterior al de dos mapas. Lo que sigue cayendo en tierra propia se queda donde
 ## estaba; lo demás se cambia de lugar y, si no cabe, se paga. Antes se guarda una copia del archivo.
 
-const VERSION := 2
-const COPY := ".mapa1"
+const VERSION := 3
+const COPY := ".antes"
 ## Lo que se devuelve por los terrenos que ya no existen.
 const GONE := {"p_valle": 4000, "p_costa": 2500, "p_sanisidro": 2600, "p_llanos": 3200, "p_sur": 3300}
 const WOOD_PRICE := 6

@@ -22,6 +22,11 @@ var ruined := false
 var structure_at: Dictionary[Vector2i, int] = {}
 
 var _features := PackedByteArray()
+## Puentes entre dos tierras: {"links": [tierra, tierra], "tiles": casillas sobre el agua}. Las del centro (_gap) están caídas.
+var bridges: Array[Dictionary] = []
+## Puentes ya arreglados. Un puente arreglado no se vuelve a caer.
+var fixed: Dictionary[int, bool] = {}
+var _gap: Dictionary[Vector2i, int] = {}
 var _town := Rect2i()
 var _warp := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
@@ -51,6 +56,7 @@ func new_game() -> void:
 	planted.clear()
 	visited_regions.clear()
 	ruined = true
+	fixed.clear()
 
 # --- consultas ---
 
@@ -61,11 +67,38 @@ func chunk_of(t: Vector2i) -> Vector2i:
 	return Vector2i(floori(float(t.x) / chunk_size), floori(float(t.y) / chunk_size))
 
 func feature(t: Vector2i) -> int:
-	return _features[t.y * size + t.x] if in_bounds(t) else F.NONE
+	if not in_bounds(t): return F.NONE
+	var f := _features[t.y * size + t.x]
+	return F.WATER if f == F.BRIDGE and _gap.has(t) and not fixed.has(_gap[t]) else f
+
+## Arregla los puentes que ya unen dos tierras propias. Devuelve si arregló alguno.
+func fix_bridges() -> bool:
+	var any := false
+	for i in bridges.size():
+		if fixed.has(i) or not bridges[i]["links"].all(func(id: String) -> bool: return Game.land.owned.has(id)): continue
+		fixed[i] = true
+		any = true
+	return any
+
+## Tierra que se gana al arreglar ese puente, o "" si ya está bien o todavía no se puede.
+func bridge_offer(i: int) -> String:
+	if fixed.has(i): return ""
+	var other: Array = bridges[i]["links"].filter(func(id: String) -> bool: return not Game.land.owned.has(id))
+	return other[0] if other.size() == 1 and Game.land.is_open(other[0]) else ""
+
+## Entrada del puente por el lado que ya es tuyo.
+func bridge_head(i: int) -> Vector2i:
+	var ends: Array = [bridges[i]["tiles"][0], bridges[i]["tiles"][-1]]
+	return ends[0] if Game.land.owned.has(Game.land.parcel_at(ends[0])) else ends[1]
+
+func bridge_area(i: int) -> Rect2i:
+	var r := Rect2i(bridges[i]["tiles"][0], Vector2i.ONE)
+	for t: Vector2i in bridges[i]["tiles"]: r = r.merge(Rect2i(t, Vector2i.ONE))
+	return r
 
 ## El mundo son dos mapas separados por monte cerrado: se pasa de uno a otro por la carretera.
 enum Area { NONE, RANCH, TOWN }
-const VERGE := Rect2i(97, 198, 90, 11)
+const VERGE := Rect2i(97, 198, 112, 11)
 
 func area(t: Vector2i) -> int:
 	if Game.land.parcel_at(t) != "" or VERGE.has_point(t): return Area.RANCH
@@ -99,6 +132,8 @@ func terrain(t: Vector2i) -> int:
 	if id == "montana":
 		if n > 0.28: return T.ROCK
 	return GROUND_IDS[Data.regions[id]["ground"]]
+
+func is_wet(t: Vector2i) -> bool: return feature(t) in [F.WATER, F.BRIDGE]
 
 ## Suelo firme: se camina más rápido.
 func is_firm(t: Vector2i) -> bool:
@@ -255,7 +290,7 @@ func roll(t: Vector2i, salt: int) -> float:
 
 func _stamp_features() -> void:
 	var d: Dictionary = Data.terrain
-	for r: Dictionary in d["rivers"]: _stamp_line(r["points"], r["width"], F.WATER, 5.0)
+	for r: Dictionary in d["rivers"]: _stamp_line(r["points"], r["width"], F.WATER, r.get("wobble", 5.0))
 	for l: Dictionary in d["lakes"]:
 		var c := Vector2(l["at"][0], l["at"][1])
 		var rad := Vector2(l["r"][0], l["r"][1])
@@ -263,6 +298,7 @@ func _stamp_features() -> void:
 			for x in range(int(c.x - rad.x * 1.4), int(c.x + rad.x * 1.4) + 1):
 				if ((Vector2(x, y) - c) / rad).length() < 1.0 + _detail.get_noise_2d(x, y) * 0.5: _put(Vector2i(x, y), F.WATER)
 	for r: Dictionary in d["roads"]: _stamp_line(r["points"], r["width"], F.ROAD, 1.0)
+	for b: Dictionary in d["bridges"]: _stamp_bridge(b)
 	# Las carreteras son rectas y de tres casillas: así la raya del centro queda limpia.
 	for h: Array in d["highways"]:
 		var a := Vector2i(int(h[0][0]), int(h[0][1]))
@@ -274,6 +310,23 @@ func _stamp_features() -> void:
 		for y in range(c.y - p["r"], c.y + p["r"] + 1):
 			for x in range(c.x - p["r"], c.x + p["r"] + 1):
 				if Vector2(x, y).distance_to(c) <= p["r"]: _put(Vector2i(x, y), F.PAVE)
+
+## Un camino recto de dos casillas que cruza el agua.
+func _stamp_bridge(b: Dictionary) -> void:
+	var p0 := Vector2(b["points"][0][0], b["points"][0][1])
+	var p1 := Vector2(b["points"][1][0], b["points"][1][1])
+	var along := (p1 - p0).normalized()
+	var tiles: Array[Vector2i] = []
+	for k in int(p0.distance_to(p1)) + 1:
+		for s: float in [-0.5, 0.5]:
+			var t := Vector2i((p0 + along * k + along.orthogonal() * s).round())
+			if feature(t) == F.WATER: tiles.append(t)
+			_put(t, F.ROAD)
+	var mid := Vector2.ZERO
+	for t in tiles: mid += Vector2(t) / tiles.size()
+	for t in tiles:
+		if absf((Vector2(t) - mid).dot(along)) < 1.3: _gap[t] = bridges.size()
+	bridges.append({"links": b["links"], "tiles": tiles})
 
 func _stamp_line(points: Array, width: float, kind: int, wobble: float) -> void:
 	for i in points.size() - 1:
@@ -296,10 +349,11 @@ func _put(t: Vector2i, kind: int) -> void:
 	_features[i] = kind
 
 func to_save() -> Dictionary:
-	return {"removed": removed, "planted": planted, "visited": visited_regions, "ruined": ruined}
+	return {"removed": removed, "planted": planted, "visited": visited_regions, "ruined": ruined, "bridges": fixed}
 
 func from_save(d: Dictionary) -> void:
 	removed.assign(d.get("removed", {}))
 	planted.assign(d.get("planted", {}))
 	visited_regions.assign(d.get("visited", {}))
 	ruined = d.get("ruined", false)
+	fixed.assign(d.get("bridges", {}))

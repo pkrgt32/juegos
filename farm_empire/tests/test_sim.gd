@@ -88,7 +88,7 @@ func test_reachable() -> void:
 	ok(not Actor.blocked(Game.player_tile), "el jugador empieza libre")
 	var first := _reach(start)
 	ok(first.has(Iso.cell(Game.world.gateway(WorldMap.Area.RANCH))), "de la casa se llega a la carretera")
-	for id: String in Data.parcels: ok(not Game.land.is_open(id) or first.has(Game.land.sign_tile(id)), "no se puede llegar al letrero de " + id)
+	for id: String in Data.parcels: ok(not Game.land.is_open(id) or first.has(Game.land.sign_tile(id)) or range(Game.world.bridges.size()).any(func(i: int) -> bool: return Game.world.bridge_offer(i) == id and first.has(Game.world.bridge_head(i))), "no se puede llegar al letrero de " + id)
 	ok(first.keys().all(func(t: Vector2i) -> bool: return not Game.land.is_closed(t) or Game.world.feature(t) in [WorldMap.F.ROAD, WorldMap.F.ASPHALT]), "no se entra a lo cerrado")
 	ok(not first.keys().any(func(t: Vector2i) -> bool: return Game.world.area(t) == WorldMap.Area.TOWN), "al pueblo no se llega caminando por el monte")
 	var town := _reach(Iso.cell(Game.world.gateway(WorldMap.Area.TOWN)))
@@ -98,7 +98,9 @@ func test_reachable() -> void:
 	for i in Data.structures.size():
 		var st: Array = Data.structures[i]
 		if st.size() > 4 and st[3] == "": ok(WorldView.NEIGHBORS.any(func(d: Vector2i) -> bool: return first.has(Vector2i(st[1], st[2]) + d) or town.has(Vector2i(st[1], st[2]) + d)), "letrero de viaje al alcance")
+	ok(not first.has(Game.land.sign_tile("p_pradera")), "el puente caído no deja cruzar")
 	for id: String in Data.parcels: Game.land.owned[id] = true
+	Game.world.fix_bridges()
 	var all := _reach(start)
 	for id: String in Data.parcels: ok(all.has(Game.land.sign_tile(id)), "no se puede llegar a " + id)
 	print("  casillas caminables: %d al empezar, %d con todo, %d en el pueblo" % [first.size(), all.size(), town.size()])
@@ -928,6 +930,25 @@ func test_zones() -> void:
 	ok(Game.load_game() and _snapshot() == snap and Game.land.owned.size() == Data.parcels.size(), "se guardan las tierras")
 	Game.running = false
 
+## Cada puente se arregla al tener los dos lados, y se queda arreglado.
+func test_bridges() -> void:
+	Game.money = 10000000
+	var w := Game.world
+	ok(w.bridges.size() == 4, "cuatro puentes")
+	for i in w.bridges.size(): ok(w.bridges[i]["tiles"].size() >= 8 and w.bridges[i]["tiles"].any(func(t: Vector2i) -> bool: return w.feature(t) == WorldMap.F.WATER), "puente %d caído: %s" % [i, w.bridges[i]])
+	ok(w.bridge_offer(0) == "p_pradera" and w.bridge_offer(1) == "" and Game.land.parcel_at(w.bridge_head(0)) == "p_hogar", "solo se ofrece el que toca lo tuyo")
+	Game.land.buy("p_pradera")
+	ok(w.fixed.has(0) and w.fixed.size() == 1 and w.bridges[0]["tiles"].all(func(t: Vector2i) -> bool: return not w.is_solid(t)), "comprar arregla el puente")
+	ok(not PathFinder.find(Game.player_tile, Vector2(Game.land.sign_tile("p_pradera")) + Vector2(1.5, 0.5), 0.3).is_empty(), "se cruza caminando")
+	Game.running = true
+	Game.save_game()
+	Game.new_game()
+	ok(w.fixed.is_empty(), "partida nueva con puentes caídos")
+	ok(Game.load_game() and w.fixed.has(0), "guardar puentes")
+	Game.running = false
+	Game.land.sell("p_pradera")
+	ok(w.fixed.has(0), "vender no tira el puente")
+
 ## Lo que promete cada tierra se nota de verdad.
 func test_gifts() -> void:
 	for id: String in Data.parcels: Game.land.owned[id] = true
@@ -1237,7 +1258,7 @@ func test_paths() -> void:
 		ok(not path.is_empty(), "hay ruta a " + str(s[4]))
 	ok(n >= 10, "locales en el pueblo: %d" % n)
 	var t := Time.get_ticks_usec()
-	ok(PathFinder.find(Game.player_tile, Vector2(112, 191), 0.3).is_empty(), "sin ruta al centro del lago")
+	ok(PathFinder.find(Game.player_tile, Vector2(111, 190), 0.3).is_empty(), "sin ruta al centro del lago")
 	print("  ruta imposible: %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
 
 func test_chop_and_regrow() -> void:
@@ -1771,4 +1792,4 @@ func test_highways() -> void:
 		while a != b:
 			if Game.world.area(a) != WorldMap.Area.NONE and not Game.world.feature(a) in [WorldMap.F.ASPHALT, WorldMap.F.PAVE, WorldMap.F.BRIDGE]: ok(false, "carretera cortada en %s" % a)
 			a += step
-	ok(Game.world.feature(Vector2i(112, 191)) == WorldMap.F.WATER, "hay lago")
+	ok(Game.world.feature(Vector2i(111, 190)) == WorldMap.F.WATER, "hay lago")

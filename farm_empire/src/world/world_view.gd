@@ -463,8 +463,17 @@ func _rebuild_decor() -> void:
 	_decor.clear()
 	for id: String in Data.parcels:
 		if Game.land.is_open(id): _decor[Game.land.sign_tile(id)] = "sign_owned" if Game.land.owned.has(id) else "sign_sale"
+	for i in Game.world.bridges.size():
+		if Game.world.bridge_offer(i) != "": _decor[_bridge_sign(i)] = "sign_sale"
 	_shade.queue_redraw()
 	_lines.queue_redraw()
+
+## Junto a la entrada del puente, sin estorbar el paso.
+func _bridge_sign(i: int) -> Vector2i:
+	var head := Game.world.bridge_head(i)
+	var mid := Game.world.bridge_area(i).get_center()
+	var flat := Game.world.bridge_area(i).size.x > Game.world.bridge_area(i).size.y
+	return head + (Vector2i(-2 * signi(mid.x - head.x), -2) if flat else Vector2i(-2, -2 * signi(mid.y - head.y)))
 
 const SALE_LINE := Color("f6d95a")
 const OWN_LINE := Color(0.62, 0.92, 0.42, 0.55)
@@ -477,6 +486,8 @@ func _draw_lines() -> void:
 		for t: Vector2i in Game.land.tiles_of(id):
 			for i in 4:
 				var o := Game.land.parcel_at(t + NEIGHBORS[i])
+				# En el río no hacen falta rayas: el agua ya separa.
+				if Game.world.is_wet(t): continue
 				# Cada orilla entre dos tierras se dibuja una sola vez.
 				if o == id or o != "" and o < id: continue
 				var both: Array = [id, o].filter(func(p: String) -> bool: return p != "")
@@ -496,7 +507,7 @@ func _draw_lines() -> void:
 func _draw_shade() -> void:
 	for id: String in Data.parcels:
 		if Game.land.is_open(id): continue
-		var tiles := Game.land.tiles_of(id)
+		var tiles := Game.land.tiles_of(id).filter(func(t: Vector2i) -> bool: return not Game.world.is_wet(t))
 		var i := 0
 		while i < tiles.size():
 			var j := i
@@ -511,6 +522,8 @@ func _draw_shade() -> void:
 func _on_land_changed(id: String) -> void:
 	_rebuild_decor()
 	_reload_area(Game.land.bounds(id).grow(1))
+	for i in Game.world.bridges.size():
+		_reload_area(Game.world.bridge_area(i).grow(3))
 	# Las que se acaban de abrir estrenan letrero.
 	for n: String in Data.parcels[id]["next"] + Data.parcels.keys().filter(func(p: String) -> bool: return id in Data.parcels[p]["next"]): _reload_area(Rect2i(Game.land.sign_tile(n), Vector2i.ONE))
 
@@ -697,5 +710,6 @@ func show_plot(id: String) -> void:
 	move_child(_plot, cursor.get_index())
 	_plot.draw.connect(func() -> void:
 		for t: Vector2i in Game.land.tiles_of(id):
+			if Game.world.is_wet(t): continue
 			var o := Vector2(t)
 			_plot.draw_colored_polygon(PackedVector2Array([Iso.to_world(o), Iso.to_world(o + Vector2(1, 0)), Iso.to_world(o + Vector2(1, 1)), Iso.to_world(o + Vector2(0, 1))]), Color(1.0, 0.9, 0.4, 0.12)))

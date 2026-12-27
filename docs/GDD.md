@@ -18,7 +18,7 @@ Cansado de la vida de oficina, compras barato un rancho y al llegar descubres qu
 ## Mundo
 Dos mapas separados por monte cerrado. Se pasa de uno a otro por el letrero de la carretera o desde el mapa. Al pueblo se va a pie o a caballo; el tractor se queda.
 
-**Rancho:** la casa al centro y ocho tierras de forma natural alrededor. Solo se compra una tierra que toque alguna propia; las demás están sombreadas, con candado, y no se entra. Cada una ayuda de verdad en algo cuando es propia:
+**Rancho:** un río lo parte en dos. De un lado, la casa con La Milpa, El Potrero, El Bosque y La Terraza; del otro, La Vega, La Pradera, La Orilla y La Tierra Dorada. Hay cuatro puentes caídos: cada uno se arregla al tener las dos tierras que une, y así queda. Solo se compra una tierra que toque alguna propia; las demás están sombreadas, con candado, y no se entra. Cada una ayuda de verdad en algo cuando es propia:
 
 | Tierra | Precio base | Se abre con | Para qué sirve |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Dos mapas separados por monte cerrado. Se pasa de uno a otro por el letrero de l
 | La Pradera Grande | $3,500 | Casa de don Francisco | El mejor pasto: los animales de los corrales comen 40% menos. |
 | La Terraza Alta | $5,500 | El Claro del Bosque o El Potrero del Camino | Aire fresco: los árboles frutales, la uva y la fresa crecen 25% más rápido. |
 | La Vega del Río | $8,500 | El Claro del Bosque o La Pradera Grande | Tierra mojada por el río: el arroz crece 40% más rápido. |
-| La Orilla Dorada | $14,000 | La Milpa Vieja o El Potrero del Camino | Sol y agua: sandía, tomate y algodón crecen 30% más rápido. |
+| La Orilla Dorada | $14,000 | La Pradera Grande o La Tierra Dorada | Sol y agua: sandía, tomate y algodón crecen 30% más rápido. |
 | La Tierra Dorada | $24,000 | La Milpa Vieja o La Pradera Grande | La mejor tierra: todos los cultivos crecen 20% más rápido. |
 
 El precio cambia cada día con un índice general. El bosque y la sierra abiertos se pueden talar aunque no sean propios.

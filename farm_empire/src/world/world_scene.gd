@@ -239,6 +239,12 @@ func interactables() -> Array[Dictionary]:
 			else:
 				var p := Game.land.parcel_at(t)
 				if p != "" and Game.land.is_open(p) and Game.land.sign_tile(p) == t: _offer(found, "parcel", p, "Leer letrero", d)
+	# Puente caído: arreglarlo es comprar la tierra del otro lado.
+	for i in Game.world.bridges.size():
+		var over := Game.world.bridge_offer(i)
+		if over == "": continue
+		var d := Game.world.bridge_area(i).grow(1).get_center() - here
+		if maxi(absi(d.x), absi(d.y)) < 9 and Vector2(Game.world.bridge_head(i)).distance_to(Vector2(here)) < 5.0: _offer(found, "plot", over, "Arreglar puente y comprar %s: %s" % [Data.parcels[over]["name"], UiKit.money(Game.land.price(over))], 1.0)
 	# Tierra en venta, donde está parado o en la casilla a la que mira. Si aún está cerrada, dice cómo abrirla.
 	for t: Vector2i in [here, player.target()]:
 		var id := Game.land.parcel_at(t)

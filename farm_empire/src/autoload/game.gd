@@ -150,6 +150,7 @@ func load_game() -> bool:
 	player_facing = d.get("facing", 0)
 	for k: String in modules: modules[k].from_save(d.get(k, {}))
 	if int(d.get("map", 1)) < MapUpdate.VERSION: notice = MapUpdate.run(d)
+	world.fix_bridges()
 	running = true
 	Events.game_loaded.emit()
 	return true

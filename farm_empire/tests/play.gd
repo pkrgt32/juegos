@@ -340,10 +340,18 @@ func mundo() -> void:
 	for c: Vector2i in main.world.view.wanted_chunks(main.world.view.view_rect()):
 		if not main.world.view.chunks.has(c) or main.world.view.chunks[c].rows < 16: missing += 1
 	ok(missing == 0, "no quedan huecos en pantalla al caminar")
-	for p: Array in [["bosque", 141, 143], ["cerrado", 154, 148], ["orilla", 119, 186], ["sierra", 112, 122], ["vega", 170, 130], ["doradas", 170, 180], ["praderas", 170, 160], ["mercado", 266, 123], ["herreria", 240, 126], ["rancho_animales", 277, 140], ["fruteria", 254, 112]]:
-		if p[0] == "orilla": DevTools.all_land()
+	for p: Array in [["bosque", 141, 143], ["puente_caido", 151, 157], ["cerrado", 151, 142], ["orilla", 198, 160], ["sierra", 112, 122], ["vega", 164, 136], ["doradas", 170, 180], ["praderas", 170, 160], ["mercado", 266, 123], ["herreria", 240, 126], ["rancho_animales", 277, 140], ["fruteria", 254, 112]]:
+		if p[0] == "orilla":
+			DevTools.all_land()
+			main.hud.hide_toasts()
+			await teleport(Vector2(151, 157))
+			await secs(0.4)
+			main.hud.hide_toasts()
+			await shot("puente_nuevo")
 		await teleport(Vector2(p[1], p[2]))
 		await secs(0.4)
+		if p[0] == "orilla": await secs(1.0)
+		if p[0] == "puente_caido": ok(main.hud._near.any(func(n: Dictionary) -> bool: return n["kind"] == "plot" and n["id"] == "p_pradera"), "el puente caído ofrece la tierra del otro lado")
 		await shot(p[0])
 		ok(main.world.view.chunks.size() < 40, "%s: %d sectores en memoria" % [p[0], main.world.view.chunks.size()])
 	# noche, lluvia e invierno
@@ -645,7 +653,7 @@ func pruebas() -> void:
 	if main.panel(): main.panel().close()
 	await secs(2.5)
 	await shot("comprado")
-	ok(main.world.view._decor.has(Game.land.sign_tile("p_oasis")), "se abre la que sigue")
+	ok(Game.land.is_open("p_dorada"), "se abre la que sigue")
 	# modo desarrollador
 	main.open_panel("pause", "")
 	await frames(4)

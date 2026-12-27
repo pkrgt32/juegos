@@ -32,21 +32,31 @@ func _init() -> void:
 			_zones[y * _size + x] = _ids.find(id) + 1
 			_tiles[id].append(Vector2i(x, y))
 
-const LIMITS := Rect2i(92, 108, 102, 98)
-const COLUMNS := [["p_sierra", "p_oeste", "p_oasis"], ["p_bosque", "p_hogar", "p_vecina"], ["p_vega", "p_pradera", "p_dorada"]]
-## Las tierras rodean la casa, tres por tres, con orillas onduladas para que ninguna quede cuadrada.
+const LIMITS := Rect2i(92, 108, 120, 98)
+## El río baja por en medio y un brazo cruza el lado este. A la izquierda queda la casa con cuatro tierras;
+## a la derecha, las otras cuatro. Las orillas son onduladas para que ninguna quede cuadrada.
 func _shape(x: int, y: int, wave: FastNoiseLite) -> String:
 	var a := wave.get_noise_1d(y)
 	var b := wave.get_noise_1d(y + 700)
 	var c := wave.get_noise_1d(x + 1400)
 	var d := wave.get_noise_1d(x + 2100)
-	if x < 99 + a * 7.0 or x >= 185 + b * 7.0 or y < 117 + c * 7.0 or y >= 201 + d * 3.0: return ""
-	var col := 0 if x < 127.5 + b * 5.0 else 1 if x < 154.5 + a * 6.0 else 2
+	if x < 99 + a * 7.0 or x >= 205 + b * 6.0 or y < 117 + c * 7.0 or y >= 201 + d * 3.0: return ""
+	if x >= _course(Data.terrain["rivers"][0]["points"], y, 1):
+		if y < _course(Data.terrain["rivers"][1]["points"], x, 0): return "p_vega"
+		if x > 184.5 + b * 4.0 and y < 174.0 + d * 5.0: return "p_oasis"
+		return "p_pradera" if y < 171.5 + d * 5.0 else "p_dorada"
 	# Las esquinas se separan más del centro: así la casa no queda en un cuadro perfecto.
 	var side := smoothstep(9.0, 19.0, absf(x - 141.0))
 	var top := 146.0 + c * lerpf(4.0, 9.0, side) - side * 3.0
-	var low := lerpf(168.0, 174.5, side) + d * lerpf(1.0, 6.0, side)
-	return COLUMNS[col][0 if y < top else 1 if y < low else 2]
+	if x < 127.5 + b * 5.0: return "p_sierra" if y < top else "p_oeste"
+	return "p_bosque" if y < top else "p_hogar" if y < lerpf(168.0, 174.5, side) + d * lerpf(1.0, 6.0, side) else "p_vecina"
+
+## Por dónde pasa el centro de un río: axis 1 da la x para una y; axis 0, la y para una x.
+static func _course(points: Array, at: float, axis: int) -> float:
+	for i in points.size() - 1:
+		if at <= float(points[i + 1][axis]):
+			return lerpf(points[i][1 - axis], points[i + 1][1 - axis], clampf(inverse_lerp(points[i][axis], points[i + 1][axis], at), 0.0, 1.0))
+	return points[-1][1 - axis]
 
 func new_game() -> void:
 	owned.clear()
@@ -179,8 +189,10 @@ func sale_value(id: String) -> int: return int(price(id) * 0.8) + Game.farm.till
 func buy(id: String, cost := -1) -> bool:
 	if owned.has(id) or cost < 0 and not is_open(id) or not Game.pay(price(id) if cost < 0 else cost): return false
 	owned[id] = true
+	var fixed := Game.world.fix_bridges()
 	Events.land_changed.emit(id)
 	Events.deed.emit("buy_land", 1)
+	if fixed: Events.toast.emit("¡Puente arreglado! Ya puedes cruzar el río", "construir")
 	Events.toast.emit("Recuperaste %s. %s" % [Data.parcels[id]["name"], Data.parcels[id].get("memory", "")], "casa")
 	return true
 

@@ -30,6 +30,7 @@ La simulación no conoce la pantalla. Los módulos de `Game` son objetos puros q
 - **Sistema nuevo:** clase que extiende `GameModule` y una línea en `Game._ready()`. Ya recibe horas, días, guardado y carga.
 - **Regenerar arte y audio:** `python3 tools_dev/art/build.py` y `python3 tools_dev/audio.py` (Pillow, numpy, ffmpeg).
 - **Forma de las tierras:** `LandSystem._shape()`; vecinas, precio, letrero y ventaja en `parcels.json` (`next`, `price`, `sign`, `gift`). `rect` es el centro donde se trazan bancales.
+- **Ríos y puentes:** `rivers` y `bridges` en `terrain.json`. El primer río es también el límite entre tierras. `WorldMap.fixed` guarda los puentes arreglados.
 - **Dos mapas:** comparten una cuadrícula; `WorldMap.area()` dice a cuál pertenece una casilla y `terrain.json` guarda el pueblo (`town`) y las llegadas (`travel`).
 - **Cambiar el mapa otra vez:** subir `MapUpdate.VERSION` y ajustar `src/core/map_update.gd`, que muda las partidas viejas.
 - **Atajo de prueba:** una función en `src/core/dev_tools.gd` y su botón en `dev_panel.gd`.

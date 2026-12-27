@@ -15,13 +15,18 @@
 | 11. Interfaz, sonido, animación | Hecha: animaciones, partículas, voces, ayuda y ambiente |
 | 12. Optimización y Android | Hecha en lo que se puede medir aquí. **Falta probar en teléfonos reales** |
 
+## 0.13.0: río y puentes
+- El río separa la casa de las cuatro tierras del otro lado. Desde el puente caído se compra la tierra de enfrente y el puente se arregla a la vista.
+- La Orilla Dorada pasa al este, junto a un lago con palmeras. El Potrero ocupa todo el suroeste y tiene un charco.
+- Las partidas anteriores también se pasan solas a este mapa.
+
 ## 0.12.0: rancho por zonas y pueblo aparte
 - Dos mapas: el rancho (casa y ocho tierras con forma natural) y el pueblo, donde están todos los comercios. Se viaja por el letrero de la carretera o desde el mapa.
 - Las tierras se abren al comprar una vecina. Cada una da una ventaja que la simulación aplica: cultivos más rápidos, animales que comen menos o bosque que vuelve a crecer.
 - Se quitaron las ampliaciones por cuadros, San Isidro, Valle Verde, Llanos y la costa.
 - Límites pintados en el suelo: amarillo en venta, verde propio, oscuro cerrado.
 - Mapa nuevo con pestañas Rancho y Pueblo; tocar una tierra abre sus datos.
-- Partidas anteriores: conservan dinero, objetos, misiones y todo lo que siga en tierra propia. Lo demás se muda o se paga. Queda una copia del archivo con `.mapa1`.
+- Partidas anteriores: conservan dinero, objetos, misiones y todo lo que siga en tierra propia. Lo demás se muda o se paga. Queda una copia del archivo con `.antes`.
 
 ## 0.11.0: versión para PC
 - Programa para Windows y Linux, pensado para Steam ([guía](STEAM.md)). Android sigue igual.
