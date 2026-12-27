@@ -16,7 +16,7 @@ Heredas una finca pequeña en un valle abierto y la conviertes en un negocio. Ca
 - **Largo plazo:** comprar tierras, mejorar herramientas y, en próximas fases, ganado, máquinas e industria.
 
 ## Mundo
-256 x 256 casillas continuas, unos 80 s de punta a punta en línea recta.
+256 x 256 casillas continuas, alrededor de 1 minuto de lado a lado en línea recta.
 
 | Región | Atractivo | Vecino |
 |---|---|---|
