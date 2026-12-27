@@ -6,6 +6,9 @@ const SPEED := 6.0
 const REACH := 2.3
 const SWING := 0.26
 
+## El jugador tomó el control con el joystick.
+signal steered
+
 var stick := Vector2.ZERO
 var holding := false
 var view: WorldView
@@ -13,7 +16,10 @@ var view: WorldView
 var queue: Array[Vector2i] = []
 ## Punto al que camina tras tocar un lugar sin trabajo (INF = ninguno).
 var walk_goal := Vector2.INF
+var goal_reach := 0.25
 var _stuck := 0.0
+var _path: Array[Vector2] = []
+var _path_goal := Vector2.INF
 var _busy := 0.0
 var _tool: Sprite2D
 var _last_msg := ""
@@ -40,7 +46,9 @@ func input_dir() -> Vector2:
 func cancel() -> void:
 	queue.clear()
 	walk_goal = Vector2.INF
+	goal_reach = 0.25
 	_stuck = 0.0
+	_path_goal = Vector2.INF
 
 ## La casilla de enfrente o, si ahí no hay nada que hacer, la más cercana hacia ese lado que sí lo tenga.
 func target() -> Vector2i:
@@ -64,11 +72,12 @@ func _process(delta: float) -> void:
 		var d := input_dir()
 		if d != Vector2.ZERO:
 			cancel()
+			steered.emit()
 			walk(d, SPEED, delta, true)
 			_sync()
 		elif not queue.is_empty(): _work_queue(delta)
 		elif walk_goal != Vector2.INF:
-			if walk_goal.distance_to(tpos) < 0.25 or not _walk_to(walk_goal, delta): cancel()
+			if walk_goal.distance_to(tpos) < goal_reach or not _walk_to(walk_goal, goal_reach, delta): cancel()
 		else: pose(0)
 		if holding and queue.is_empty(): use_tool()
 	if _busy <= 0.0: _hold_tool()
@@ -84,17 +93,25 @@ func _work_queue(delta: float) -> void:
 		var ok := use_tool()
 		# Un árbol necesita varios golpes: sigue en la cola mientras quede trabajo.
 		if not ok or not can_work(t): queue.erase(t)
-	elif not _walk_to(c, delta):
+	elif not _walk_to(c, REACH - 0.3, delta):
 		cancel()
 		Events.toast.emit("No puedo llegar ahí", "")
 
-## Da un paso hacia el punto. Devuelve false si lleva un momento sin acercarse.
-func _walk_to(goal: Vector2, delta: float) -> bool:
-	var before := goal.distance_to(tpos)
-	var to := (Iso.to_world(goal) - position) * Vector2(1, 2)
-	walk(to.normalized(), SPEED, delta, true)
+## Avanza por la ruta hacia el punto. Devuelve false si no hay camino o quedó atorado.
+func _walk_to(goal: Vector2, reach: float, delta: float) -> bool:
+	if _path_goal != goal:
+		_path_goal = goal
+		_path = PathFinder.find(tpos, goal, reach)
+		_stuck = 0.0
+	if _path.is_empty(): return false
+	var p := _path[0]
+	var before := p.distance_to(tpos)
+	if before < maxf(0.12, SPEED * 0.75 * delta):
+		_path.pop_front()
+		return not _path.is_empty() or goal.distance_to(tpos) <= reach + 0.3
+	walk(((Iso.to_world(p) - position) * Vector2(1, 2)).normalized(), SPEED, delta, true)
 	_sync()
-	_stuck = _stuck + delta if before - goal.distance_to(tpos) < delta * 0.8 else 0.0
+	_stuck = _stuck + delta if before - p.distance_to(tpos) < delta * 0.8 else 0.0
 	return _stuck < 0.5
 
 func _face(t: Vector2i) -> void:
@@ -126,7 +143,12 @@ func tap(world_pos: Vector2) -> void:
 	if tp.distance_to(tpos) <= REACH:
 		_face(t)
 		_say(Game.tools.use(t, DIR_TILE[facing])["msg"])
-	else: walk_goal = tp
+	else: go_to(tp, 0.25)
+
+func go_to(goal: Vector2, reach: float) -> void:
+	cancel()
+	walk_goal = goal
+	goal_reach = reach
 
 ## Arrastrar el dedo va añadiendo casillas, como pintar.
 func paint(world_pos: Vector2) -> void:

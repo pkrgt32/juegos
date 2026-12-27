@@ -4,7 +4,7 @@ extends GamePanel
 
 var chosen := "trigo"
 
-func _init() -> void: super("Mercado de Pueblo Encina")
+func _init() -> void: super("Precios: oferta y demanda")
 
 func build() -> void:
 	var m := Game.market

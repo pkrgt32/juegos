@@ -8,8 +8,12 @@ const SKY := [[0.0, "5a64a8"], [5.0, "6470b0"], [6.5, "ffc9a0"], [8.0, "ffffff"]
 var view: WorldView
 var player: Player
 var camera: Camera2D
+signal reached(what: Dictionary)
+
 var npcs: Dictionary[String, Npc] = {}
 var _tint: CanvasModulate
+## Lugar o vecino tocado hacia el que camina el jugador.
+var _visit := {}
 var _critter_wait := 2.0
 var _npc_wait := 0.0
 
@@ -18,6 +22,7 @@ func _ready() -> void:
 	add_child(view)
 	player = Player.new()
 	player.view = view
+	player.steered.connect(func() -> void: _visit = {})
 	view.entities.add_child(player)
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = true
@@ -41,6 +46,7 @@ func set_zoom(z: float) -> void: camera.zoom = Vector2(z, z)
 
 func _process(delta: float) -> void:
 	_update_light()
+	_check_visit()
 	_npc_wait -= delta
 	if _npc_wait <= 0.0:
 		_npc_wait = 0.5
@@ -92,34 +98,72 @@ func _spawn_critter() -> void:
 	c.add_to_group("critter")
 	view.entities.add_child(c)
 
-## Lo que tiene enfrente o al lado con lo que se puede interactuar: {kind, id, name} o {}.
-func nearest_interactable() -> Dictionary:
-	var best := {}
-	var best_d := 2.0
+const ACTION_NAMES := {"sleep": "Dormir", "refill": "Llenar regadera"}
+
+## Con qué se puede interactuar aquí, del más cercano al más lejano: [{kind, id, name, d}].
+## Un vecino y su edificio son lo mismo, así que ninguno tapa al otro.
+func interactables() -> Array[Dictionary]:
+	var found := {}
 	for id: String in npcs:
 		var n := npcs[id]
-		var d := n.tpos.distance_to(player.tpos)
-		if n.is_available() and d < best_d:
-			best_d = d
-			best = {"kind": "npc", "id": id, "name": "Hablar con " + str(Data.npcs[id]["name"])}
-	if not best.is_empty(): return best
+		if n.is_available(): _offer(found, "npc", id, "Hablar con " + str(Data.npcs[id]["name"]), n.tpos.distance_to(player.tpos))
 	var here := Iso.cell(player.tpos)
 	for y in range(-2, 3):
 		for x in range(-2, 3):
 			var t := here + Vector2i(x, y)
 			var d := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(player.tpos)
-			if d >= best_d: continue
 			if Game.world.structure_at.has(t):
-				var type: Dictionary = Data.structure_types[Data.structures[Game.world.structure_at[t]][0]]
-				if type.has("action"):
-					best_d = d
-					best = {"kind": type["action"], "id": "", "name": {"sleep": "Dormir", "refill": "Llenar regadera", "market": "Ver mercado", "land": "Ver terrenos"}[type["action"]]}
+				var w := structure_action(Game.world.structure_at[t])
+				if not w.is_empty(): _offer(found, w["kind"], w["id"], w["name"], d)
 			else:
 				var p := Game.land.parcel_at(t)
-				if p != "" and Game.land.sign_tile(p) == t and d < 1.8:
-					best_d = d
-					best = {"kind": "parcel", "id": p, "name": "Leer letrero"}
-	return best
+				if p != "" and Game.land.sign_tile(p) == t: _offer(found, "parcel", p, "Leer letrero", d)
+	var out: Array[Dictionary] = []
+	out.assign(found.values())
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["d"] < b["d"])
+	return out
+
+func _offer(found: Dictionary, kind: String, id: String, name_: String, d: float) -> void:
+	var key := kind + id
+	if d < 2.1 and (not found.has(key) or d < found[key]["d"]): found[key] = {"kind": kind, "id": id, "name": name_, "d": d}
+
+func structure_action(index: int) -> Dictionary:
+	var s: Array = Data.structures[index]
+	if s.size() > 4: return {"kind": "npc", "id": s[3], "name": "Entrar: " + str(s[4])}
+	var a: String = Data.structure_types[s[0]].get("action", "")
+	return {} if a == "" else {"kind": a, "id": "", "name": ACTION_NAMES[a]}
+
+## Tocar un vecino o un edificio con uso camina hasta él y lo abre. Devuelve false si ahí no hay ninguno.
+func visit(at: Vector2) -> bool:
+	for id: String in npcs:
+		var n := npcs[id]
+		if n.is_available() and at.distance_to(n.position + Vector2(0, -15)) < 17.0:
+			_start_visit({"kind": "npc", "id": id}, n.tpos, 1.5)
+			return true
+	var i := view.structure_under(at)
+	if i < 0: return false
+	var what := structure_action(i)
+	if what.is_empty(): return false
+	var s: Array = Data.structures[i]
+	var half := float(Data.structure_types[s[0]]["size"]) * 0.5
+	_start_visit(what, Vector2(s[1] + half, s[2] + half), half + 1.2)
+	return true
+
+func _start_visit(what: Dictionary, at: Vector2, reach: float) -> void:
+	player.go_to(at, reach)
+	_visit = what
+
+func _check_visit() -> void:
+	if _visit.is_empty(): return
+	for w in interactables():
+		if w["kind"] == _visit["kind"] and w["id"] == _visit["id"]:
+			_visit = {}
+			player.cancel()
+			reached.emit(w)
+			return
+	if player.walk_goal == Vector2.INF:
+		_visit = {}
+		Events.toast.emit("No puedo llegar ahí", "")
 
 func _popup(t: Vector2i, item: String, text: String) -> void:
 	var n := Node2D.new()

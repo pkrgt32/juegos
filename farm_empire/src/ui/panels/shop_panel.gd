@@ -31,6 +31,7 @@ func build() -> void:
 	var pages: Array[Array] = []
 	if d.has("buys"): pages.append(["Vender", _sell_page])
 	if d.has("sells"): pages.append(["Comprar", _buy_page])
+	if d.get("shop", false): pages.reverse()
 	if d.get("smith", false): pages.append(["Mejorar", _smith_page])
 	if pages.is_empty(): return
 	tab = clampi(tab, 0, pages.size() - 1)
@@ -95,7 +96,7 @@ func _buy_page() -> void:
 		if it.has("crop"):
 			var c: Dictionary = Data.crops[it["crop"]]
 			var when: Array = c["seasons"].map(func(s: float) -> String: return Data.config["season_names"][int(s)])
-			detail = "%s · %s días%s" % [", ".join(when), str(c["days"]), " · vuelve a dar" if c.has("regrow") else ""]
+			detail = "%s · %s %s%s" % [", ".join(when), ("%.1f" % c["days"]).trim_suffix(".0"), "día" if c["days"] == 1.0 else "días", " · vuelve a dar" if c.has("regrow") else ""]
 		var r := _line(list, id, Data.item_name(id), detail)
 		var p := Game.market.buy_price(id)
 		for n: int in [1, 5, 10]:

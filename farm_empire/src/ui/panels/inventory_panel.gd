@@ -23,13 +23,13 @@ func build() -> void:
 	body.add_child(UiKit.inset(side))
 	if chosen >= 0 and chosen < inv.stacks.size(): _details(side, inv.stacks[chosen])
 	else:
-		side.add_child(UiKit.label("Herramientas", 40))
+		side.add_child(UiKit.label("Toca para usar", 40))
 		for id: String in Data.tools:
-			if id == "mano": continue
-			var r := UiKit.row(10)
-			r.add_child(UiKit.icon(id, 40))
-			r.add_child(UiKit.label("%s · nivel %d" % [Data.tools[id]["name"], Game.tools.level(id)], 27))
-			side.add_child(r)
+			var b := UiKit.button(" %s · nivel %d" % [Data.tools[id]["name"], Game.tools.level(id)], _take.bind(id), id in Game.tools.bar, id)
+			b.custom_minimum_size.y = 58
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.disabled = Data.tools[id].get("passive", false)
+			side.add_child(b)
 
 func _slot(i: int) -> Control:
 	var b := Button.new()
@@ -76,6 +76,9 @@ func _details(side: Control, s: Dictionary) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(l)
 	if it.has("crop") or it.has("use"):
-		side.add_child(UiKit.button("Tener en la mano", func() -> void:
-			Game.tools.equip(id)
-			close(), true))
+		side.add_child(UiKit.button("Usar y poner en la barra", _take.bind(id), true))
+
+## Lo elegido pasa a la mano y ocupa un cuadro de la barra.
+func _take(id: String) -> void:
+	Game.tools.equip(id)
+	close()

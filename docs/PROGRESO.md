@@ -15,6 +15,13 @@
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
 
+## 0.1.2: tiendas claras y barra de 6
+- Barra de 6 cuadros, más uno que abre la mochila. Desde ahí se elige qué ocupa la barra.
+- Botón de precios (oferta y demanda) disponible en cualquier lugar.
+- Las tiendas tienen nombre y se abren al tocarlas, a cualquier hora; el personaje rodea obstáculos para llegar.
+- Si hay varias cosas cerca aparece un botón por cada una, sin que un vecino tape a otra.
+- Flecha guía hacia el lugar del objetivo.
+
 ## 0.1.1: ajustes tras la primera prueba en teléfono
 - Tocar cualquier casilla: el personaje camina y la trabaja. Arrastrar el dedo marca varias. El toque se ajusta si cae al lado.
 - Barra de herramientas y semillas siempre visible; la herramienta elegida se ve en la mano.

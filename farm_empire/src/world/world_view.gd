@@ -19,6 +19,7 @@ class Chunk:
 	var rows := 0
 	var objects: Dictionary[Vector2i, Sprite2D] = {}
 	var crops: Dictionary[Vector2i, Node2D] = {}
+	var buildings: Dictionary[int, Sprite2D] = {}
 
 var ground: TileMapLayer
 var edges: TileMapLayer
@@ -242,12 +243,35 @@ func _make_structure(ch: Chunk, t: Vector2i) -> void:
 	var at := Iso.to_world(Vector2(t) + Vector2(n, n) * 0.5)
 	var sp := Art.sprite(s[0])
 	_place(ch, sp, at)
+	ch.buildings[Game.world.structure_at[t]] = sp
+	if s.size() > 4: _name_tag(sp, s[4], n)
 	if type.get("anim", "") == "blades":
 		var b := Blades.new()
 		b.position = Vector2(8, -68)
 		sp.add_child(b)
 	if type.get("light", false): _light(ch, t, at + Vector2(0, -32), 1.3)
 	elif n >= 3: _light(ch, t, at + Vector2(-n * 8, n * 3.0), 1.0)
+
+## El nombre va sobre la puerta: así se ve aunque el tejado quede fuera de la pantalla.
+func _name_tag(over: Sprite2D, text: String, n: int) -> void:
+	var l := UiKit.hud_label(text, 27)
+	l.theme = UiKit.theme()
+	l.scale = Vector2.ONE * 0.66
+	l.z_index = 3
+	over.add_child(l)
+	l.position = Vector2(-n * 8.0 if n >= 4 else 0.0, -42.0 if n >= 4 else -62.0) - l.get_minimum_size() * Vector2(0.33, 0.33)
+
+## Índice del edificio dibujado en ese punto (el de más adelante), o -1.
+func structure_under(at: Vector2) -> int:
+	var best := -1
+	var best_y := -INF
+	for ch: Chunk in chunks.values():
+		for i: int in ch.buildings:
+			var s := ch.buildings[i]
+			if s.position.y > best_y and s.is_pixel_opaque(at - s.position):
+				best = i
+				best_y = s.position.y
+	return best
 
 func _light(ch: Chunk, t: Vector2i, at: Vector2, scale_: float) -> void:
 	var g := Sprite2D.new()

@@ -4,17 +4,28 @@ extends GameModule
 
 const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pala", "mano"]
 
+const BAR_SIZE := 6
+
 var equipped := "azadon"
+## Los 6 cuadros visibles. "" es un cuadro libre; lo demás se elige desde el inventario.
+var bar: Array[String] = []
+## De lo usado hace más tiempo a lo más reciente: decide qué cuadro se reemplaza.
+var _recent: Array[String] = []
 var levels: Dictionary[String, int] = {}
 var can_water := 0
 var _hits: Dictionary[Vector2i, int] = {}
 
+func _init() -> void: Events.inventory_changed.connect(sync_bar)
+
 func new_game() -> void:
+	bar.assign(["azadon", "regadera", "hoz", "hacha", "", ""])
+	_recent.clear()
 	equipped = "azadon"
 	levels.clear()
 	_hits.clear()
 	for id: String in Data.tools: levels[id] = 1
 	can_water = can_capacity()
+	sync_bar()
 
 func level(id: String) -> int: return levels.get(id, 1)
 func can_capacity() -> int: return int(Data.tools["regadera"]["capacity"][level("regadera") - 1])
@@ -34,9 +45,35 @@ func upgrade(id: String) -> bool:
 	Events.inventory_changed.emit()
 	return true
 
-func equip(id: String) -> void:
+## put: colocarlo en la barra si no está.
+func equip(id: String, put := true) -> void:
 	equipped = id
+	_recent.erase(id)
+	_recent.append(id)
+	if put and not id in bar: bar[_slot_to_replace()] = id
 	Events.tool_changed.emit(id)
+
+func _slot_to_replace() -> int:
+	var best := bar.find("")
+	if best >= 0: return best
+	# Primero cede una semilla o insumo, luego una herramienta; siempre lo menos usado.
+	var best_score := 1 << 30
+	for i in bar.size():
+		var score := _recent.find(bar[i]) + (0 if Data.items.has(bar[i]) else 100)
+		if score < best_score:
+			best_score = score
+			best = i
+	return best
+
+## Libera los cuadros de lo que se acabó y ofrece lo recién conseguido en los libres.
+func sync_bar() -> void:
+	if bar.size() != BAR_SIZE: return
+	for i in BAR_SIZE:
+		if Data.items.has(bar[i]) and Game.inventory.count(bar[i]) == 0: bar[i] = ""
+	for id in Game.inventory.usables():
+		var i := bar.find("")
+		if i < 0: return
+		if not id in bar: bar[i] = id
 
 func refill() -> bool:
 	if can_water >= can_capacity(): return false
@@ -118,7 +155,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 
 func _use_item(id: String, t: Vector2i) -> Dictionary:
 	if Game.inventory.count(id) <= 0:
-		equip("mano")
+		equip("mano", false)
 		return _res(false, "Ya no te queda")
 	var farm := Game.farm
 	var ft := farm.get_tile(t)
@@ -140,7 +177,7 @@ func _use_item(id: String, t: Vector2i) -> Dictionary:
 	if it.has("crop") and not (float(Game.clock.season()) in Data.crops[it["crop"]]["seasons"]):
 		Events.toast.emit("Fuera de temporada: crecerá lento y débil", "")
 	Game.inventory.remove(id, 1)
-	if Game.inventory.count(id) == 0: equip("mano")
+	if Game.inventory.count(id) == 0: equip("mano", false)
 	return _done("plant" if it.has("crop") else "care", "siembra")
 
 func _harvest(t: Vector2i) -> Dictionary:
@@ -184,8 +221,12 @@ func _done(kind: String, sound: String) -> Dictionary:
 
 func _res(ok: bool, msg: String) -> Dictionary: return {"ok": ok, "msg": msg}
 
-func to_save() -> Dictionary: return {"equipped": equipped, "levels": levels, "can_water": can_water}
+func to_save() -> Dictionary: return {"equipped": equipped, "levels": levels, "bar": bar, "can_water": can_water}
 func from_save(d: Dictionary) -> void:
 	levels.merge(d.get("levels", {}), true)
 	equipped = d.get("equipped", "azadon")
 	can_water = d.get("can_water", can_capacity())
+	var saved: Array = d.get("bar", [])
+	if saved.size() == BAR_SIZE:
+		for i in BAR_SIZE: bar[i] = saved[i] if saved[i] == "" or Data.tools.has(saved[i]) or Data.items.has(saved[i]) else ""
+	sync_bar()

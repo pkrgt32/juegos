@@ -201,6 +201,26 @@ func test_tools() -> void:
 			for q in Game.tools.area(t, d, "azadon"): got[q] = true
 			ok(got.size() == lv[1] and got.has(t), "alcance nivel %d hacia %s" % [lv[0], d])
 
+func test_bar() -> void:
+	var bar := Game.tools.bar
+	ok(bar == (["azadon", "regadera", "hoz", "hacha", "semilla_trigo", "semilla_zanahoria"] as Array[String]), "barra inicial %s" % [bar])
+	Game.inventory.remove("semilla_trigo", 12)
+	ok(not "semilla_trigo" in bar and "fertilizante" in bar, "lo agotado cede su cuadro")
+	for id in ToolSystem.TOOLS: Game.tools.equip(id)
+	ok(bar.size() == 6 and not "" in bar and "mano" in bar and "pala" in bar, "siempre 6 cuadros %s" % [bar])
+
+func test_paths() -> void:
+	var from := Vector2(128.5, 150.5)
+	for i in Data.structures.size():
+		var s: Array = Data.structures[i]
+		if s.size() < 5 or Vector2(s[1], s[2]).distance_to(Vector2(128, 128)) > 20: continue
+		var half := float(Data.structure_types[s[0]]["size"]) * 0.5
+		var path := PathFinder.find(from, Vector2(s[1] + half, s[2] + half), half + 1.2)
+		ok(not path.is_empty(), "hay ruta a " + str(s[4]))
+	var t := Time.get_ticks_usec()
+	ok(PathFinder.find(from, Vector2(50, 122), 0.3).is_empty(), "sin ruta al centro del lago")
+	print("  ruta imposible: %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+
 func test_chop_and_regrow() -> void:
 	var t := Vector2i(-1, -1)
 	for y in range(180, 200):

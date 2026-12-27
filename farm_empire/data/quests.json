@@ -24,7 +24,8 @@
   "money": 50
  },
  {
-  "text": "Vende 10 productos. Tomás está en el pueblo, al norte",
+  "text": "Sigue la flecha al Mercado del pueblo y vende 10 productos",
+  "at": [134, 122],
   "deed": "sell",
   "n": 10,
   "money": 80
@@ -42,13 +43,15 @@
   "money": 150
  },
  {
-  "text": "Compra tu segundo terreno",
+  "text": "Compra tu segundo terreno. Hay uno en venta junto a tu finca",
+  "at": [132.5, 169.5],
   "deed": "buy_land",
   "n": 1,
   "money": 300
  },
  {
-  "text": "Mejora una herramienta con Ulises, en la sierra",
+  "text": "Mejora una herramienta en la Herrería de la sierra",
+  "at": [126, 65],
   "deed": "upgrade",
   "n": 1,
   "money": 300

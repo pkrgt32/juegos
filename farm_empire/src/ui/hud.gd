@@ -7,10 +7,12 @@ signal open_panel(kind: String, id: String)
 var world: WorldScene
 var stick: Joystick
 var use_button: TouchButton
-var talk_button: TouchButton
-## Barra siempre visible: herramientas abajo; semillas e insumos encima.
+## Un botón por cada cosa cercana, para que ninguna tape a otra.
+var talk_buttons: Array[TouchButton] = []
+## Barra siempre visible: 6 cuadros y uno más que abre el inventario.
 var _bar: HBoxContainer
-var _bag: HBoxContainer
+var bag_button: TouchButton
+var _arrow: Control
 var _date: Label
 var _time: Label
 var _weather: TextureRect
@@ -22,7 +24,7 @@ var _info: Label
 var _info_box: Control
 var _region: Label
 var _toasts: VBoxContainer
-var _near := {}
+var _near: Array[Dictionary] = []
 var _root: Control
 var _taps: Control
 
@@ -52,6 +54,7 @@ func _ready() -> void:
 	Events.region_entered.connect(_show_region)
 	_refresh()
 	_layout()
+	world.reached.connect(_do)
 
 ## Con un panel abierto se ocultan los controles, pero los avisos siguen a la vista.
 func set_controls_visible(on: bool) -> void:
@@ -62,21 +65,33 @@ func _build_controls() -> void:
 	stick = Joystick.new()
 	_root.add_child(stick)
 	use_button = _touch("azadon", 150.0)
-	talk_button = _touch("hablar", 100.0)
-	talk_button.highlighted = true
-	talk_button.visible = false
-	talk_button.pressed.connect(interact)
-	for d: Array in [["mapa", "map"], ["bolsa", "inventory"], ["engrane", "pause"]]:
+	for i in 3:
+		var b := _touch("hablar", 100.0)
+		b.highlighted = true
+		b.visible = false
+		b.pressed.connect(interact.bind(i))
+		talk_buttons.append(b)
+	for d: Array in [["mapa", "map"], ["grafica", "market"], ["engrane", "pause"]]:
 		var b := _touch(d[0], 84.0)
 		b.name = "btn_" + str(d[1])
 		b.pressed.connect(func() -> void: _open(d[1], ""))
 	_speed = _touch("", 60.0, "square")
 	_speed.pressed.connect(_cycle_speed)
 	_bar = UiKit.row(6)
-	_bag = UiKit.row(6)
-	for r: HBoxContainer in [_bar, _bag]:
-		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_root.add_child(r)
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_bar)
+	for i in ToolSystem.BAR_SIZE + 1:
+		var b := TouchButton.new("", 84.0, "square")
+		_bar.add_child(b)
+		if i < ToolSystem.BAR_SIZE: b.pressed.connect(_equip_slot.bind(i))
+		else:
+			b.icon_id = "bolsa"
+			b.pressed.connect(func() -> void: _open("inventory", ""))
+			bag_button = b
+	_arrow = Control.new()
+	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arrow.draw.connect(_draw_arrow)
+	_root.add_child(_arrow)
 
 func _touch(icon: String, s: float, style := "round") -> TouchButton:
 	var b := TouchButton.new(icon, s, style)
@@ -126,9 +141,9 @@ func _layout() -> void:
 	stick.position = Vector2(m.x, size.y - 300)
 	stick.size = Vector2(300, 300)
 	use_button.position = b - Vector2(160, 160)
-	talk_button.position = b - Vector2(136, 282)
+	for i in 3: talk_buttons[i].position = b - Vector2(136 + i * 112, 282)
 	_root.get_node("btn_pause").position = Vector2(b.x - 84, a.y)
-	_root.get_node("btn_inventory").position = Vector2(b.x - 178, a.y)
+	_root.get_node("btn_market").position = Vector2(b.x - 178, a.y)
 	_root.get_node("btn_map").position = Vector2(b.x - 272, a.y)
 	_root.get_node("date").position = a
 	_quest_box.position = a + Vector2(0, 86)
@@ -147,9 +162,7 @@ func _arrange() -> void:
 	_info_box.reset_size()
 	_info_box.position = Vector2(date.position.x, _quest_box.position.y + (_quest_box.size.y + 8 if _quest_box.visible else 0.0))
 	_bar.reset_size()
-	_bag.reset_size()
 	_bar.position = Vector2((size.x - _bar.size.x) * 0.5, size.y - _bar.size.y - 12)
-	_bag.position = Vector2((size.x - _bag.size.x) * 0.5, _bar.position.y - _bag.size.y - 8)
 	_toasts.reset_size()
 	_toasts.position = Vector2((size.x - _toasts.size.x) * 0.5, 116 if _root.visible else size.y - _toasts.size.y - 8)
 
@@ -161,10 +174,16 @@ func _process(_delta: float) -> void:
 	_time.text = "%02d:%02d" % [Game.clock.hour(), Game.clock.minute() / 10 * 10]
 	_date.text = "%s %d · Año %d" % [Game.clock.season_name(), Game.clock.day_of_season(), Game.clock.year()]
 	_speed.caption = "x%d" % Game.clock.speed
-	_near = world.nearest_interactable()
-	talk_button.visible = not _near.is_empty()
+	_near = world.interactables()
+	for i in 3:
+		var b := talk_buttons[i]
+		b.visible = i < _near.size()
+		if b.visible:
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa"}[_near[i]["kind"]]
+			if b.icon_id != icon: b.icon_id = icon
+	_arrow.queue_redraw()
 	var text := Game.farm.describe(world.player.target())
-	if not _near.is_empty() and text == "": text = _near["name"]
+	if not _near.is_empty() and text == "": text = "\n".join(_near.map(func(n: Dictionary) -> String: return n["name"]))
 	_info.text = text
 	_info_box.visible = text != ""
 	_arrange()
@@ -178,30 +197,32 @@ func _refresh() -> void:
 	var q := Game.quests.current()
 	_quest_box.visible = not q.is_empty()
 	if not q.is_empty(): _quest.text = "%s  (%d/%d)" % [q["text"], mini(Game.quests.progress, int(q["n"])), int(q["n"])]
-	_fill(_bar, ToolSystem.TOOLS)
-	_fill(_bag, Game.inventory.usables())
-
-## Rehace los botones solo si cambió la lista; si no, actualiza cantidades y selección.
-func _fill(row: HBoxContainer, ids: Array[String]) -> void:
-	var old: Array[String] = []
-	for b: TouchButton in row.get_children(): old.append(b.icon_id)
-	if old != ids:
-		UiKit.clear(row)
-		var s := clampf((size.x - 620) / maxi(1, ids.size()) - 6, 52, 84)
-		for id in ids:
-			var b := TouchButton.new(id, s, "square")
-			b.pressed.connect(func() -> void:
-				Sfx.play("clic")
-				Game.tools.equip(id))
-			row.add_child(b)
-	for b: TouchButton in row.get_children():
-		b.highlighted = b.icon_id == Game.tools.equipped
-		b.caption = str(Game.inventory.count(b.icon_id)) if Data.items.has(b.icon_id) else str(Game.tools.can_water) if b.icon_id == "regadera" else ""
+	var bar := Game.tools.bar
+	for i in bar.size():
+		var b: TouchButton = _bar.get_child(i)
+		b.icon_id = bar[i]
+		b.highlighted = bar[i] != "" and bar[i] == id
+		b.caption = str(Game.inventory.count(bar[i])) if Data.items.has(bar[i]) else str(Game.tools.can_water) if bar[i] == "regadera" else ""
 
 func _equip_slot(i: int) -> void:
-	var ids: Array[String] = []
-	ids.assign(ToolSystem.TOOLS + Game.inventory.usables())
-	if i < ids.size(): Game.tools.equip(ids[i])
+	Sfx.play("clic")
+	if i >= Game.tools.bar.size(): return
+	# Un cuadro libre lleva al inventario para llenarlo.
+	if Game.tools.bar[i] == "": _open("inventory", "")
+	else: Game.tools.equip(Game.tools.bar[i])
+
+## Flecha alrededor del jugador hacia el lugar del objetivo actual.
+func _draw_arrow() -> void:
+	var q := Game.quests.current()
+	if not q.has("at") or world == null: return
+	var at := Vector2(q["at"][0], q["at"][1])
+	if at.distance_to(world.player.tpos) < 5.0: return
+	var dir := (Iso.to_world(at) - world.player.position).normalized()
+	var c: Vector2 = world.get_canvas_transform() * (world.player.position + Vector2(0, -14)) + dir * 120.0
+	var side := dir.orthogonal()
+	for k: Array in [[1.35, UiKit.INK], [1.0, Color("f6d95a")]]:
+		var r: float = 22.0 * k[0]
+		_arrow.draw_colored_polygon(PackedVector2Array([c + dir * r, c - dir * r * 0.7 + side * r * 0.8, c - dir * r * 0.7 - side * r * 0.8]), k[1])
 
 func _cycle_speed() -> void:
 	var s := GameClock.SPEEDS
@@ -212,16 +233,19 @@ func _open(kind: String, id: String) -> void:
 	Sfx.play("clic")
 	open_panel.emit(kind, id)
 
-func interact() -> void:
-	if _near.is_empty(): return
-	if _near["kind"] == "refill":
+func interact(i := 0) -> void:
+	if i < _near.size(): _do(_near[i])
+
+func _do(what: Dictionary) -> void:
+	if what["kind"] == "refill":
 		if not Game.tools.refill(): toast("La regadera está llena", "")
-	else: _open(_near["kind"], _near["id"])
+	else: _open(what["kind"], what["id"])
 
 func _on_world_tap(e: InputEvent) -> void:
 	if world == null: return
 	var at: Vector2 = world.get_canvas_transform().affine_inverse() * (e as InputEventMouse).global_position if e is InputEventMouse else Vector2.ZERO
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: world.player.tap(at)
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		if not world.visit(at): world.player.tap(at)
 	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: world.player.paint(at)
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -231,6 +255,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	match key:
 		KEY_E: interact()
 		KEY_I: _open("inventory", "")
+		KEY_P: _open("market", "")
 		KEY_M: _open("map", "")
 		KEY_ESCAPE:
 			get_viewport().set_input_as_handled()

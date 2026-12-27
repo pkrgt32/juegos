@@ -55,7 +55,7 @@ func press(text: String) -> bool:
 	return true
 
 func pick_tool(id: String) -> void:
-	for b: TouchButton in main.hud._bar.get_children() + main.hud._bag.get_children():
+	for b: TouchButton in main.hud._bar.get_children():
 		if b.icon_id == id:
 			await tap(mid(b))
 			break
@@ -162,8 +162,8 @@ func granja() -> void:
 	# dormir en casa
 	await teleport(Vector2(135.0, 157.6))
 	var d := Game.clock.day()
-	ok(main.hud.talk_button.visible, "aparece el botón de interactuar")
-	await tap(mid(main.hud.talk_button))
+	ok(main.hud.talk_buttons[0].visible, "aparece el botón de interactuar")
+	await tap(mid(main.hud.talk_buttons[0]))
 	await secs(2.0)
 	ok(Game.clock.day() == d + 1 and Game.clock.hour() == 6, "dormir lleva a la mañana")
 	ok(Game.pause_count == 0, "el juego sigue tras dormir")
@@ -173,10 +173,40 @@ func menus() -> void:
 	Game.inventory.add("fresa", 12, 2)
 	# vender en el pueblo
 	Game.clock._push(180)
+	# tocar el edificio de la tienda: camina, rodea lo que estorbe y abre
+	await teleport(Vector2(125.5, 125.5))
+	Game.quests.index = 4
+	Events.quest_changed.emit()
+	await shot("plaza")
+	Game.quests.index = 0
+	var store: Sprite2D = null
+	for ch in main.world.view.chunks.values():
+		for i: int in ch.buildings:
+			if Data.structures[i][0] == "store": store = ch.buildings[i]
+	await tap(main.world.get_canvas_transform() * (store.position + Vector2(10, 5)))
+	await secs(5.0)
+	ok(main.panel() is ShopPanel and main.panel().npc == "rosa", "tocar la tienda la abre")
+	await shot("tienda")
+	if main.panel(): main.panel().close()
+	await frames(5)
+	# precios desde cualquier lugar, con un botón
+	await tap(mid(main.hud._root.get_node("btn_market")))
+	await frames(5)
+	ok(main.panel() is MarketPanel, "botón de precios")
+	if main.panel(): main.panel().close()
+	await frames(5)
+	# inventario desde la barra y cambiar un cuadro
+	ok(main.hud._bar.get_child_count() == 7, "6 cuadros y el del inventario")
+	await tap(mid(main.hud.bag_button))
+	await secs(0.3)
+	await shot("mochila")
+	await press(" Pala")
+	await frames(5)
+	ok(Game.tools.equipped == "pala" and "pala" in Game.tools.bar and Game.tools.bar.size() == 6, "la pala entra a la barra: %s" % [Game.tools.bar])
 	await teleport(Vector2(134.0, 123.7))
 	await secs(0.6)
 	await shot("pueblo")
-	await tap(mid(main.hud.talk_button))
+	await tap(mid(main.hud.talk_buttons[0]))
 	await secs(0.3)
 	await shot("vender")
 	var m := Game.money
