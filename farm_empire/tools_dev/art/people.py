@@ -12,6 +12,7 @@ LOOKS = {
     'fermin': dict(skin='skin', hair='hair', shirt='orange', pants='blue', hat='bark', hatk='wide'),
     'nadia': dict(skin='skin2', hair='hair', shirt='water', pants='cream', hatk='bun', long=True),
     'ulises': dict(skin='skin', hair='hair', shirt='stone', pants='bark', hatk=None, apron='bark', beard=True),
+    'gaspar': dict(skin='skin', hair='white', shirt='purple', pants='stone', hat='red', hatk='cap', beard=True),
     'vecino1': dict(skin='skin', hair='yellow', shirt='purple', pants='blue', hatk=None),
     'vecino2': dict(skin='skin2', hair='hair', shirt='yellow', pants='red', hatk=None, long=True, skirt=True),
 }

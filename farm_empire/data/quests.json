@@ -110,5 +110,27 @@
   "deed": "birth",
   "n": 1,
   "money": 300
+ },
+ {
+  "text": "Abre la libreta, arriba, y acepta un pedido",
+  "deed": "accept_deal",
+  "n": 1,
+  "money": 50
+ },
+ {
+  "text": "Entrega un pedido completo al vecino",
+  "deed": "deal",
+  "n": 1,
+  "money": 200
+ },
+ {
+  "text": "Puja en una subasta. Hay cada 4 días en la plaza",
+  "at": [
+   130.8,
+   126.7
+  ],
+  "deed": "bid",
+  "n": 1,
+  "money": 250
  }
 ]

@@ -5,6 +5,9 @@ extends Node2D
 ## Color ambiente por hora (se interpola entre puntos).
 const SKY := [[0.0, "5a64a8"], [5.0, "6470b0"], [6.5, "ffc9a0"], [8.0, "ffffff"], [16.5, "ffffff"], [18.5, "ffb882"], [20.0, "8c80bc"], [21.5, "5a64a8"], [24.0, "5a64a8"]]
 
+## Hasta cuántas casillas se oye a un animal.
+const HEAR := 14.0
+
 var view: WorldView
 var player: Player
 var camera: Camera2D
@@ -17,6 +20,7 @@ var _tint: CanvasModulate
 var _visit := {}
 var _critter_wait := 2.0
 var _npc_wait := 0.0
+var _voice_wait := 2.0
 
 func _ready() -> void:
 	view = WorldView.new()
@@ -61,6 +65,8 @@ func _process(delta: float) -> void:
 		_npc_wait = 0.5
 		_update_npcs()
 		_update_herd()
+	if Game.pause_count == 0: _voice_wait -= delta
+	if _voice_wait <= 0.0: _voice_wait = _animal_voice()
 	_critter_wait -= delta
 	if _critter_wait <= 0.0:
 		_critter_wait = randf_range(3.0, 7.0)
@@ -109,6 +115,24 @@ func _update_herd() -> void:
 		view.entities.add_child(n)
 		n.setup(Game.herd.animals[id])
 		herd[id] = n
+
+## Un animal cercano hace su sonido. Devuelve los segundos hasta el siguiente.
+func _animal_voice() -> float:
+	var near: Array[AnimalNode] = []
+	var asking := false
+	for n: AnimalNode in herd.values():
+		if n.tpos.distance_to(player.tpos) > HEAR: continue
+		near.append(n)
+		# El que tiene hambre o sed se queja más.
+		if n.animal.fed < 0.4 or n.animal.watered < 0.4:
+			asking = true
+			near.append(n)
+			near.append(n)
+	if near.is_empty(): return 1.0
+	var who: AnimalNode = near.pick_random()
+	who.speak(lerpf(-3.0, -18.0, who.tpos.distance_to(player.tpos) / HEAR))
+	var wait := randf_range(2.0, 4.0) if asking else randf_range(3.0, 7.0)
+	return wait * (3.0 if Game.clock.is_night() else 1.0)
 
 func _spawn_critter() -> void:
 	if Game.clock.is_night() or Game.weather.is_raining() or get_tree().get_node_count_in_group("critter") > 6: return
@@ -169,13 +193,23 @@ func visit(at: Vector2) -> bool:
 		if at.distance_to(n.position - Vector2(0, n.height() * 0.4)) < maxf(12.0, n.height() * 0.55):
 			_start_visit({"kind": "animal", "id": str(id)}, n.tpos, 1.6)
 			n.called = true
-			Sfx.play(n.animal.species)
+			n.speak()
 			return true
+	# El vecino más cercano al dedo; quien solo pasea no le quita el toque a quien atiende.
+	var who := ""
+	var best := INF
 	for id: String in npcs:
 		var n := npcs[id]
-		if n.is_available() and at.distance_to(n.position + Vector2(0, -15)) < 17.0:
-			_start_visit({"kind": "npc", "id": id}, n.tpos, 1.5)
-			return true
+		var d := at.distance_to(n.position + Vector2(0, -15))
+		if not n.is_available() or d >= 17.0: continue
+		var info: Dictionary = Data.npcs[id]
+		if not (info.has("buys") or info.has("land") or info.has("auction")): d += 12.0
+		if d < best:
+			best = d
+			who = id
+	if who != "":
+		_start_visit({"kind": "npc", "id": who}, npcs[who].tpos, 1.5)
+		return true
 	var i := view.structure_under(at)
 	if i < 0: return false
 	var what := structure_action(i)

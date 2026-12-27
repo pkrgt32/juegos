@@ -1,0 +1,10 @@
+{
+  "max_offers": 5, "max_active": 4, "offer_days": 2,
+  "base_value": 110, "value_per_land": 70, "value_per_trust": 45, "max_units": 40,
+  "pay": 1.25, "pay_random": 0.25, "pay_per_trust": 0.05,
+  "quality_pay": [1.0, 1.25, 1.6],
+  "contract": {"trust": 1.0, "chance": 0.4, "rounds": 3, "every": 3, "bonus": 0.4, "fine": 0.3},
+  "partial_pay": 0.6,
+  "trust_done": 0.5, "trust_failed": 0.5, "trust_max": 5.0,
+  "auction": {"every": 4, "open": 8, "close": 20, "animals": 3, "rivals": ["vecino1", "vecino2", "bruno", "lia", "nadia", "fermin"], "own_per_day": 3}
+}

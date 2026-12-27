@@ -90,8 +90,9 @@ func price(id: String) -> int:
 func sale_value(id: String) -> int:
 	return int(price(id) * 0.8) + Game.farm.tilled_in(_rects[id]) * 2
 
-func buy(id: String) -> bool:
-	if owned.has(id) or not Game.pay(price(id)): return false
+## cost: precio acordado en una subasta; -1 usa el de lista.
+func buy(id: String, cost := -1) -> bool:
+	if owned.has(id) or not Game.pay(price(id) if cost < 0 else cost): return false
 	owned[id] = true
 	Events.land_changed.emit(id)
 	Events.deed.emit("buy_land", 1)

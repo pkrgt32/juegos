@@ -8,5 +8,6 @@
   "nadia": {"name": "Nadia", "look": "nadia", "at": [76.5, 125.8], "role": "Pescadora", "line": "El arroz ama el agua. Tengo semillas y siempre compro grano.", "wander": 1, "sells": ["semilla_arroz", "semilla_sandia", "remedio"], "buys": {"grano": 1.1, "verdura": 1.05}, "budget": 700},
   "ulises": {"name": "Ulises", "look": "ulises", "at": [126.5, 65.5], "role": "Herrero", "line": "Tráeme madera y piedra y tus herramientas harán el triple.", "wander": 1, "smith": true, "buys": {"material": 1.25}, "budget": 600},
   "vecino1": {"name": "Pablo", "look": "vecino1", "at": [128, 133], "role": "Vecino", "line": "Dicen que las Tierras Doradas dan las mejores cosechas.", "wander": 6, "all_day": true},
-  "vecino2": {"name": "Marta", "look": "vecino2", "at": [133, 128], "role": "Vecina", "line": "Si llueve no hace falta regar. ¡Ahorra agua!", "wander": 6}
+  "vecino2": {"name": "Marta", "look": "vecino2", "at": [133, 128], "role": "Vecina", "line": "Si llueve no hace falta regar. ¡Ahorra agua!", "wander": 6},
+  "gaspar": {"name": "Gaspar", "look": "gaspar", "at": [130.8, 126.7], "role": "Subastador", "line": "¿Quién da más?", "wander": 0.6, "auction": true}
 }

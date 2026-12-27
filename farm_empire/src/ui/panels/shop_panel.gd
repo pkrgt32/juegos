@@ -3,7 +3,7 @@ extends GamePanel
 ## Trato con un vecino: vender, comprar o mejorar herramientas.
 
 var npc := ""
-var tab := 0
+var tab := -1
 
 func _init(npc_id := "") -> void:
 	npc = npc_id
@@ -36,12 +36,23 @@ func build() -> void:
 		pages.append(["Animales", _animals_page])
 		pages.append(["Tus animales", _my_animals_page])
 	if d.get("smith", false): pages.append(["Mejorar", _smith_page])
+	if d.has("buys"):
+		pages.append(["Pedidos", _deals_page])
+		# Si ya trae algo pedido, se abre directo en la entrega.
+		if tab < 0 and Game.deals.ready_for(npc) > 0: tab = pages.size() - 1
 	if pages.is_empty(): return
 	tab = clampi(tab, 0, pages.size() - 1)
 	tabs(pages.map(func(p: Array) -> String: return p[0]), tab, func(i: int) -> void:
 		tab = i
 		rebuild())
 	pages[tab][1].call()
+
+func _deals_page() -> void:
+	content.add_child(DealsPanel.hearts(npc))
+	var list := _list()
+	for d in Game.deals.active + Game.deals.offers:
+		if d["npc"] == npc: list.add_child(DealsPanel.row(self, d, true))
+	if list.get_child_count() == 0: list.add_child(UiKit.label("Hoy no necesita nada. Pregunta otro día.", 40))
 
 func _list() -> VBoxContainer:
 	var v := UiKit.column(8)

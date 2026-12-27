@@ -19,6 +19,7 @@ var quests: Array
 var animals: Dictionary
 var genes: Dictionary
 var coats: Array
+var deals: Dictionary
 
 func _init() -> void:
 	config = _load("config")
@@ -38,6 +39,7 @@ func _init() -> void:
 	npcs = _load("npcs")
 	market_events = _load("market_events")
 	quests = _load("quests")
+	deals = _load("deals")
 	animals = _load("animals")
 	genes = animals["_genes"]
 	coats = animals["_coats"]

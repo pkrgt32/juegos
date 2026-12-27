@@ -7,13 +7,22 @@
 | 3. Agricultura | Hecha |
 | 4. Inventario y herramientas | Hecha: 8 herramientas y carretilla, 3 niveles. Falta desgaste |
 | 5. Ganadería y genética | Hecha: 4 especies, corral, cría con herencia. Pasa a prueba en teléfono |
-| 6. Economía | Base hecha: oferta y demanda, eventos, historial, compradores. Faltan contratos, pedidos y subastas |
+| 6. Economía | Hecha: oferta y demanda, eventos, pedidos, contratos, confianza y subastas |
 | 7. Terrenos y construcción | Comprar y vender terrenos hecho. Caminos y corral se colocan; falta el resto de edificios |
 | 8. Maquinaria | Pendiente |
 | 9. Industria | Pendiente |
 | 10. Progresión | Pendiente (hay misiones guiadas) |
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
+
+## 0.3.0: Fase 6, pedidos, contratos y subastas
+- Libreta de pedidos desde cualquier lugar: los vecinos piden productos posibles según temporada, animales y mochila, con plazo y mejor paga que el mercado.
+- Entrega en persona, también por partes. Lo entregado de un pedido vencido se paga a menos.
+- Confianza por vecino (0 a 5): mejora la paga y abre contratos de 3 entregas con premio y multa.
+- Subasta cada 4 días en la plaza, con puja en vivo contra vecinos: animales de buena raza, un terreno, y tus propios animales.
+- Botón Guíame: flecha hasta el vecino.
+- Los animales hacen su sonido solos, más fuerte cuanto más cerca, y se quejan más con hambre o sed. Voces rehechas para altavoz de teléfono.
+- Tocar a un vecino que atiende tiene prioridad sobre quien solo pasea.
 
 ## 0.2.1: corrales a tu gusto
 - Modo de colocar: arrastrar el corral, tocar la cerca para elegir la puerta, girar y confirmar. Sirve para corrales nuevos y para mover los que ya hay, con sus animales.

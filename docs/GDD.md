@@ -47,8 +47,13 @@ Nueve parcelas con precio según tamaño, fertilidad, agua, acceso, suelo y un �
 ## Economía
 Precio = base x (demanda / oferta)^0.8, entre x0.3 y x3. Vender sube la oferta, así que cada unidad abarata la siguiente; la región la absorbe en unos días. Fuera de temporada hay escasez. Seis eventos mueven categorías enteras. Cada comprador tiene gustos y dinero diario limitado, lo que obliga a repartir ventas y diversificar.
 
+## Pedidos y subastas
+- **Pedido:** cantidad, calidad mínima, plazo y pago fijo, alrededor de x1.45 del mercado. Solo se pide lo que da tiempo de producir. Máximo 4 a la vez.
+- **Contrato:** 3 entregas cada 3 días, premio final y multa. Requiere confianza 1.
+- **Subasta:** cada rival tiene un tope oculto cercano al valor real, así que comprar para revender no es negocio. Salir a media puja pierde el lote.
+- Los números están en `data/deals.json`.
+
 ## Diseño previsto para las próximas fases
-- **Contratos y subastas (6):** pedidos con fecha y recompensa; subastas de animales y tierras.
 - **Construcción (7):** colocación libre por casillas en terrenos propios, con capacidad y mejoras.
 - **Maquinaria (8):** vehículos que se conducen y trabajan franjas usando las mismas reglas que las herramientas.
 - **Industria (9):** recetas en datos; cada edificio procesa por horas del juego.

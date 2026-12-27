@@ -11,7 +11,7 @@ var _next := 0
 
 func _ready() -> void:
 	for n in NAMES: _streams[n] = load("res://assets/audio/%s.wav" % n)
-	for i in 6:
+	for i in 10:
 		var v := AudioStreamPlayer.new()
 		add_child(v)
 		_voices.append(v)
@@ -27,12 +27,13 @@ func _ready() -> void:
 	Events.weather_changed.connect(func(_w: String) -> void: refresh())
 	Events.game_loaded.connect(refresh)
 
-func play(id: String) -> void:
+func play(id: String, db := 0.0, pitch := 1.0) -> void:
 	if not Settings.sounds or not _streams.has(id): return
 	var v := _voices[_next]
 	_next = (_next + 1) % _voices.size()
 	v.stream = _streams[id]
-	v.pitch_scale = randf_range(0.94, 1.06)
+	v.pitch_scale = pitch * randf_range(0.94, 1.06)
+	v.volume_db = db
 	v.play()
 
 func refresh() -> void:

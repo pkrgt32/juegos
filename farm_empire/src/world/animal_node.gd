@@ -13,6 +13,7 @@ var _wait := 0.0
 var _t := 0.0
 var _shown := ""
 var _need := ""
+var _hop := 0.0
 
 func setup(a: Animal) -> void:
 	animal = a
@@ -41,10 +42,18 @@ func refresh() -> void:
 		if need != "": _pin.texture = Art.tex("pin_" + need)
 	_pin.position.y = -float(_body.texture.get_height()) * k - 5.0
 
+## Hace su voz y da un saltito, para que se note cuál fue. db: más bajo cuanto más lejos.
+func speak(db := 0.0) -> void:
+	# Las crías suenan más agudas.
+	Sfx.play(animal.species, db, 1.0 if animal.is_adult() else 1.45)
+	_hop = 1.0
+
 func height() -> float: return _body.texture.get_height() * _body.scale.y
 
 func _process(delta: float) -> void:
 	if Game.pause_count > 0: return
+	_hop = maxf(0.0, _hop - delta * 2.5)
+	_body.position.y = -roundf(sin(_hop * PI) * 3.0)
 	var frame := 0
 	if not called and _wait <= 0.0:
 		var to := _goal - tpos

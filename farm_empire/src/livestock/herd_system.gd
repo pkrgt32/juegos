@@ -228,6 +228,14 @@ func buy(a: Animal) -> bool:
 	Events.deed.emit("buy_animal", 1)
 	return true
 
+## Recibe un animal ya pagado en otra parte (subasta).
+func adopt(a: Animal) -> bool:
+	var i := corral_for(a.species)
+	if i < 0: return false
+	_join(a, i)
+	Events.deed.emit("buy_animal", 1)
+	return true
+
 func price(a: Animal) -> int: return int(a.value() * 1.3)
 
 func sale_value(a: Animal) -> int: return maxi(1, int(a.value() * float(interest.get(a.species, 1.0))))

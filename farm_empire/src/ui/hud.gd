@@ -60,6 +60,7 @@ func _ready() -> void:
 		if t == "kit_corral": start_build(-1)
 		else: end_build())
 	Events.edit_corral.connect(start_build)
+	Events.deals_changed.connect(_refresh)
 	Events.inventory_changed.connect(_refresh)
 	Events.quest_changed.connect(_refresh)
 	Events.weather_changed.connect(func(_w: String) -> void:
@@ -87,7 +88,7 @@ func _build_controls() -> void:
 		b.visible = false
 		b.pressed.connect(interact.bind(i))
 		talk_buttons.append(b)
-	for d: Array in [["mapa", "map"], ["grafica", "market"], ["engrane", "pause"]]:
+	for d: Array in [["pedido", "deals"], ["mapa", "map"], ["grafica", "market"], ["engrane", "pause"]]:
 		var b := _touch(d[0], 84.0)
 		b.name = "btn_" + str(d[1])
 		b.pressed.connect(func() -> void: _open(d[1], ""))
@@ -250,6 +251,7 @@ func _layout() -> void:
 	_root.get_node("btn_pause").position = Vector2(b.x - 84, a.y)
 	_root.get_node("btn_market").position = Vector2(b.x - 178, a.y)
 	_root.get_node("btn_map").position = Vector2(b.x - 272, a.y)
+	_root.get_node("btn_deals").position = Vector2(b.x - 366, a.y)
 	_root.get_node("date").position = a
 	_quest_box.position = a + Vector2(0, 86)
 	_region.position = Vector2(0, 170)
@@ -262,7 +264,7 @@ func _arrange() -> void:
 	_speed.position = date.position + Vector2(date.size.x + 10, 6)
 	var money: Control = _root.get_node("money")
 	money.reset_size()
-	money.position = Vector2(_root.get_node("btn_map").position.x - money.size.x - 16, date.position.y)
+	money.position = Vector2(_root.get_node("btn_deals").position.x - money.size.x - 16, date.position.y)
 	_quest_box.reset_size()
 	_info_box.reset_size()
 	var y := _quest_box.position.y + (_quest_box.size.y + 8 if _quest_box.visible else 0.0)
@@ -305,6 +307,10 @@ func _refresh() -> void:
 	var id := Game.tools.equipped
 	use_button.icon_id = id
 	use_button.caption = "%d/%d" % [Game.tools.can_water, Game.tools.can_capacity()] if id == "regadera" else "x%d" % Game.inventory.count(id) if Data.items.has(id) else ""
+	# La libreta se ilumina cuando ya llevas algo que te pidieron.
+	var book: TouchButton = _root.get_node("btn_deals")
+	book.caption = str(Game.deals.active.size()) if not Game.deals.active.is_empty() else ""
+	book.highlighted = Game.deals.ready_for() > 0
 	var q := Game.quests.current()
 	_quest_box.visible = not q.is_empty()
 	if not q.is_empty(): _quest.text = "%s  (%d/%d)" % [q["text"], mini(Game.quests.progress, int(q["n"])), int(q["n"])]
@@ -342,10 +348,13 @@ func _equip_slot(i: int) -> void:
 
 ## Flecha alrededor del jugador hacia el lugar del objetivo actual.
 func _draw_arrow() -> void:
-	var q := Game.quests.current()
-	if not q.has("at") or world == null: return
-	var at := Vector2(q["at"][0], q["at"][1])
-	if at.distance_to(world.player.tpos) < 5.0: return
+	if world == null: return
+	var goal: Dictionary = Game.quests.current() if Game.deals.guide == "" else Data.npcs[Game.deals.guide]
+	if not goal.has("at"): return
+	var at := Vector2(goal["at"][0], goal["at"][1])
+	if at.distance_to(world.player.tpos) < 5.0:
+		Game.deals.guide = ""
+		return
 	var dir := (Iso.to_world(at) - world.player.position).normalized()
 	var c: Vector2 = world.get_canvas_transform() * (world.player.position + Vector2(0, -14)) + dir * 120.0
 	var side := dir.orthogonal()
@@ -395,6 +404,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_I: _open("inventory", "")
 		KEY_P: _open("market", "")
 		KEY_M: _open("map", "")
+		KEY_L: _open("deals", "")
 		KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
 			_open("pause", "")

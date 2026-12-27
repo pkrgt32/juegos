@@ -41,7 +41,26 @@ def night():
             m = int(SR * .055); p = np.sin(2 * np.pi * hz * np.arange(m) / SR) * np.hanning(m) * v; i = int((at + k * .085) * SR); out[i:i + m] += p
         at += rng.uniform(.9, 2.2)
     return loopfade(out)
-if __name__ == '__main__':
+def voice(d, pitch, formants, am=(0, 0), breath=0., jitter=0., attack=.04, release=.25):
+    """Voz animal: armónicos de una garganta filtrados por la boca. pitch y cada formante son curvas (inicio, medio, fin).
+    El grueso de la energía queda entre 500 y 3000 Hz, que es lo que reproduce el altavoz de un teléfono."""
+    x = t(d); u = np.linspace(0, 1, len(x)); curve = lambda c: np.interp(u, np.linspace(0, 1, len(c)), c)
+    wander = np.interp(u, np.linspace(0, 1, 24), rng.normal(0, 1, 24)); f = curve(pitch) * (1 + jitter * wander); ph = 2 * np.pi * np.cumsum(f) / SR
+    F = [(curve(c), w, g) for c, w, g in formants]; gain = lambda h: sum(g * np.exp(-((h - c) / w) ** 2) for c, w, g in F)
+    out = sum(np.sin(ph * k + k * k * .7) * gain(f * k) * (f * k < SR * .45) for k in range(1, 60))
+    if breath: hiss = rng.normal(0, 1, len(x)); out = out + breath * np.abs(out).max() * np.convolve(hiss, [.5, 0, -.5], 'same') * (.4 + .6 * np.abs(np.sin(ph / 2)))
+    out = out * (1 - am[1] * (.5 + .5 * np.sin(2 * np.pi * am[0] * x)))
+    out = out * np.minimum(1, u * d / attack) * np.minimum(1, (1 - u) * d / release)
+    out /= np.abs(out).max(); return np.tanh(out * 1.8)
+def animals():
+    save('vaca', voice(1.35, (118, 158, 165, 150, 112), (((330, 620, 720, 640, 420), 170, 1), ((900, 1150, 1250, 1150, 950), 240, .85), ((2300, 2450, 2300), 350, .45)), (23, .12), .05, .012, .12, .4), .85)
+    save('oveja', voice(.85, (300, 345, 335, 290), (((620, 850, 800), 220, 1), ((1650, 1800, 1700), 280, .9), ((2700, 2800, 2700), 350, .5)), (9.5, .75), .06, .02, .04, .2), .8)
+    cluck = lambda f, d: voice(d, (f, f * 1.25, f * .9), (((900, 1250, 1000), 300, 1), ((2300, 2600, 2400), 450, .7)), (0, 0), .1, .02, .008, d * .6)
+    save('gallina', seq((0, cluck(420, .09)), (.17, cluck(440, .09)), (.33, cluck(430, .08)), (.47, voice(.38, (470, 760, 700, 520), (((1000, 1500, 1200), 350, 1), ((2600, 3000, 2600), 500, .8)), (28, .25), .1, .02, .02, .2))), .8)
+    oink = lambda f, d: voice(d, (f, f * 1.35, f * .85), (((520, 800, 600), 200, 1), ((1300, 1600, 1300), 300, .9), ((2500, 2600), 450, .5)), (38, .8), .22, .05, .02, d * .4)
+    save('cerdo', seq((0, oink(110, .2)), (.27, oink(125, .17)), (.52, oink(150, .3))), .8)
+if __name__ == '__main__' and 'animales' in __import__('sys').argv: animals()
+elif __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); e = lambda x, p=4: x * env(len(x), .003, p)
     save('paso', e(noise(.07, 9)), .25); save('azada', seq((0, e(noise(.16, 14))), (0, tone(110, .12, 'sin', 4, -.5)))); save('agua', seq(*[(i * .05, tone(500 + rng.uniform(0, 700), .09, 'sin', 3, .5) * .5) for i in range(7)], (0, e(noise(.4, 3), 2) * .3)), .5)
     save('siembra', seq(*[(i * .05, e(noise(.05, 4))) for i in range(3)]), .4); save('cosecha', seq((0, e(noise(.08, 3)) * .4), (.03, tone(520, .1, 'tri', 3)), (.1, tone(780, .16, 'tri', 3))), .55)
@@ -51,6 +70,4 @@ if __name__ == '__main__':
     x = np.zeros(int(SR * 6)); 
     for k in range(9): s = int(rng.uniform(0, 5.2) * SR); c = seq(*[(i * .09, tone(rng.uniform(2400, 3600), .08, 'sin', 2, rng.uniform(-.2, .3))) for i in range(rng.integers(2, 5))]); x[s:s + len(c)] += c[:len(x) - s] * rng.uniform(.3, 1)
     save('dia', x, .16, True); save('noche', night(), .3, True); save('musica', music(), .5, True)
-    def voice(f, d, wob=0, rate=0, kind='sq', slide=0): x = t(d); s = tone(f, d, kind, 1, slide); return np.convolve(s * (1 - wob * (np.sin(2 * np.pi * rate * x) > 0)), np.ones(5) / 5, 'same')
-    save('gallina', seq((0, voice(620, .09, slide=.2)), (.13, voice(600, .08)), (.25, voice(680, .22, slide=.35))), .3); save('oveja', voice(330, .55, .45, 17, slide=-.1), .3)
-    save('cerdo', seq((0, voice(120, .14, .8, 45)), (.2, voice(135, .2, .8, 45, slide=-.2))), .35); save('vaca', seq((0, voice(125, .95, .12, 24, slide=-.22))), .4)
+    animals()

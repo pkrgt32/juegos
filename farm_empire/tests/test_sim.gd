@@ -564,6 +564,178 @@ func test_herd_save() -> void:
 	Game.herd.from_save({})
 	ok(Game.herd.animals.is_empty() and Game.herd.offers.size() > 0, "partida anterior a los animales")
 
+func order(item: String, n: int, extra := {}) -> Dictionary:
+	var d := {"id": 999, "npc": "tomas", "item": item, "q": 0, "n": n, "done": 0, "pay": 100, "days": 3, "due": -1, "rounds": 1, "round": 1, "every": 3, "bonus": 0, "fine": 0, "expires": 99}
+	d.merge(extra, true)
+	Game.deals.offers.append(d)
+	return d
+
+func test_deals_offers() -> void:
+	ok(Game.deals.offers.size() == 3, "tres pedidos al empezar")
+	Game.herd.corrals.append({"at": Vector2i(134, 158), "gate": Array(HerdSystem.GATE), "food": 80.0, "water": 80.0})
+	Game.herd._index_tiles()
+	Game.herd._join(Game.herd.random_animal("vaca", "h"), 0)
+	for npc: String in Data.npcs: Game.deals.trust[npc] = 2.0
+	var seen := {}
+	var long := 0
+	var pays := 0.0
+	var n := 0
+	for d in 112:
+		feed_all()
+		hours(24)
+		for a: Animal in Game.herd.animals.values(): a.sick = false
+		ok(Game.deals.offers.size() in range(1, 6), "entre 1 y 5 pedidos")
+		for o in Game.deals.offers:
+			if seen.has(o["id"]): continue
+			seen[o["id"]] = o
+			n += 1
+			if o["rounds"] > 1: long += 1
+			pays += o["pay"] / (o["n"] * Game.market.price(o["item"]) * Data.deals["quality_pay"][o["q"]])
+			if o["n"] < 1 or o["n"] > 40 or o["pay"] <= 0 or Game.market.multiplier(o["npc"], o["item"]) <= 0.0: ok(false, "pedido raro %s" % o)
+			var c := Game.deals._crop_of(o["item"])
+			if not c.is_empty(): ok(float(Game.clock.season()) in c["seasons"] and o["days"] > c["days"], "%s da tiempo de crecer" % o["item"])
+			ok(not o["item"] in ["huevo", "lana"], "no pide de animales que no tienes")
+	print("  %d pedidos en 112 días, %d contratos, pagan x%.2f del mercado" % [n, long, pays / n])
+	ok(n > 80 and long > 10 and pays / n > 1.2 and pays / n < 1.9, "cantidad y paga razonables")
+	var makers := {}
+	for o: Dictionary in seen.values(): makers[o["npc"]] = true
+	ok(makers.size() >= 6, "piden varios vecinos: %d" % makers.size())
+
+func test_deal_delivery() -> void:
+	Game.deals.offers.clear()
+	var d := order("trigo", 10)
+	ok(Game.deals.accept(d) and not Game.deals.accept(d) and d["due"] == 3, "aceptar una vez")
+	Game.inventory.add("trigo", 4)
+	ok(Game.deals.deliver(d) == {"given": 4, "pay": 0} and Game.inventory.count("trigo") == 0 and Game.money == 300, "entrega parcial")
+	ok(Game.deals.deliver(d)["given"] == 0, "sin producto no entrega")
+	Game.inventory.add("trigo", 20, 1)
+	ok(Game.deals.can_finish(d) and Game.deals.ready_for("tomas") == 1 and Game.deals.ready_for("rosa") == 0, "sabe que ya alcanza")
+	ok(Game.deals.deliver(d) == {"given": 6, "pay": 100} and Game.inventory.count("trigo") == 14 and Game.money == 400, "completar paga y no toma de más")
+	ok(Game.deals.deliver(d)["pay"] == 0 and Game.money == 400 and Game.deals.trust_of("tomas") == 0.5, "no se cobra dos veces y sube la confianza")
+	# calidad mínima
+	var fine := order("trigo", 5, {"q": 2})
+	Game.deals.accept(fine)
+	ok(Game.deals.deliver(fine)["given"] == 0, "no acepta calidad menor")
+	Game.inventory.add("trigo", 5, 2)
+	ok(Game.deals.deliver(fine)["pay"] == 100 and Game.inventory.count("trigo", 1) == 14, "acepta la calidad pedida")
+	# vencer: paga menos lo entregado y baja la confianza
+	var late := order("maiz", 10)
+	Game.deals.accept(late)
+	Game.inventory.add("maiz", 5)
+	Game.deals.deliver(late)
+	var m := Game.money
+	hours(24 * 3)
+	ok(late in Game.deals.active, "el último día todavía vale")
+	hours(24)
+	ok(not late in Game.deals.active and Game.money == m + 30 and Game.deals.trust_of("tomas") == 0.5, "vencido: paga lo entregado a menos")
+	for i in 5: Game.deals.accept(order("papa", 1, {"id": 100 + i}))
+	ok(Game.deals.active.size() == 4, "máximo 4 a la vez")
+
+func test_contracts() -> void:
+	Game.deals.offers.clear()
+	var d := order("madera", 5, {"rounds": 3, "bonus": 40, "fine": 30})
+	Game.deals.accept(d)
+	Game.inventory.add("madera", 15)
+	ok(Game.deals.deliver(d)["pay"] == 100 and d["round"] == 2 and d["due"] == 6 and d["done"] == 0, "primera entrega abre la segunda")
+	ok(Game.deals.deliver(d)["pay"] == 100 and Game.deals.deliver(d)["pay"] == 140 and Game.deals.active.is_empty() and Game.money == 640, "la última suma el premio")
+	Game.deals.accept(order("madera", 5, {"rounds": 3, "fine": 30, "due": -1}))
+	hours(24 * 5)
+	ok(Game.deals.active.is_empty() and Game.money == 610, "fallar cuesta la multa")
+	Game.deals.accept(order("madera", 5, {"id": 5, "rounds": 3, "fine": 9999}))
+	hours(24 * 5)
+	ok(Game.money == 0, "la multa no deja deudas")
+
+func run_auction(limit: int) -> void:
+	var guard := 0
+	while not Game.auction.live["over"] and guard < 20000:
+		if limit > 0 and Game.auction.can_bid() and Game.auction.next_bid() <= limit: Game.auction.bid()
+		Game.auction.tick(0.05)
+		guard += 1
+	ok(Game.auction.live["over"], "la puja termina")
+
+func test_auction() -> void:
+	ok(Game.auction.days_until() == 3 and not Game.auction.is_open() and Game.auction.lots.size() == 4, "lotes a la vista antes del día")
+	Game.money = 100000
+	ok(not Game.auction.start(0), "no se puja antes")
+	pen()
+	hours(24 * 3 + 2)
+	ok(Game.auction.is_open(), "abre al cuarto día")
+	var a := Game.auction
+	ok(a.start(0) and not a.start(1), "una puja a la vez")
+	var v: int = a.lots[0]["value"]
+	run_auction(1000000)
+	ok(a.live["leader"] == "tu" and Game.herd.animals.size() == 1 and Game.money == 100000 - a.live["price"], "ganar entrega y cobra")
+	ok(a.live["price"] > v * 0.95 and a.live["price"] < v * 1.7, "precio cercano al valor: %d de %d" % [a.live["price"], v])
+	ok(not a.bid(), "cerrada no admite pujas")
+	a.leave()
+	ok(not a.start(0), "un lote no se repite")
+	var land := a.lots.size() - 1
+	ok(a.start(land), "pujar por el terreno")
+	run_auction(0)
+	ok(not Game.land.owned.has(a.lots[land]["parcel"]) and a.lots[land]["result"].begins_with("Se lo llevó"), "sin pujar lo gana otro: " + a.lots[land]["result"])
+	a.leave()
+	var money := Game.money
+	ok(a.start(1) or a.why_not(1) != "", "segundo animal")
+	a.leave()
+	ok(Game.money == money and a.why_not(1) != "", "irse a media puja pierde el lote sin cobrar")
+	hours(24)
+	ok(not a.is_open() and a.lots.size() == 4 and a.lots[0]["result"] == "", "después hay lotes nuevos")
+	# terrenos: ganar siempre, sin poder revender con ganancia
+	var cheap := 0
+	var wins := 0
+	for i in 60:
+		Game.new_game()
+		Game.running = false
+		Game.money = 1000000
+		Game.clock.minutes = 1440.0 * 3 + 600
+		if i > 0: Game.auction._new_lots()
+		land = Game.auction.lots.size() - 1
+		var id: String = Game.auction.lots[land]["parcel"]
+		Game.auction.start(land)
+		run_auction(1000000)
+		if Game.land.owned.has(id): wins += 1
+		if Game.auction.live["price"] < Game.land.sale_value(id): cheap += 1
+	ok(wins == 60 and cheap <= 3, "terreno ganado %d/60, por menos de su reventa %d" % [wins, cheap])
+
+func test_auction_own() -> void:
+	pen()
+	hours(24 * 3 + 2)
+	var paid := 0.0
+	for i in 80:
+		Game.auction.shown.clear()
+		var a := Game.herd.random_animal("oveja", "h")
+		Game.herd._join(a, 0)
+		ok(Game.auction.show_own(a) and not Game.auction.can_bid(), "presentar; no pujas por lo tuyo")
+		run_auction(0)
+		paid += float(Game.auction.live["price"]) / a.value() / 80.0
+		var m := Game.money
+		if i % 2 == 0:
+			var got := Game.auction.finish_own(true)
+			ok(got > 0 and Game.money == m + got and Game.herd.animals.is_empty() and Game.auction.finish_own(true) == 0, "vender una vez")
+		else:
+			ok(Game.auction.finish_own(false) == 0 and Game.money == m and Game.herd.animals.size() == 1, "quedárselo")
+			ok(not Game.auction.show_own(a), "no se presenta dos veces")
+			Game.herd.sell(a)
+	print("  subastar un animal propio paga x%.2f de su valor" % paid)
+	ok(paid > 0.95 and paid < 1.3, "vale la pena, sin ser negocio de reventa")
+
+func test_deals_save() -> void:
+	Game.deals.offers.clear()
+	Game.deals.accept(order("trigo", 10))
+	Game.deals.trust["rosa"] = 1.5
+	Game.running = true
+	Game.save_game()
+	var before := _snapshot()
+	Game.new_game()
+	ok(Game.load_game() and _snapshot() == before and Game.deals.active.size() == 1, "guardar pedidos y subasta")
+	Game.running = false
+	# partida de la versión anterior, ya en invierno
+	Game.clock.minutes = 1440.0 * 24
+	Game.deals.from_save({})
+	Game.auction.from_save({})
+	ok(Game.deals.offers.size() > 0 and Game.deals.offers.all(func(d: Dictionary) -> bool: return d["expires"] > 24), "partida vieja recibe pedidos de hoy")
+	hours(24)
+
 func test_bar() -> void:
 	var bar := Game.tools.bar
 	ok(bar == (["azadon", "regadera", "hoz", "hacha", "pico", "semilla_trigo"] as Array[String]), "barra inicial %s" % [bar])

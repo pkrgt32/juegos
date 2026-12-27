@@ -412,6 +412,14 @@ func corral() -> void:
 		await secs(3.0)
 	ok(Game.herd.corrals[0]["food"] > 20.0 and Game.herd.corrals[0]["water"] > 20.0, "tocar llena comedero y bebedero: %s" % [Game.herd.corrals[0]])
 	await shot("corral")
+	# parado junto al corral, los animales se oyen solos
+	var heard := {}
+	for i in 60:
+		await secs(0.25)
+		for v: AudioStreamPlayer in Sfx._voices:
+			for k: String in Data.animals:
+				if v.playing and v.stream == Sfx._streams[k]: heard[k] = true
+	ok(heard.size() >= 1, "se oyen los animales solos: %s" % [heard.keys()])
 	# tocar un animal con producto lo recoge; sin producto abre su ficha
 	var a: Animal = null
 	for b: Animal in Game.herd.animals.values():
@@ -483,3 +491,87 @@ func corral() -> void:
 	main.start_game(false)
 	await secs(1.0)
 	ok(Game.herd.animals.size() == count and main.world.herd.size() == count, "continuar conserva los animales")
+
+func negocios() -> void:
+	Game.deals.offers[0].merge({"npc": "tomas", "item": "trigo", "n": 10, "q": 0, "days": 4}, true)
+	Game.deals.offers[1].merge({"npc": "rosa", "item": "papa", "n": 12, "q": 1, "rounds": 3, "bonus": 90, "fine": 60}, true)
+	await tap(mid(main.hud._root.get_node("btn_deals")))
+	await frames(5)
+	ok(main.panel() is DealsPanel, "el botón de la libreta abre los pedidos")
+	await shot("pedidos")
+	await press("Aceptar")
+	await frames(4)
+	ok(Game.deals.active.size() == 1, "aceptar")
+	await press("Aceptados")
+	await frames(4)
+	await shot("aceptados")
+	await press("Guíame")
+	await frames(6)
+	ok(main.panel() == null and Game.deals.guide == "tomas", "guía al vecino")
+	Game.inventory.add("trigo", 14)
+	await secs(2.6)
+	ok(main.hud._root.get_node("btn_deals").highlighted, "la libreta avisa que ya alcanza")
+	await shot("guia")
+	await teleport(Vector2(134.0, 123.7))
+	await secs(0.5)
+	ok(Game.deals.guide == "", "la flecha se quita al llegar")
+	main.open_panel("npc", "tomas")
+	await frames(5)
+	await shot("entregar")
+	var m := Game.money
+	await press("Entregar")
+	await frames(5)
+	ok(Game.money > m and Game.deals.active.is_empty() and Game.inventory.count("trigo") == 4, "entregar cobra")
+	main.panel().close()
+	await frames(4)
+	# subasta
+	Game.herd.place(Vector2i(142, 161))
+	Game.earn(30000)
+	Game.clock.minutes = 1440.0 * 3 + 600
+	await teleport(Vector2(130.5, 129.0))
+	await secs(3.0)
+	await shot("plaza")
+	await tap(main.world.get_canvas_transform() * (main.world.npcs["gaspar"].position + Vector2(0, -15)))
+	await secs(1.5)
+	ok(main.panel() is AuctionPanel, "tocar a Gaspar abre la subasta")
+	if main.panel() == null: main.open_panel("npc", "gaspar")
+	await frames(4)
+	await shot("lotes")
+	await press("Pujar")
+	await frames(4)
+	await press("Pujar")
+	await frames(2)
+	await shot("puja")
+	ok(main.panel().get_child(1).get_child(0).size.y <= 700.0, "la puja cabe en la pantalla")
+	ok(Game.auction.live["leader"] == "tu", "pujar con el botón")
+	var guard := 0
+	while not Game.auction.live["over"] and guard < 4000:
+		guard += 1
+		if Game.auction.can_bid(): main.panel()._on_bid()
+		await frames(1)
+	await frames(3)
+	await shot("ganado")
+	ok(Game.herd.animals.size() == 1, "el animal ganado llega al corral")
+	await press("Seguir")
+	await frames(3)
+	await press("Vender animales")
+	await frames(3)
+	await shot("presentar")
+	await press("Presentar")
+	guard = 0
+	while not Game.auction.live["over"] and guard < 4000:
+		guard += 1
+		await frames(1)
+	await frames(3)
+	await shot("oferta")
+	await press("Vender por")
+	await frames(4)
+	ok(Game.herd.animals.is_empty(), "vender en la subasta")
+	main.panel().close()
+	await frames(4)
+	ok(Game.pause_count == 0, "el juego sigue")
+	main.open_panel("deals", "")
+	await frames(3)
+	await press("Subasta")
+	await frames(3)
+	await shot("agenda")

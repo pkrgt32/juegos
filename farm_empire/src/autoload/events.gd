@@ -17,6 +17,7 @@ signal edit_corral(index: int)
 signal inventory_changed
 signal money_changed(money: int)
 signal market_changed
+signal deals_changed
 signal tool_changed(id: String)
 signal quest_changed
 signal region_entered(id: String)
