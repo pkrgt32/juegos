@@ -29,7 +29,9 @@ La simulación no conoce la pantalla. Los módulos de `Game` son objetos puros q
 - **Cultivo, objeto, vecino, terreno o evento:** añadir la entrada en su JSON. Un cultivo necesita además sus 5 sprites (`tools_dev/art/plants.py`) y su icono.
 - **Sistema nuevo:** clase que extiende `GameModule` y una línea en `Game._ready()`. Ya recibe horas, días, guardado y carga.
 - **Regenerar arte y audio:** `python3 tools_dev/art/build.py` y `python3 tools_dev/audio.py` (Pillow, numpy, ffmpeg).
-- **Mapa más grande:** `world_size` en `config.json`.
+- **Forma de las tierras:** `LandSystem._shape()`; vecinas, precio, letrero y ventaja en `parcels.json` (`next`, `price`, `sign`, `gift`). `rect` es el centro donde se trazan bancales.
+- **Dos mapas:** comparten una cuadrícula; `WorldMap.area()` dice a cuál pertenece una casilla y `terrain.json` guarda el pueblo (`town`) y las llegadas (`travel`).
+- **Cambiar el mapa otra vez:** subir `MapUpdate.VERSION` y ajustar `src/core/map_update.gd`, que muda las partidas viejas.
 - **Atajo de prueba:** una función en `src/core/dev_tools.gd` y su botón en `dev_panel.gd`.
 - **Edificio nuevo:** una entrada en `data/buildings.json` y su dibujo `b_<id>` en `tools_dev/art/buildings.py`. Si su `kind` ya existe (store, feed, water, shelter) no hace falta código.
 - **Implemento de tractor:** entrada en `data/machines.json`, su caso en `MachineSystem._work_tile` y su modelo en `tools_dev/art/machines.py`.

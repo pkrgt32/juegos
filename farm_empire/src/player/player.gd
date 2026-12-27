@@ -177,8 +177,9 @@ func _sync() -> void:
 	var t := Iso.cell(tpos)
 	Game.world.discover(t)
 	var id := Game.world.region_at(t)
-	if id != _region:
-		_region = id
+	var place := Game.land.parcel_at(t) + id
+	if place != _region:
+		_region = place
 		Events.region_entered.emit(id)
 
 func stepped() -> void:

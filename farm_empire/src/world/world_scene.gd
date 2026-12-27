@@ -238,11 +238,13 @@ func interactables() -> Array[Dictionary]:
 				if w.get("kind", "") == "sleep" and Game.story.house == 0: _offer(found, "repair", "", "Reparar la casa", d + 0.01)
 			else:
 				var p := Game.land.parcel_at(t)
-				if p != "" and Game.land.sign_tile(p) == t: _offer(found, "parcel", p, "Leer letrero", d)
-	# Terreno colindante en venta, donde está parado o en la casilla a la que mira.
-	var plot := Game.land.plot_for_sale(here)
-	if plot == "": plot = Game.land.plot_for_sale(player.target())
-	if plot != "": _offer(found, "plot", plot, "Comprar este terreno: " + UiKit.money(Game.land.price(plot)), 1.9)
+				if p != "" and Game.land.is_open(p) and Game.land.sign_tile(p) == t: _offer(found, "parcel", p, "Leer letrero", d)
+	# Tierra en venta, donde está parado o en la casilla a la que mira. Si aún está cerrada, dice cómo abrirla.
+	for t: Vector2i in [here, player.target()]:
+		var id := Game.land.parcel_at(t)
+		if id == "" or Game.land.owned.has(id): continue
+		if Game.land.is_open(id): _offer(found, "plot", id, "Comprar %s: %s" % [Data.parcels[id]["name"], UiKit.money(Game.land.price(id))], 1.9)
+		else: _offer(found, "parcel", id, "%s: cerrada" % Data.parcels[id]["name"], 1.95)
 	var front := player.target()
 	if Game.tools.equipped == "cerca" and Game.builds.fences.has(front): _offer(found, "gate", var_to_str(front), "Quitar la puerta" if Game.builds.fences[front] else "Hacer una puerta aquí", 0.0)
 	var out: Array[Dictionary] = []
@@ -256,6 +258,7 @@ func _offer(found: Dictionary, kind: String, id: String, name_: String, d: float
 
 func structure_action(index: int) -> Dictionary:
 	var s: Array = Data.structures[index]
+	if Data.structure_types[s[0]].get("action", "") == "travel": return {"kind": "travel", "id": "", "name": "Ir al rancho" if s[1] > 200 else "Ir al pueblo"}
 	if s.size() > 4: return {"kind": "npc", "id": s[3], "name": "Entrar: " + str(s[4])}
 	var a: String = Data.structure_types[s[0]].get("action", "")
 	return {} if a == "" else {"kind": a, "id": "", "name": ACTION_NAMES[a]}

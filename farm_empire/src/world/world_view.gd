@@ -38,7 +38,9 @@ var lights: Array[Sprite2D] = []
 ## Comederos y bebederos a la vista.
 var troughs: Dictionary[Vector2i, Sprite2D] = {}
 var _ghost: Node2D
-## Contorno de la ampliación en venta que se está mirando.
+var _lines: Node2D
+var _shade: Node2D
+## Realce de la tierra en venta que se está mirando.
 var _plot: Node2D
 var _plot_id := ""
 var _decor: Dictionary[Vector2i, String] = {}
@@ -60,6 +62,14 @@ func _ready() -> void:
 	entities = Node2D.new()
 	entities.y_sort_enabled = true
 	add_child(entities)
+	_lines = Node2D.new()
+	add_child(_lines)
+	move_child(_lines, cursor.get_index())
+	_lines.draw.connect(_draw_lines)
+	_shade = Node2D.new()
+	_shade.z_index = 3
+	add_child(_shade)
+	_shade.draw.connect(_draw_shade)
 	_rebuild_decor()
 	Events.tile_changed.connect(_on_tile_changed)
 	Events.tool_changed.connect(func(_id: String) -> void: _refresh_marks())
@@ -448,30 +458,61 @@ func _light(ch: Chunk, t: Vector2i, at: Vector2, scale_: float) -> void:
 func _make_decor(ch: Chunk, t: Vector2i) -> void:
 	_place(ch, Art.sprite(_decor[t]), Iso.center(t))
 
-## Letreros y postes que marcan los límites de cada propiedad.
+## Un letrero en cada tierra abierta. Los límites se pintan en el suelo.
 func _rebuild_decor() -> void:
 	_decor.clear()
 	for id: String in Data.parcels:
-		var mine := Game.land.owned.has(id)
-		_decor[Game.land.sign_tile(id)] = "sign_owned" if mine else "sign_sale"
-		# En lo propio los pasillos ya marcan el límite: los postes solo señalan lo que está en venta.
-		if mine: continue
-		var r := Game.land.rect(id).grow(1)
-		for x in range(r.position.x, r.end.x):
-			for y in range(r.position.y, r.end.y):
-				var ex := x == r.position.x or x == r.end.x - 1
-				var ey := y == r.position.y or y == r.end.y - 1
-				if not (ex or ey): continue
-				var t := Vector2i(x, y)
-				if Game.world.feature(t) != WorldMap.F.NONE or Game.world.structure_at.has(t) or Game.land.is_owned(t): continue
-				if (ex and ey) or (ex and (y - r.position.y) % 4 == 0) or (ey and (x - r.position.x) % 4 == 0):
-					_decor[t] = "post_sale"
+		if Game.land.is_open(id): _decor[Game.land.sign_tile(id)] = "sign_owned" if Game.land.owned.has(id) else "sign_sale"
+	_shade.queue_redraw()
+	_lines.queue_redraw()
+
+const SALE_LINE := Color("f6d95a")
+const OWN_LINE := Color(0.62, 0.92, 0.42, 0.55)
+const SHUT_LINE := Color(0.1, 0.07, 0.16, 0.8)
+
+## Contorno de las tierras: amarillo lo que se puede comprar, verde lo propio, oscuro lo cerrado.
+func _draw_lines() -> void:
+	var lines := {SALE_LINE: PackedVector2Array(), OWN_LINE: PackedVector2Array(), SHUT_LINE: PackedVector2Array()}
+	for id: String in Data.parcels:
+		for t: Vector2i in Game.land.tiles_of(id):
+			for i in 4:
+				var o := Game.land.parcel_at(t + NEIGHBORS[i])
+				# Cada orilla entre dos tierras se dibuja una sola vez.
+				if o == id or o != "" and o < id: continue
+				var both: Array = [id, o].filter(func(p: String) -> bool: return p != "")
+				var col := SHUT_LINE
+				if both.any(func(p: String) -> bool: return Game.land.is_open(p) and not Game.land.owned.has(p)): col = SALE_LINE
+				elif both.all(func(p: String) -> bool: return Game.land.owned.has(p)):
+					if both.size() == 2: continue
+					col = OWN_LINE
+				var c := Vector2(t)
+				var corners: Array[Vector2] = [c, c + Vector2(1, 0), c + Vector2(1, 1), c + Vector2(0, 1)]
+				lines[col].append(Iso.to_world(corners[i]))
+				lines[col].append(Iso.to_world(corners[(i + 1) % 4]))
+	for col: Color in [SHUT_LINE, OWN_LINE, SALE_LINE]:
+		if not lines[col].is_empty(): _lines.draw_multiline(lines[col], col, 1.5)
+
+## Sombra sobre las tierras cerradas, por tiras para que sea barata.
+func _draw_shade() -> void:
+	for id: String in Data.parcels:
+		if Game.land.is_open(id): continue
+		var tiles := Game.land.tiles_of(id)
+		var i := 0
+		while i < tiles.size():
+			var j := i
+			while j + 1 < tiles.size() and tiles[j + 1] == tiles[j] + Vector2i(1, 0): j += 1
+			var a := Vector2(tiles[i])
+			var b := Vector2(tiles[j]) + Vector2.ONE
+			_shade.draw_colored_polygon(PackedVector2Array([Iso.to_world(a), Iso.to_world(Vector2(b.x, a.y)), Iso.to_world(b), Iso.to_world(Vector2(a.x, b.y))]), Color(0.11, 0.09, 0.2, 0.5))
+			i = j + 1
 
 # --- cambios en vivo ---
 
 func _on_land_changed(id: String) -> void:
 	_rebuild_decor()
-	_reload_area(Game.land.rect(id).grow(1))
+	_reload_area(Game.land.bounds(id).grow(1))
+	# Las que se acaban de abrir estrenan letrero.
+	for n: String in Data.parcels[id]["next"] + Data.parcels.keys().filter(func(p: String) -> bool: return id in Data.parcels[p]["next"]): _reload_area(Rect2i(Game.land.sign_tile(n), Vector2i.ONE))
 
 ## Cambia el dibujo de la casa cuando se repara.
 func _refresh_house() -> void:
@@ -650,15 +691,11 @@ func show_plot(id: String) -> void:
 	if _plot != null: _plot.queue_free()
 	_plot = null
 	if id == "": return
-	var tiles := Game.land.plot_tiles(id)
 	_plot = Node2D.new()
 	add_child(_plot)
 	# Debajo de personajes y objetos, encima del suelo.
 	move_child(_plot, cursor.get_index())
 	_plot.draw.connect(func() -> void:
-		for t in tiles:
+		for t: Vector2i in Game.land.tiles_of(id):
 			var o := Vector2(t)
-			var c: Array[Vector2] = [Iso.to_world(o), Iso.to_world(o + Vector2(1, 0)), Iso.to_world(o + Vector2(1, 1)), Iso.to_world(o + Vector2(0, 1))]
-			_plot.draw_colored_polygon(PackedVector2Array(c), Color(1.0, 0.9, 0.4, 0.14))
-			for i in 4:
-				if not t + NEIGHBORS[i] in tiles: _plot.draw_line(c[i], c[(i + 1) % 4], Color("f6d95a"), 1.5))
+			_plot.draw_colored_polygon(PackedVector2Array([Iso.to_world(o), Iso.to_world(o + Vector2(1, 0)), Iso.to_world(o + Vector2(1, 1)), Iso.to_world(o + Vector2(0, 1))]), Color(1.0, 0.9, 0.4, 0.12)))

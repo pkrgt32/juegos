@@ -78,14 +78,32 @@ func test_world_layout() -> void:
 		ok(arable > r.get_area() * 0.75, "%s tiene poca tierra útil: %d de %d" % [id, arable, r.get_area()])
 		for other: String in Data.parcels: ok(other == id or not Game.land.rect(other).intersects(r), "parcelas encimadas %s %s" % [id, other])
 	var found := {}
-	for y in range(0, 384, 8):
-		for x in range(0, 384, 8): found[Game.world.region_at(Vector2i(x, y))] = true
-	ok(found.size() == 11, "las 11 regiones existen: %s" % [found.keys()])
+	for y in range(0, 320, 4):
+		for x in range(0, 320, 4): found[Game.world.region_at(Vector2i(x, y))] = true
+	ok(found.size() == Data.regions.size(), "todas las regiones existen: %s" % [found.keys()])
 
 ## Todo lo importante debe ser alcanzable a pie desde el inicio.
 func test_reachable() -> void:
 	var start := Iso.cell(Game.player_tile)
 	ok(not Actor.blocked(Game.player_tile), "el jugador empieza libre")
+	var first := _reach(start)
+	ok(first.has(Iso.cell(Game.world.gateway(WorldMap.Area.RANCH))), "de la casa se llega a la carretera")
+	for id: String in Data.parcels: ok(not Game.land.is_open(id) or first.has(Game.land.sign_tile(id)), "no se puede llegar al letrero de " + id)
+	ok(first.keys().all(func(t: Vector2i) -> bool: return not Game.land.is_closed(t) or Game.world.feature(t) in [WorldMap.F.ROAD, WorldMap.F.ASPHALT]), "no se entra a lo cerrado")
+	ok(not first.keys().any(func(t: Vector2i) -> bool: return Game.world.area(t) == WorldMap.Area.TOWN), "al pueblo no se llega caminando por el monte")
+	var town := _reach(Iso.cell(Game.world.gateway(WorldMap.Area.TOWN)))
+	for id: String in Data.npcs:
+		var at := Iso.cell(Vector2(Data.npcs[id]["at"][0], Data.npcs[id]["at"][1]))
+		ok(town.has(at) or first.has(at), "no se puede llegar a " + id)
+	for i in Data.structures.size():
+		var st: Array = Data.structures[i]
+		if st.size() > 4 and st[3] == "": ok(WorldView.NEIGHBORS.any(func(d: Vector2i) -> bool: return first.has(Vector2i(st[1], st[2]) + d) or town.has(Vector2i(st[1], st[2]) + d)), "letrero de viaje al alcance")
+	for id: String in Data.parcels: Game.land.owned[id] = true
+	var all := _reach(start)
+	for id: String in Data.parcels: ok(all.has(Game.land.sign_tile(id)), "no se puede llegar a " + id)
+	print("  casillas caminables: %d al empezar, %d con todo, %d en el pueblo" % [first.size(), all.size(), town.size()])
+
+func _reach(start: Vector2i) -> Dictionary:
 	var seen := {start: true}
 	var queue: Array[Vector2i] = [start]
 	var i := 0
@@ -97,9 +115,7 @@ func test_reachable() -> void:
 			if seen.has(q) or Game.world.is_solid(q): continue
 			seen[q] = true
 			queue.append(q)
-	for id: String in Data.npcs: ok(seen.has(Iso.cell(Vector2(Data.npcs[id]["at"][0], Data.npcs[id]["at"][1]))), "no se puede llegar a " + id)
-	for id: String in Data.parcels: ok(seen.has(Game.land.sign_tile(id)), "no se puede llegar al letrero de " + id)
-	print("  casillas caminables conectadas: ", seen.size())
+	return seen
 
 func test_time_only_by_delta() -> void:
 	var before := Game.clock.minutes
@@ -114,7 +130,7 @@ func test_time_only_by_delta() -> void:
 func test_farming_cycle() -> void:
 	var t := free_tile()
 	ok(not Game.farm.plant(t, "zanahoria"), "no se siembra sin arar")
-	ok(not Game.farm.can_till(Vector2i(128, 160)), "no se ara fuera de lo propio")
+	ok(not Game.farm.can_till(Vector2i(138, 176)), "no se ara fuera de lo propio")
 	ok(Game.farm.till(t) and not Game.farm.till(t), "arar una sola vez")
 	ok(Game.farm.plant(t, "zanahoria"), "sembrar")
 	var stages := {}
@@ -245,7 +261,7 @@ func test_soft_and_foreign() -> void:
 	var tried := 0
 	for id: String in Data.parcels:
 		var p := Game.land.rect(id)
-		if Game.land.owned.has(id): continue
+		if Game.land.owned.has(id) or Game.land.can_clear(p.position): continue
 		for y in range(p.position.y, p.end.y):
 			for x in range(p.position.x, p.end.x):
 				var t := Vector2i(x, y)
@@ -257,10 +273,11 @@ func test_soft_and_foreign() -> void:
 				if Game.world.object_at(t) != o: ok(false, "se limpió terreno ajeno en %s" % t)
 	ok(tried > 50, "terreno ajeno protegido: %d objetos" % tried)
 	var near := Vector2i.ZERO
-	for y in 256:
-		for x in 256:
+	for y in range(100, 210):
+		for x in range(90, 200):
 			var t := Vector2i(x, y)
 			if Game.world.object_at(t) == "forest" and Game.land.can_clear(t) and t.distance_to(Vector2i(130, 160)) < near.distance_to(Vector2i(130, 160)): near = t
+	ok(near != Vector2i.ZERO, "hay árboles silvestres para empezar")
 	print("  árbol silvestre más cercano: ", near)
 
 func test_weeds_slow() -> void:
@@ -286,8 +303,9 @@ func test_shown_need() -> void:
 
 func test_auto_tool() -> void:
 	var got := {}
-	for y in range(50, 82):
-		for x in range(110, 145):
+	Game.land.owned["p_oeste"] = true
+	for y in range(115, 146):
+		for x in range(95, 128):
 			var t := Vector2i(x, y)
 			var o := Game.world.object_at(t)
 			if got.has(o) or not Data.objects.get(o, {}).has("tool") or not Game.land.can_clear(t): continue
@@ -391,7 +409,7 @@ func test_trees() -> void:
 		ok(w.why_not_plant(spot + d) != "" and w.tree_near(spot + d), "pegado no se puede")
 	ok(Game.tools.use(spot + Vector2i(2, 0), Vector2i(1, 0))["ok"], "con una casilla libre sí")
 	ok(not Game.farm.can_till(spot) and "falta" in Game.tools.use(spot, Vector2i(1, 0))["msg"], "dice cuánto le falta")
-	ok(w.why_not_plant(Vector2i(128, 128)) != "", "fuera de lo tuyo no")
+	ok(w.why_not_plant(Vector2i(260, 128)) != "", "fuera de lo tuyo no")
 	Game.player_tile = Vector2(spot) + Vector2(0.5, 0.5)
 	hours(70)
 	ok(not w.is_solid(spot) and w.is_solid(spot + Vector2i(2, 0)), "no encierra al jugador")
@@ -487,7 +505,7 @@ func feed_all() -> void:
 	Game.herd.corrals[0]["water"] = 80.0
 
 func test_corral() -> void:
-	ok(Game.herd.why_not_place(Vector2i(128, 150)) != "", "no se pone fuera de lo propio")
+	ok(Game.herd.why_not_place(Vector2i(141, 176)) != "", "no se pone fuera de lo propio")
 	var at := pen()
 	ok(at.x > 0, "cabe un corral en la finca inicial")
 	ok(Game.herd.why_not_place(at + Vector2i(2, 0)) != "", "no se enciman")
@@ -537,7 +555,7 @@ func test_gate_and_move() -> void:
 			if to.x < 0 and Game.herd.why_not_place(Vector2i(x, y)) == "": to = Vector2i(x, y)
 	ok(Game.herd.move(0, to, HerdSystem.GATE) and Game.herd.members(0).size() == 2 and Game.herd.corrals[0]["food"] == 33.0, "mover a otro terreno con animales y comida")
 	ok(not Game.world.is_solid(old) and Game.world.is_solid(Game.herd.corrals[0]["at"]), "lo viejo queda libre")
-	ok(not Game.herd.move(0, Vector2i(128, 128), HerdSystem.GATE), "no se mueve al pueblo")
+	ok(not Game.herd.move(0, Vector2i(260, 128), HerdSystem.GATE), "no se mueve al pueblo")
 
 func test_one_kind() -> void:
 	pen()
@@ -869,74 +887,132 @@ func test_deals_save() -> void:
 	ok(Game.deals.offers.size() > 0 and Game.deals.offers.all(func(d: Dictionary) -> bool: return d["expires"] > 24), "partida vieja recibe pedidos de hoy")
 	hours(24)
 
-func test_plots() -> void:
-	Game.money = 1000000
-	var gap := Vector2i(138, 167)
-	ok(Game.land.parcel_at(gap) == "" and Game.land.plot_for_sale(gap) != "", "la franja junto a la finca se puede comprar")
-	ok(Game.land.plot_for_sale(Vector2i(128, 128)) == "" and Game.land.plot_for_sale(Vector2i(20, 20)) == "", "ni el pueblo ni lo lejano")
-	ok(Game.land.plot_for_sale(Vector2i(138, 172)) == "", "un terreno con nombre no se vende como ampliación")
-	ok(not Game.farm.can_till(gap) and Game.land.why_not_mine(gap) == LandSystem.NOT_YOURS, "antes no es mío")
-	var id := Game.land.plot_for_sale(gap)
-	var before := {}
-	for t in Game.land.plot_tiles(id): before[t] = Game.world.natural_object(t)
-	var cost := Game.land.price(id)
-	ok(Game.land.buy(id) and not Game.land.buy(id) and Game.money == 1000000 - cost, "comprar una vez")
-	ok(Game.land.is_owned(gap) and before.keys().all(func(t: Vector2i) -> bool: return Game.world.natural_object(t) == before[t]), "comprar no cambia los árboles")
-	var beds := 0
-	for t in Game.land.plot_tiles(id): beds += int(Game.farm.can_till(t))
-	ok(beds > 8, "se puede cultivar la franja: %d casillas" % beds)
-	ok(Game.farm.till(gap + Vector2i(1, 0)) and Game.farm.plant(gap + Vector2i(1, 0), "trigo"), "arar y sembrar en la ampliación")
-	hours(30)
-	# comprar en cadena: siempre pegado a lo propio, cada vez más caro por casilla
-	var last := 0.0
-	var paid := cost
-	for i in 25:
-		var next := ""
-		for y in range(100, 220, 3):
-			for x in range(90, 200, 3):
-				if next == "": next = Game.land.plot_for_sale(Vector2i(x, y))
-		ok(next != "", "siempre hay colindantes")
-		if next == "": break
-		var each := Game.land.price(next) / float(Game.land.plot_tiles(next).size())
-		if Game.land.price(next) > 60 and Game.land.info(next)["name"] == Game.land.info(id)["name"]:
-			ok(each > last * 0.98, "cada vez cuesta más: %.2f y %.2f" % [last, each])
-			last = each
-		paid += Game.land.price(next)
-		for t in Game.land.plot_tiles(next):
-			if Game.world.structure_at.has(t) or Game.world.feature(t) == WorldMap.F.PAVE: ok(false, "vende el pueblo")
-		ok(Game.land.buy(next), "comprar colindante")
-	print("  26 ampliaciones cuestan $%d; la última a $%.1f por casilla" % [paid, last])
+func test_zones() -> void:
+	Game.money = 10000000
+	var total := 0
+	for id: String in Data.parcels:
+		total += Game.land.area(id)
+		ok(Game.land.area(id) > 400, "%s tiene %d casillas" % [id, Game.land.area(id)])
+		var r := Game.land.rect(id)
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				if Game.land.parcel_at(Vector2i(x, y)) != id: ok(false, "el centro de %s se sale en %s" % [id, Vector2i(x, y)])
+		ok(Game.land.parcel_at(Game.land.sign_tile(id)) == id, "el letrero de %s está en su tierra" % id)
+		for n: String in Data.parcels[id]["next"]:
+			var touch := 0
+			for t: Vector2i in Game.land.tiles_of(id):
+				for d in WorldView.NEIGHBORS: touch += int(Game.land.parcel_at(t + d) == n)
+			ok(touch > 5, "%s toca a %s: %d" % [id, n, touch])
+	print("  casillas del rancho: ", total)
+	ok(Game.land.owned.size() == 1 and Game.land.is_open("p_vecina") and Game.land.is_open("p_bosque"), "se empieza con la casa y cuatro tierras abiertas")
+	ok(not Game.land.is_open("p_dorada") and not Game.land.buy("p_dorada") and Game.money == 10000000, "lo cerrado no se vende")
+	ok(Game.land.for_sale(Vector2i(138, 175)) == "p_vecina" and Game.land.for_sale(Vector2i(170, 187)) == "" and Game.land.for_sale(Vector2i(260, 128)) == "", "en venta solo lo abierto")
+	for l: Dictionary in Game.auction.lots: ok(l["kind"] != "land" or Game.land.is_open(l["parcel"]), "no se subasta lo cerrado")
+	# Se puede abrir todo comprando siempre la más barata, y cada una cuesta más.
+	var last := 0
+	while Game.land.owned.size() < Data.parcels.size():
+		var best := ""
+		for id: String in Data.parcels:
+			if not Game.land.owned.has(id) and Game.land.is_open(id) and (best == "" or Game.land.price(id) < Game.land.price(best)): best = id
+		ok(best != "", "siempre hay una tierra abierta")
+		if best == "": break
+		ok(Game.land.price(best) > last, "%s cuesta más que la anterior" % best)
+		last = Game.land.price(best)
+		ok(Game.land.buy(best) and not Game.land.buy(best), "comprar " + best)
+	ok(Game.land.recovered() == 9 or Game.land.recovered() == 8, "todas recuperadas: %d" % Game.land.recovered())
 	# guardar y cargar
 	Game.running = true
 	Game.save_game()
 	var snap := _snapshot()
 	Game.new_game()
-	ok(Game.land.plots.is_empty() and not Game.land.is_owned(gap), "partida nueva sin ampliaciones")
-	ok(Game.load_game() and _snapshot() == snap and Game.land.is_owned(gap), "se guardan las ampliaciones")
+	ok(Game.load_game() and _snapshot() == snap and Game.land.owned.size() == Data.parcels.size(), "se guardan las tierras")
 	Game.running = false
-	# vender: pierde dinero, limpia solo lo suyo
-	var home := free_tile()
-	Game.farm.till(home)
-	var got := 0
-	for p: String in Game.land.plots.keys():
-		got += Game.land.sale_value(p)
-		ok(Game.land.sell(p), "vender ampliación")
-	ok(got < paid and Game.farm.get_tile(gap + Vector2i(1, 0)) == null and Game.farm.get_tile(home) != null, "vender pierde dinero y no toca la finca")
+
+## Lo que promete cada tierra se nota de verdad.
+func test_gifts() -> void:
+	for id: String in Data.parcels: Game.land.owned[id] = true
+	var speed := func(id: String, crop: String) -> float:
+		var ft := FarmTile.new()
+		ft.plant(crop)
+		ft.water = 1.0
+		ft.fertility = 0.5
+		var t: Vector2i = Game.land.tiles_of(id)[50]
+		Game.farm._grow(t, ft, false)
+		return ft.growth
+	ok(is_equal_approx(speed.call("p_vecina", "maiz") / speed.call("p_hogar", "maiz"), 1.25), "el maíz corre en La Milpa")
+	ok(is_equal_approx(speed.call("p_vecina", "papa"), speed.call("p_hogar", "papa")), "la papa no")
+	ok(is_equal_approx(speed.call("p_dorada", "papa") / speed.call("p_hogar", "papa"), 1.2), "todo corre en La Dorada")
+	for id: String in Data.parcels:
+		var g: Dictionary = Data.parcels[id].get("gift", {})
+		if g.get("crops") is Array:
+			for c: String in g["crops"]: ok(Data.crops.has(c), "%s: %s existe" % [id, c])
+	var eaten := {}
+	for id: String in ["p_hogar", "p_pradera"]:
+		var h := Game.herd
+		h.corrals.append({"at": Game.land.rect(id).position + Vector2i(3, 3), "gate": Array(HerdSystem.GATE), "food": 80.0, "water": 80.0})
+		h._index_tiles()
+		var a := h.random_animal("oveja", "h")
+		a.corral = h.corrals.size() - 1
+		h.animals[900 + a.corral] = a
+		h._tick(a)
+		eaten[id] = 80.0 - float(h.corrals[a.corral]["food"])
+	ok(eaten["p_hogar"] > 0.0 and is_equal_approx(eaten["p_pradera"] / eaten["p_hogar"], 0.6), "en La Pradera comen menos: %s" % eaten)
+
+## Una partida del mapa anterior: conserva lo que cabe, paga lo demás y deja una copia.
+func test_map_update() -> void:
+	Game.running = true
+	Game.land.owned["p_vecina"] = true
+	var keep := Vector2i(136, 172)
+	Game.farm.till(free_tile())
+	for t: Vector2i in [keep, Vector2i(300, 190), Vector2i(60, 200)]:
+		var ft := FarmTile.new()
+		ft.plant("trigo")
+		Game.farm.tiles[t] = ft
+	Game.herd.corrals = [{"at": Vector2i(140, 171), "gate": Array(HerdSystem.GATE), "food": 5.0, "water": 5.0}, {"at": Vector2i(290, 190), "gate": Array(HerdSystem.GATE), "food": 5.0, "water": 5.0}]
+	for i in 2: Game.herd._join(Game.herd.random_animal("oveja", "h"), i)
+	Game.builds.list = [{"type": "silo", "at": Vector2i(330, 60), "level": 1, "left": 0, "feed": 3.0}]
+	for t: Vector2i in [Vector2i(60, 201), Vector2i(133, 180)]: Game.builds.fences[t] = false
+	Game.inventory.add("miel" if Data.items.has("miel") else "trigo", 7)
+	Game.money = 500
+	Game.player_tile = Vector2(370, 370)
+	Game.machines.level = 1
+	Game.machines.at = Vector2(330.5, 60.5)
+	Game.save_game()
+	var d := SaveFile.read(Game.save_path)
+	d.erase("map")
+	d["land"]["owned"]["p_valle"] = true
+	d["land"]["plots"] = {"x_1_2": 300}
+	d["world"]["visited"] = {"valle": true, "agricola": true}
+	SaveFile.write(Game.save_path, d)
+	ok(Game.load_game(), "la partida vieja abre")
+	ok(Game.land.owned.keys() == ["p_hogar", "p_vecina"], "conserva las tierras que siguen: %s" % [Game.land.owned.keys()])
+	ok(not Game.world.visited_regions.has("valle"), "olvida regiones que ya no existen")
+	ok(Game.farm.tiles.has(keep) and not Game.farm.tiles.has(Vector2i(300, 190)), "conserva los cultivos que caben")
+	ok(Game.herd.animals.size() == 2 and Game.herd.corrals[0]["at"] == Vector2i(140, 171) and Game.land.is_owned(Game.herd.corrals[1]["at"]), "los corrales siguen en tierra propia")
+	ok(Game.builds.list[0] != null and Game.land.is_owned(Game.builds.list[0]["at"]) and Game.builds.list[0]["feed"] == 3.0, "el silo se muda con su comida")
+	ok(Game.builds.fences.size() == 1, "las cercas de fuera se quitan")
+	ok(Game.money >= 500 + 4000 + 300 and Game.notice != "", "paga lo que ya no existe: %d" % Game.money)
+	ok(not Actor.blocked(Game.player_tile) and Game.land.is_owned(Iso.cell(Game.player_tile)) and Game.land.is_owned(Game.machines.tile()), "jugador y tractor en casa")
+	ok(FileAccess.file_exists(Game.save_path + MapUpdate.COPY), "deja una copia")
+	Game.notice = ""
+	var money := Game.money
+	Game.save_game()
+	ok(Game.load_game() and Game.money == money and Game.notice == "", "solo se hace una vez")
+	Game.running = false
 
 func test_corral_across_lands() -> void:
 	Game.money = 1000000
 	Game.land.buy("p_vecina")
-	for x in [138, 148]: Game.land.buy(Game.land.plot_for_sale(Vector2i(x, 167)))
 	var placed := false
-	for x in range(136, 146):
-		for y in [167, 168]:
-			var c := Vector2i(x, y)
-			for q in HerdSystem.SIZE * HerdSystem.SIZE:
-				var t := HerdSystem.footprint(c).position + Vector2i(q % HerdSystem.SIZE, q / HerdSystem.SIZE)
-				if Game.world.object_at(t) != "": Game.world.remove_object(t)
-			if not placed and Game.herd.why_not_place(c) == "": placed = Game.herd.place(c)
+	for t: Vector2i in Game.land.tiles_of("p_vecina"):
+		if placed or t.x < 134 or t.x > 150 or Game.land.parcel_at(t - Vector2i(0, 1)) != "p_hogar": continue
+		var c := t
+		for q in HerdSystem.SIZE * HerdSystem.SIZE:
+			var o := HerdSystem.footprint(c).position + Vector2i(q % HerdSystem.SIZE, q / HerdSystem.SIZE)
+			if Game.world.object_at(o) != "": Game.world.remove_object(o)
+		if Game.herd.why_not_place(c) == "": placed = Game.herd.place(c)
 	ok(placed, "un corral cabe entre dos terrenos propios")
-	ok(not Game.land.sell("p_vecina") and Game.land.owned.size() == 4, "no se vende el suelo bajo el corral")
+	ok(not Game.land.sell("p_vecina") and Game.land.owned.size() == 2, "no se vende el suelo bajo el corral")
 
 func test_one_male() -> void:
 	pen()
@@ -1112,7 +1188,7 @@ func test_fences() -> void:
 func test_dev() -> void:
 	Settings.dev = true
 	Settings.infinite = true
-	ok(Game.money == Game.PLENTY and Game.land.buy("p_dorada") and Game.pay(5000) and Game.money == Game.PLENTY, "dinero infinito no se gasta")
+	ok(Game.money == Game.PLENTY and Game.land.buy("p_vecina") and Game.pay(5000) and Game.money == Game.PLENTY, "dinero infinito no se gasta")
 	Game.running = true
 	ok(DevTools.keep_copy(), "copia de la partida")
 	Settings.infinite = false
@@ -1150,21 +1226,24 @@ func test_bar() -> void:
 	ok(bar.size() == 6 and not "" in bar and "mano" in bar and "pala" in bar, "siempre 6 cuadros %s" % [bar])
 
 func test_paths() -> void:
-	var from := Vector2(128.5, 150.5)
+	var from := Game.world.gateway(WorldMap.Area.TOWN)
+	var n := 0
 	for i in Data.structures.size():
 		var s: Array = Data.structures[i]
-		if s.size() < 5 or Vector2(s[1], s[2]).distance_to(Vector2(128, 128)) > 20: continue
+		if s.size() < 5 or s[1] < 200: continue
+		n += 1
 		var half := float(Data.structure_types[s[0]]["size"]) * 0.5
 		var path := PathFinder.find(from, Vector2(s[1] + half, s[2] + half), half + 1.2)
 		ok(not path.is_empty(), "hay ruta a " + str(s[4]))
+	ok(n >= 10, "locales en el pueblo: %d" % n)
 	var t := Time.get_ticks_usec()
-	ok(PathFinder.find(from, Vector2(50, 122), 0.3).is_empty(), "sin ruta al centro del lago")
+	ok(PathFinder.find(Game.player_tile, Vector2(112, 191), 0.3).is_empty(), "sin ruta al centro del lago")
 	print("  ruta imposible: %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
 
 func test_chop_and_regrow() -> void:
 	var t := Vector2i(-1, -1)
-	for y in range(180, 200):
-		for x in range(40, 60):
+	for y in range(118, 126):
+		for x in range(130, 152):
 			if t.x < 0 and Game.world.object_at(Vector2i(x, y)) == "forest": t = Vector2i(x, y)
 	ok(t.x >= 0, "hay árboles en el bosque")
 	Game.tools.equip("hacha")
@@ -1172,6 +1251,20 @@ func test_chop_and_regrow() -> void:
 	ok(Game.world.object_at(t) == "" and Game.inventory.count("madera") >= 4 and not Game.world.is_solid(t), "talar da madera y libera el paso")
 	hours(24 * 15)
 	ok(Game.world.object_at(t) == "forest", "el árbol vuelve a crecer")
+	# También si el bosque ya es tuyo: esa es su gracia. En otra tierra propia no.
+	Game.land.buy("p_bosque", 0)
+	for i in 4: Game.tools.use(t, Vector2i(1, 0))
+	ok(Game.world.object_at(t) == "", "talar en el bosque propio")
+	hours(24 * 15)
+	ok(Game.world.object_at(t) == "forest", "el bosque propio da madera siempre")
+	Game.land.owned.erase("p_bosque")
+	Game.land.owned["p_vecina"] = true
+	var u := Vector2i(-1, -1)
+	for q: Vector2i in Game.land.tiles_of("p_vecina"): if Game.world.object_at(q) == "oak": u = q
+	ok(u.x > 0, "hay un roble en La Milpa")
+	Game.world.remove_object(u)
+	hours(24 * 15)
+	ok(Game.world.object_at(u) == "", "lo limpiado en otra tierra propia se queda limpio")
 
 func test_market() -> void:
 	var p := Game.market.price("trigo")
@@ -1237,7 +1330,7 @@ func test_save() -> void:
 	hours(30)
 	Game.money = 777
 	Game.player_tile = Vector2(140.5, 160.25)
-	Game.world.remove_object(Vector2i(50, 200))
+	Game.world.remove_object(Vector2i(141, 122))
 	Game.running = true
 	ok(Game.save_game() and Game.save_game(), "guardar dos veces")
 	var before := _snapshot()
@@ -1646,8 +1739,6 @@ func test_story() -> void:
 	var before := Game.land.recovered()
 	Game.land.buy("p_vecina", 0)
 	ok(Game.land.recovered() == before + 1 and s.chapter == 3, "recuperar una tierra")
-	Game.land.buy("p_llanos", 0)
-	ok(Game.land.recovered() == before + 1, "las tierras nuevas no eran de don Francisco")
 	Game.save_game()
 	ok(Game.load_game() and s.chapter == 3 and s.house == 1 and s.counts["harvest"] == 40, "guardar la historia")
 	s.from_save({})
@@ -1665,7 +1756,7 @@ func test_floors() -> void:
 	ok(Game.land.lay_floor(t, "madera") != "", "sin madera no hay piso de madera")
 	Game.money = 5
 	ok(Game.land.lay_floor(t, "cemento") != "" and Game.land.floor_at(t) == "ladrillo", "sin dinero no cambia")
-	ok(Game.land.lay_floor(Vector2i(128, 160), "tierra") != "", "fuera de lo tuyo no")
+	ok(Game.land.lay_floor(Vector2i(138, 176), "tierra") != "", "fuera de lo tuyo no")
 	Game.running = true
 	Game.save_game()
 	ok(Game.load_game() and Game.land.floor_at(t) == "ladrillo", "guardar pisos")
@@ -1678,6 +1769,6 @@ func test_highways() -> void:
 		var b := Vector2i(h[1][0], h[1][1])
 		var step := (b - a).sign()
 		while a != b:
-			if not Game.world.feature(a) in [WorldMap.F.ASPHALT, WorldMap.F.PAVE, WorldMap.F.BRIDGE] or Game.world.is_solid(a) and not Game.world.structure_at.has(a): ok(false, "carretera cortada en %s" % a)
+			if Game.world.area(a) != WorldMap.Area.NONE and not Game.world.feature(a) in [WorldMap.F.ASPHALT, WorldMap.F.PAVE, WorldMap.F.BRIDGE]: ok(false, "carretera cortada en %s" % a)
 			a += step
-	ok(Game.world.feature(Vector2i(375, 200)) == WorldMap.F.WATER, "hay mar")
+	ok(Game.world.feature(Vector2i(112, 191)) == WorldMap.F.WATER, "hay lago")

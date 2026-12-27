@@ -384,7 +384,7 @@ func _process(_delta: float) -> void:
 		var b := talk_buttons[i]
 		b.visible = i < _near.size() and _build.is_empty()
 		if b.visible:
-			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave", "collect": "cosecha", "ride": "herradura", "dismount": "bajar", "repair": "martillo"}[_near[i]["kind"]]
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "travel": "mapa", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave", "collect": "cosecha", "ride": "herradura", "dismount": "bajar", "repair": "martillo"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
 	var plot := ""
 	for n in _near:
@@ -479,7 +479,10 @@ func _draw_arrow() -> void:
 	var goal: Dictionary = Game.quests.current() if Game.deals.guide == "" else Data.npcs[Game.deals.guide]
 	if not goal.has("at"): return
 	var at := Vector2(goal["at"][0], goal["at"][1])
-	if at.distance_to(world.player.tpos) < 5.0:
+	var here := Game.world.area(Iso.cell(world.player.tpos))
+	# Si está en el otro mapa, la flecha lleva al letrero de salida.
+	if Game.world.area(Iso.cell(at)) != here: at = Game.world.gateway(here)
+	elif at.distance_to(world.player.tpos) < 5.0:
 		Game.deals.guide = ""
 		return
 	var dir := (Iso.to_world(at) - world.player.position).normalized()
@@ -636,7 +639,9 @@ func toast(text: String, icon: String) -> void:
 	tw.tween_callback(p.queue_free)
 
 func _show_region(id: String) -> void:
-	_region.text = Data.regions[id]["name"]
+	if id == "monte": return
+	var land := Game.land.parcel_at(Iso.cell(world.player.tpos))
+	_region.text = Data.parcels[land]["name"] if land != "" else Data.regions[id]["name"]
 	var tw := _region.create_tween()
 	tw.tween_property(_region, "modulate:a", 1.0, 0.4)
 	tw.tween_interval(1.6)

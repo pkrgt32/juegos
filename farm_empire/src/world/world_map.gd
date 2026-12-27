@@ -8,14 +8,13 @@ enum F { NONE, ROAD, WATER, BRIDGE, PAVE, ASPHALT }
 const GROUND_IDS := {"grass": T.GRASS, "meadow": T.MEADOW, "forest": T.FOREST, "highland": T.HIGHLAND, "fertile": T.FERTILE}
 const NATURAL: Array[int] = [T.GRASS, T.MEADOW, T.FOREST, T.HIGHLAND, T.FERTILE]
 
-var size := 384
+var size := 320
 var chunk_size := 16
 var seed_value := 1
 ## Casilla -> hora absoluta en la que se quitó el objeto natural.
 var removed: Dictionary[Vector2i, int] = {}
 ## Árbol sembrado por el jugador: casilla -> {"id": árbol adulto, "age": horas}.
 var planted: Dictionary[Vector2i, Dictionary] = {}
-var discovered: Dictionary[Vector2i, bool] = {}
 var visited_regions: Dictionary[String, bool] = {}
 ## Rancho recién comprado: el terreno de la casa está lleno de maleza y tablas. Solo en partidas nuevas.
 var ruined := false
@@ -23,7 +22,7 @@ var ruined := false
 var structure_at: Dictionary[Vector2i, int] = {}
 
 var _features := PackedByteArray()
-var _centers: Array = []
+var _town := Rect2i()
 var _warp := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _regrow := 0
@@ -37,9 +36,8 @@ func _init() -> void:
 	_warp.frequency = 0.03
 	_detail.seed = seed_value + 9
 	_detail.frequency = 0.09
-	for id: String in Data.regions:
-		for c: Array in Data.regions[id]["centers"]:
-			_centers.append([Vector2(c[0], c[1]), id, float(Data.regions[id].get("weight", 1.0))])
+	var r: Array = Data.terrain["town"]
+	_town = Rect2i(r[0], r[1], r[2], r[3])
 	_features.resize(size * size)
 	_stamp_features()
 	for i in Data.structures.size():
@@ -51,7 +49,6 @@ func _init() -> void:
 func new_game() -> void:
 	removed.clear()
 	planted.clear()
-	discovered.clear()
 	visited_regions.clear()
 	ruined = true
 
@@ -66,16 +63,26 @@ func chunk_of(t: Vector2i) -> Vector2i:
 func feature(t: Vector2i) -> int:
 	return _features[t.y * size + t.x] if in_bounds(t) else F.NONE
 
+## El mundo son dos mapas separados por monte cerrado: se pasa de uno a otro por la carretera.
+enum Area { NONE, RANCH, TOWN }
+const VERGE := Rect2i(97, 198, 90, 11)
+
+func area(t: Vector2i) -> int:
+	if Game.land.parcel_at(t) != "" or VERGE.has_point(t): return Area.RANCH
+	if t.x > _town.position.x - 6 and t.x < _town.end.x + 6:
+		var n := _warp.get_noise_2d(t.x * 1.5, t.y * 1.5) * 5.0
+		if _town.has_point(Vector2i(t.x + int(n), t.y + int(n * 0.6))) or _town.grow(-4).has_point(t): return Area.TOWN
+	return Area.NONE
+
+## Punto de llegada de cada mapa, junto a su letrero.
+func gateway(a: int) -> Vector2:
+	var p: Array = Data.terrain["travel"]["pueblo" if a == Area.TOWN else "rancho"]
+	return Vector2(p[0], p[1])
+
 func region_at(t: Vector2i) -> String:
-	var p := Vector2(t) + Vector2(_warp.get_noise_2d(t.x, t.y), _warp.get_noise_2d(t.x + 500, t.y)) * 14.0
-	var best := ""
-	var best_d := INF
-	for c: Array in _centers:
-		var d: float = p.distance_squared_to(c[0]) / (c[2] * c[2])
-		if d < best_d:
-			best_d = d
-			best = c[1]
-	return best
+	var id: String = Game.land.parcel_at(t)
+	if id != "": return Data.parcels[id]["region"]
+	return "pueblo" if area(t) == Area.TOWN else "monte"
 
 func terrain(t: Vector2i) -> int:
 	match feature(t):
@@ -84,7 +91,6 @@ func terrain(t: Vector2i) -> int:
 		F.BRIDGE: return T.BRIDGE
 		F.PAVE: return T.PAVE
 		F.ASPHALT: return T.ASPHALT
-	if t.x > coast(t.y) - BEACH: return T.SAND
 	var n := _detail.get_noise_2d(t.x, t.y)
 	if n > -0.15:
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -92,12 +98,7 @@ func terrain(t: Vector2i) -> int:
 	var id := region_at(t)
 	if id == "montana":
 		if n > 0.28: return T.ROCK
-		if t.x + t.y < 105 + n * 40.0: return T.SNOW
 	return GROUND_IDS[Data.regions[id]["ground"]]
-
-## Donde empieza el mar en esa fila, y el ancho de la playa.
-const BEACH := 6.0
-func coast(y: int) -> float: return float(Data.terrain["sea"]) + _detail.get_noise_1d(y * 0.8) * 14.0
 
 ## Suelo firme: se camina más rápido.
 func is_firm(t: Vector2i) -> bool:
@@ -166,23 +167,26 @@ func natural_object(t: Vector2i) -> String:
 	var r := roll(t, 1)
 	if f == F.WATER: return "lily" if r < 0.015 else ""
 	if f != F.NONE: return ""
-	if t.x > coast(t.y) - BEACH: return "palm" if r < 0.05 and t.x < coast(t.y) - 2.0 else ""
+	if VERGE.has_point(t) and Game.land.parcel_at(t) == "": return "tallgrass" if r < 0.1 else ""
 	var density := 1.0
 	var parcel: String = Game.land.parcel_at(t)
-	# En una ampliación queda la naturaleza que ya había: el jugador la limpia.
+	# El centro de cada tierra viene más despejado; la orilla es silvestre.
 	if Data.parcels.has(parcel):
-		density = 0.25 if Data.parcels[parcel].get("clear", false) else 0.6
+		density = 0.25 if Data.parcels[parcel].get("clear", false) else 0.6 if Game.land.rect(parcel).has_point(t) else 1.0
 		if t == Game.land.sign_tile(parcel): return ""
 	elif near_structure(t): return ""
 	if ruined and parcel == "p_hogar": return _ruin_object(t, r)
 	# Los bosques crecen en manchas: hay claros por los que caminar.
 	var clump := 0.55 + _detail.get_noise_2d(t.x * 1.7, t.y * 1.7) * 1.6
-	var table: Dictionary = Data.regions[region_at(t)]["objects"]
+	var region := region_at(t)
+	# El monte de alrededor es cerrado: se ve que por ahí no se pasa.
+	if region == "monte": clump = 1.0
+	var table: Dictionary = Data.regions[region]["objects"]
 	for id: String in table:
 		var solid: bool = Data.objects[id].get("solid", false)
 		r -= float(table[id]) * density * (clampf(clump, 0.05, 1.5) if solid else 1.0)
-		# Las piedras son paisaje de la Sierra: nunca estorban en un terreno propio ni en venta.
-		if r < 0.0: return "" if Data.objects[id].get("scenery", false) and (parcel != "" or not Data.regions[region_at(t)].get("wild", false)) else id
+		# Las piedras son paisaje de la orilla de la Sierra: nunca estorban en los bancales.
+		if r < 0.0: return "" if Data.objects[id].get("scenery", false) and (not Data.regions[region_at(t)].get("wild", false) or parcel != "" and Game.land.rect(parcel).has_point(t)) else id
 	return ""
 
 const RUIN := {"debris": 0.05, "stump": 0.035, "bush": 0.035, "tallgrass": 0.2}
@@ -199,7 +203,9 @@ func near_structure(t: Vector2i) -> bool:
 	return false
 
 func is_solid(t: Vector2i) -> bool:
-	if not in_bounds(t): return true
+	if not in_bounds(t) or area(t) == Area.NONE: return true
+	# Por una tierra cerrada solo se pasa por el camino.
+	if Game.land.is_closed(t) and not feature(t) in [F.ROAD, F.ASPHALT]: return true
 	if feature(t) == F.WATER or structure_at.has(t) or Game.herd.is_solid(t) or Game.builds.is_solid(t) or Game.machines.is_solid(t): return true
 	var id := object_at(t)
 	return id != "" and Data.objects[id].get("solid", false)
@@ -213,23 +219,30 @@ func remove_object(t: Vector2i) -> void:
 	Events.object_changed.emit(t)
 
 func discover(t: Vector2i) -> void:
-	var c := chunk_of(t)
-	for y in range(-1, 2):
-		for x in range(-1, 2): discovered[c + Vector2i(x, y)] = true
 	var id := region_at(t)
-	if not visited_regions.has(id):
+	if id != "monte" and not visited_regions.has(id):
 		visited_regions[id] = true
 		Events.deed.emit("region", 1)
 
-## Los árboles y hierbas vuelven con el tiempo, menos en tus tierras.
+## Los árboles y hierbas vuelven con el tiempo, menos en tus tierras. En el Claro del Bosque, siempre.
 func on_day(_day: int) -> void:
 	var now := Game.clock.absolute_hour()
 	for t: Vector2i in removed.keys():
-		if now - removed[t] < _regrow or Game.land.is_owned(t): continue
+		if now - removed[t] < _regrow or Game.land.is_owned(t) and not _wild_spot(t): continue
 		var id := natural_object(t)
 		if id != "" and Data.objects[id].get("regrow", false) and Vector2(t).distance_to(Game.player_tile) > 3.0:
 			removed.erase(t)
 			Events.object_changed.emit(t)
+
+## Casilla propia donde el bosque puede volver: sin nada encima y lejos de lo construido.
+func _wild_spot(t: Vector2i) -> bool:
+	var id: String = Game.land.parcel_at(t)
+	if not Data.parcels[id].get("gift", {}).has("regrow") or Game.land.rect(id).has_point(t): return false
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var q := t + Vector2i(x, y)
+			if Game.farm.tiles.has(q) or Game.herd.tile_at.has(q) or Game.builds.has(q) or Game.builds.under_glass(q) or Game.land.is_path(q) or planted.has(q) or Iso.cell(Game.machines.at) == q: return false
+	return true
 
 ## Azar fijo por casilla (0..1), independiente de la versión del motor.
 func roll(t: Vector2i, salt: int) -> float:
@@ -256,8 +269,6 @@ func _stamp_features() -> void:
 		var b := Vector2i(int(h[1][0]), int(h[1][1]))
 		for y in range(a.y - 1, b.y + 2):
 			for x in range(a.x - 1, b.x + 2): _put(Vector2i(x, y), F.ASPHALT)
-	for y in size:
-		for x in range(ceili(coast(y)), size): _put(Vector2i(x, y), F.WATER)
 	for p: Dictionary in d["plazas"]:
 		var c := Vector2(p["at"][0], p["at"][1])
 		for y in range(c.y - p["r"], c.y + p["r"] + 1):
@@ -285,11 +296,10 @@ func _put(t: Vector2i, kind: int) -> void:
 	_features[i] = kind
 
 func to_save() -> Dictionary:
-	return {"removed": removed, "planted": planted, "discovered": discovered, "visited": visited_regions, "ruined": ruined}
+	return {"removed": removed, "planted": planted, "visited": visited_regions, "ruined": ruined}
 
 func from_save(d: Dictionary) -> void:
 	removed.assign(d.get("removed", {}))
 	planted.assign(d.get("planted", {}))
-	discovered.assign(d.get("discovered", {}))
 	visited_regions.assign(d.get("visited", {}))
 	ruined = d.get("ruined", false)

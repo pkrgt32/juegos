@@ -48,7 +48,7 @@ func _new_lots() -> void:
 		a.weight = a.full_weight() * 0.95
 		var v := worth(a)
 		lots.append({"kind": "animal", "animal": a.to_dict(), "value": v, "start": _round(v * 0.5), "result": ""})
-	var free := Data.parcels.keys().filter(func(id: String) -> bool: return not Game.land.owned.has(id))
+	var free := Data.parcels.keys().filter(func(id: String) -> bool: return not Game.land.owned.has(id) and Game.land.is_open(id))
 	if not free.is_empty():
 		var id: String = free[Game.rng.randi() % free.size()]
 		lots.append({"kind": "land", "parcel": id, "value": Game.land.price(id), "start": _round(Game.land.price(id) * 0.5), "result": ""})

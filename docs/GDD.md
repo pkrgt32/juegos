@@ -16,24 +16,25 @@ Cansado de la vida de oficina, compras barato un rancho y al llegar descubres qu
 - **Largo plazo:** comprar tierras, mejorar herramientas, ganado, máquinas, industria y especialidades.
 
 ## Mundo
-384 x 384 casillas continuas, alrededor de minuto y medio de lado a lado en línea recta.
+Dos mapas separados por monte cerrado. Se pasa de uno a otro por el letrero de la carretera o desde el mapa. Al pueblo se va a pie o a caballo; el tractor se queda.
 
-| Región | Atractivo | Vecino |
-|---|---|---|
-| Pueblo Encina | Tienda, mercado, tierras | Rosa, Tomás, Elena |
-| Valle Agrícola | Finca inicial y dos lotes | Bruno paga +20% el grano |
-| Bosque Umbrío | Madera, bayas, suelo humífero | Lía paga +25% la fruta; vende uva y manzano |
-| Praderas del Este | Terreno grande y abierto | Fermín paga +15% la verdura |
-| Sierra Alta | Madera de pino | Ulises mejora herramientas |
-| Lagos Azules | Agua, vega fértil | Nadia vende arroz y sandía |
-| Tierras Doradas | Fertilidad de hasta 95% | Zona avanzada, aún sin comerciante |
-| Valle Verde | Suelo humífero al noreste | |
-| Llanos del Sur | Terrenos enormes y planos | |
-| San Isidro | Segundo pueblo | Jacinto paga +25% lo procesado; Olga paga +30% la fruta |
-| Costa Serena | Playa, palmeras y mar | |
+**Rancho:** la casa al centro y ocho tierras de forma natural alrededor. Solo se compra una tierra que toque alguna propia; las demás están sombreadas, con candado, y no se entra. Cada una ayuda de verdad en algo cuando es propia:
 
-Nueve parcelas que fueron de don Francisco y cinco más, con precio según tamaño, fertilidad, agua, acceso, suelo y un índice que cambia cada día.
-Además, el terreno pegado a lo propio se compra por ampliaciones; cada una cuesta 8% más que la anterior y revenderla deja 80% de lo pagado. El pueblo y los puestos no se venden.
+| Tierra | Precio base | Se abre con | Para qué sirve |
+|---|---|---|---|
+| Casa de don Francisco | propia | desde el inicio | Casa, primeros bancales |
+| La Milpa Vieja | $700 | Casa de don Francisco | Buena para el grano: maíz y trigo crecen 25% más rápido. |
+| El Potrero del Camino | $1,400 | Casa de don Francisco | Hay pasto: los animales de los corrales comen 30% menos. |
+| El Claro del Bosque | $2,200 | Casa de don Francisco | Los árboles silvestres vuelven a crecer aunque sea tuyo: madera para siempre. |
+| La Pradera Grande | $3,500 | Casa de don Francisco | El mejor pasto: los animales de los corrales comen 40% menos. |
+| La Terraza Alta | $5,500 | El Claro del Bosque o El Potrero del Camino | Aire fresco: los árboles frutales, la uva y la fresa crecen 25% más rápido. |
+| La Vega del Río | $8,500 | El Claro del Bosque o La Pradera Grande | Tierra mojada por el río: el arroz crece 40% más rápido. |
+| La Orilla Dorada | $14,000 | La Milpa Vieja o El Potrero del Camino | Sol y agua: sandía, tomate y algodón crecen 30% más rápido. |
+| La Tierra Dorada | $24,000 | La Milpa Vieja o La Pradera Grande | La mejor tierra: todos los cultivos crecen 20% más rápido. |
+
+El precio cambia cada día con un índice general. El bosque y la sierra abiertos se pueden talar aunque no sean propios.
+
+**Pueblo Encina:** plaza con subastas, Tienda (Rosa), Mercado (Tomás), Terrenos (Elena), Molino (Bruno, +15% grano), Herrería (Ulises), Rancho de animales (Fermín, +15% verdura), Frutas del bosque (Lía), Pesca y semillas (Nadia), Exportadora (Jacinto, +25% procesado) y Frutería (Olga, +30% fruta).
 
 ## Cultivos y ganado
 - El corral depende del campo: con hierba o pienso el animal vive; con cosechas produce y pesa más. Cada especie tiene dos favoritas en `data/animals.json` (`likes`). En invierno se usa lo guardado en el granero o el silo.

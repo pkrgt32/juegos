@@ -24,9 +24,9 @@
   "money": 50
  },
  {
-  "text": "Sigue la flecha al Mercado del pueblo y vende 10 productos",
+  "text": "Ve por la carretera al pueblo (sigue la flecha) y vende 10 productos en el Mercado",
   "at": [
-   134,
+   266,
    122
   ],
   "deed": "sell",
@@ -34,23 +34,23 @@
   "money": 80
  },
  {
-  "text": "Sigue la flecha al Bosque y consigue 20 de madera con el hacha",
+  "text": "Sigue la flecha al Claro del Bosque, arriba de tu casa, y consigue 20 de madera con el hacha",
   "at": [
-   93,
-   173
+   141,
+   143
   ],
   "deed": "get_madera",
   "n": 20,
   "money": 80
  },
  {
-  "text": "Descubre 4 regiones caminando",
+  "text": "Conoce 4 lugares: camina por las tierras que rodean tu casa",
   "deed": "region",
   "n": 4,
   "money": 150
  },
  {
-  "text": "Compra tu segundo terreno. Hay uno en venta junto a tu finca",
+  "text": "Compra tu segunda tierra. La Milpa Vieja está junto a tu casa",
   "at": [
    132.5,
    169.5
@@ -68,8 +68,8 @@
  {
   "text": "Llena la práctica de una herramienta y mejórala con Ulises, en la Herrería",
   "at": [
-   126,
-   65
+   240.5,
+   124.6
   ],
   "deed": "upgrade",
   "n": 1,
@@ -78,8 +78,8 @@
  {
   "text": "Sigue la flecha al Rancho, compra un corral y ármalo en tu terreno",
   "at": [
-   201,
-   126
+   277,
+   139.4
   ],
   "deed": "corral",
   "n": 1,
@@ -88,8 +88,8 @@
  {
   "text": "Compra 2 animales a Fermín: hembra y macho",
   "at": [
-   201,
-   126
+   277,
+   139.4
   ],
   "deed": "buy_animal",
   "n": 2,
@@ -122,7 +122,7 @@
  {
   "text": "Puja en una subasta. Hay cada 4 días en la plaza",
   "at": [
-   130.8,
+   262.8,
    126.7
   ],
   "deed": "bid",
@@ -156,8 +156,8 @@
  {
   "text": "Compra el tractor con Ulises, en la Herrería",
   "at": [
-   126,
-   65
+   240.5,
+   124.6
   ],
   "deed": "buy_machine",
   "n": 1,
@@ -202,8 +202,8 @@
  {
   "text": "Compra un caballo con Fermín y móntalo",
   "at": [
-   201,
-   126
+   277,
+   139.4
   ],
   "deed": "ride",
   "n": 1,

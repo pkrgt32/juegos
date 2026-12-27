@@ -448,10 +448,11 @@ func _tick(a: Animal) -> void:
 	var c: Dictionary = corrals[a.corral]
 	var before := a.needs()
 	var portion := float(a.info()["feed"]) / 24.0 * (0.5 + 0.5 * a.growth())
+	var grass := Game.land.feed_gift(c["at"] + Vector2i.ONE * 3)
 	for k: Array in [["food", "fed"], ["water", "watered"]]:
 		var level: float = a.get(k[1])
 		if float(c[k[0]]) >= portion:
-			if k[0] == "food": Feed.take(c, "food", portion)
+			if k[0] == "food": Feed.take(c, "food", portion * grass)
 			else: c["water"] -= portion
 			a.set(k[1], minf(1.0, level + 0.12))
 		else: a.set(k[1], maxf(0.0, level - 1.0 / 36.0))

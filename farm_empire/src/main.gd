@@ -7,7 +7,6 @@ var fx_layer: CanvasLayer
 var ui_layer: CanvasLayer
 var fader: ColorRect
 var title: TitleScreen
-var _map_ready := false
 
 func _ready() -> void:
 	fx_layer = CanvasLayer.new()
@@ -53,6 +52,8 @@ func start_game(fresh: bool) -> void:
 	hud.open_panel.connect(open_panel)
 	ui_layer.add_child(hud)
 	_fade_in()
+	if Game.notice != "": Events.toast.emit(Game.notice, "mapa")
+	Game.notice = ""
 	if not Game.story.seen: tell(Data.story["intro"])
 
 ## Láminas de la historia sobre el juego en pausa.
@@ -89,9 +90,6 @@ func _make_world() -> void:
 	add_child(world)
 	fx_layer.add_child(WeatherFx.new())
 
-func _process(_delta: float) -> void:
-	if not _map_ready: _map_ready = MapPanel.prepare(1)
-
 func panel() -> GamePanel:
 	for c in ui_layer.get_children():
 		if c is GamePanel and not c.is_queued_for_deletion(): return c
@@ -101,9 +99,19 @@ func open_panel(kind: String, id: String) -> void:
 	if panel() != null or ui_layer.get_children().any(func(c: Node) -> bool: return c is StorySlides): return
 	var p: GamePanel
 	match kind:
+		"travel":
+			travel()
+			return
 		"inventory": p = InventoryPanel.new()
 		"help": p = HelpPanel.new()
-		"map": p = MapPanel.new()
+		"map":
+			p = MapPanel.new()
+			(p as MapPanel).travel.connect(func() -> void:
+				panel().close()
+				travel())
+			(p as MapPanel).land.connect(func(id_: String) -> void:
+				panel().close()
+				open_panel("parcel", id_))
 		"market": p = MarketPanel.new()
 		"parcel", "land", "plot": p = LandPanel.new(id)
 		"dev":
@@ -156,6 +164,20 @@ func _on_panel_closed() -> void:
 	if panel() != null: return
 	hud.set_controls_visible(true)
 	world.set_zoom(Settings.zoom)
+
+## Pasa del rancho al pueblo o de regreso. El tractor se queda en el rancho.
+func travel() -> void:
+	if Game.machines.driving:
+		Events.toast.emit("Baja del tractor: al pueblo se va a pie o a caballo", "tractor")
+		return
+	var town := Game.world.area(Iso.cell(world.player.tpos)) == WorldMap.Area.TOWN
+	Game.pause_count += 1
+	var tw := create_tween()
+	tw.tween_property(fader, "modulate:a", 1.0, 0.35)
+	tw.tween_callback(func() -> void: world.teleport(Game.world.gateway(WorldMap.Area.RANCH if town else WorldMap.Area.TOWN)))
+	tw.tween_interval(0.15)
+	tw.tween_property(fader, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(func() -> void: Game.pause_count = maxi(0, Game.pause_count - 1))
 
 func _sleep() -> void:
 	Game.pause_count += 1

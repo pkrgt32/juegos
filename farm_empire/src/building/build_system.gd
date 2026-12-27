@@ -242,7 +242,7 @@ func why_not_fence(t: Vector2i) -> String:
 	if no != "": return no
 	if t == Iso.cell(Game.player_tile): return "Estás parado ahí"
 	if blocks_gate(t): return "Taparía la puerta del corral"
-	return "" if material("madera") > 0 else "Necesitas madera: tala árboles en el Bosque"
+	return "" if material("madera") > 0 else "Necesitas madera: tala árboles en el Claro del Bosque"
 
 func set_fence(t: Vector2i, on: bool) -> bool:
 	if on:

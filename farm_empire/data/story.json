@@ -87,7 +87,7 @@
    "measure": "lands",
    "n": 5,
    "money": 3000,
-   "before": "Busca en el mapa las tierras marcadas con un libro: todas fueron de don Francisco.",
+   "before": "Cada tierra que compras abre las que la tocan. Míralas en el mapa: todas fueron de don Francisco.",
    "after": "La gente del pueblo ya habla de ti."
   },
   {

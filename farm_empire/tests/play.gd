@@ -214,7 +214,7 @@ func menus() -> void:
 	# vender en el pueblo
 	Game.clock._push(180)
 	# tocar el edificio de la tienda: camina, rodea lo que estorbe y abre
-	await teleport(Vector2(125.5, 125.5))
+	await teleport(Vector2(257.5, 125.5))
 	Game.quests.index = 4
 	Events.quest_changed.emit()
 	await shot("plaza")
@@ -222,7 +222,7 @@ func menus() -> void:
 	var store: Sprite2D = null
 	for ch in main.world.view.chunks.values():
 		for i: int in ch.buildings:
-			if Data.structures[i][0] == "store": store = ch.buildings[i]
+			if Data.structures[i][0] == "store" and Data.structures[i][3] == "rosa": store = ch.buildings[i]
 	await tap(main.world.get_canvas_transform() * (store.position + Vector2(10, 5)))
 	await secs(5.0)
 	ok(main.panel() is ShopPanel and main.panel().npc == "rosa", "tocar la tienda la abre")
@@ -252,7 +252,7 @@ func menus() -> void:
 	await shot("herrero")
 	main.panel().close()
 	await frames(5)
-	await teleport(Vector2(134.0, 123.7))
+	await teleport(Vector2(266.0, 123.7))
 	await secs(0.6)
 	await shot("pueblo")
 	# Un vecino que pasea puede ponerse delante: se elige al vendedor.
@@ -300,26 +300,55 @@ func menus() -> void:
 	await shot("terreno")
 
 func mundo() -> void:
-	await teleport(Vector2(128.5, 150.0))
+	await teleport(Vector2(129.5, 196.0))
 	touch(Vector2(150, 580), true)
 	await frames(2)
-	drag(Vector2(210, 520))
-	await secs(9.0)
-	touch(Vector2(210, 520), false)
+	drag(Vector2(80, 640))
+	await secs(3.0)
+	touch(Vector2(80, 640), false)
 	await frames(2)
-	ok(main.world.player.tpos.y < 135.0, "caminar de la granja al pueblo: %s" % main.world.player.tpos)
+	ok(main.world.player.tpos.y > 200.0, "caminar del rancho a la carretera: %s" % main.world.player.tpos)
+	await teleport(Vector2(130.5, 204.2))
+	await secs(0.4)
+	await shot("salida")
+	var signs: Array = main.hud._near.filter(func(n: Dictionary) -> bool: return n["kind"] == "travel")
+	ok(signs.size() == 1, "el letrero ofrece ir al pueblo")
+	await tap(mid(main.hud.talk_buttons[main.hud._near.find(signs[0])]))
+	await secs(1.6)
+	ok(Game.world.area(Iso.cell(main.world.player.tpos)) == WorldMap.Area.TOWN and Game.pause_count == 0, "llegar al pueblo")
+	await shot("llegada")
+	# el mapa enseña los dos lugares y deja volver
+	main.open_panel("map", "")
+	await secs(0.3)
+	await shot("mapa_pueblo")
+	await press("Rancho")
+	await secs(0.3)
+	await shot("mapa_rancho")
+	await press("Ir ahí")
+	await secs(1.6)
+	ok(Game.world.area(Iso.cell(main.world.player.tpos)) == WorldMap.Area.RANCH and Game.pause_count == 0 and main.panel() == null, "volver al rancho desde el mapa")
+	main.open_panel("map", "")
+	await secs(0.3)
+	var mp := main.panel() as MapPanel
+	await tap(mp._canvas.get_global_transform_with_canvas() * (mp._m * Vector2(Game.land.rect("p_dorada").get_center())))
+	await secs(0.3)
+	ok(main.panel() is LandPanel and main.panel().parcel == "p_dorada", "tocar una tierra en el mapa la abre")
+	await shot("cerrada")
+	if main.panel(): main.panel().close()
+	await frames(3)
 	var missing := 0
 	for c: Vector2i in main.world.view.wanted_chunks(main.world.view.view_rect()):
 		if not main.world.view.chunks.has(c) or main.world.view.chunks[c].rows < 16: missing += 1
 	ok(missing == 0, "no quedan huecos en pantalla al caminar")
-	for p: Array in [["bosque", 62, 195], ["lago", 71, 124], ["sierra", 124, 66], ["rio", 90, 127], ["doradas", 204, 201], ["praderas", 201, 128], ["molino", 126, 183]]:
+	for p: Array in [["bosque", 141, 143], ["cerrado", 154, 148], ["orilla", 119, 186], ["sierra", 112, 122], ["vega", 170, 130], ["doradas", 170, 180], ["praderas", 170, 160], ["mercado", 266, 123], ["herreria", 240, 126], ["rancho_animales", 277, 140], ["fruteria", 254, 112]]:
+		if p[0] == "orilla": DevTools.all_land()
 		await teleport(Vector2(p[1], p[2]))
 		await secs(0.4)
 		await shot(p[0])
 		ok(main.world.view.chunks.size() < 40, "%s: %d sectores en memoria" % [p[0], main.world.view.chunks.size()])
 	# noche, lluvia e invierno
 	Game.clock._push(60 * 13)
-	await teleport(Vector2(129.0, 131.0))
+	await teleport(Vector2(261.0, 131.0))
 	await secs(0.3)
 	await shot("noche")
 	Game.clock._push(60 * 12)
@@ -518,7 +547,7 @@ func negocios() -> void:
 	await secs(2.6)
 	ok(main.hud._root.get_node("btn_deals").highlighted, "la libreta avisa que ya alcanza")
 	await shot("guia")
-	await teleport(Vector2(134.0, 123.7))
+	await teleport(Vector2(266.0, 123.7))
 	await secs(0.5)
 	ok(Game.deals.guide == "", "la flecha se quita al llegar")
 	main.open_panel("npc", "tomas")
@@ -537,7 +566,7 @@ func negocios() -> void:
 	ok(Game.herd.place(Vector2i(142, 161)), "corral en terreno limpio")
 	Game.earn(30000)
 	Game.clock.minutes = 1440.0 * 3 + 600
-	await teleport(Vector2(130.5, 129.0))
+	await teleport(Vector2(262.5, 129.0))
 	await secs(3.0)
 	await shot("plaza")
 	await tap(main.world.get_canvas_transform() * (main.world.npcs["gaspar"].position + Vector2(0, -15)))
@@ -589,11 +618,16 @@ func pruebas() -> void:
 	# Una corrida interrumpida pudo dejar el modo encendido.
 	Settings.dev = false
 	Settings.infinite = false
-	# comprar el terreno de junto
-	await teleport(Vector2(139.5, 166.2))
+	# comprar la tierra de junto desde su orilla
+	var edge := Vector2i.ZERO
+	for t: Vector2i in Game.land.tiles_of("p_vecina"):
+		if Game.land.parcel_at(t - Vector2i(0, 1)) == "p_hogar" and t.x > 137 and edge == Vector2i.ZERO and not Actor.blocked(Vector2(t) + Vector2(0.5, -0.5)): edge = t
+	await teleport(Vector2(edge) + Vector2(0.5, -0.5))
 	main.world.player.facing = 0
 	await secs(0.5)
-	ok(main.world.view._plot_id != "", "se marca el terreno colindante")
+	await teleport(Vector2(edge) + Vector2(0.5, 0.3))
+	await secs(0.4)
+	ok(main.world.view._plot_id == "p_vecina", "se marca la tierra en venta")
 	await shot("colindante")
 	Game.earn(2000)
 	for i in main.hud._near.size():
@@ -607,11 +641,11 @@ func pruebas() -> void:
 	await frames(3)
 	await press("Sí")
 	await frames(6)
-	ok(Game.land.plots.size() == 1 and main.panel() == null, "terreno comprado")
-	await teleport(Vector2(140.5, 169.0))
+	ok(Game.land.owned.has("p_vecina"), "tierra comprada")
+	if main.panel(): main.panel().close()
 	await secs(2.5)
 	await shot("comprado")
-	for t: Vector2i in main.world.view._decor: if Game.land.is_owned(t) and main.world.view._decor[t].begins_with("post"): ok(false, "poste en lo propio")
+	ok(main.world.view._decor.has(Game.land.sign_tile("p_oasis")), "se abre la que sigue")
 	# modo desarrollador
 	main.open_panel("pause", "")
 	await frames(4)
@@ -640,7 +674,7 @@ func pruebas() -> void:
 	await shot("dev_abajo")
 	await press("Fermín")
 	await secs(1.0)
-	ok(main.panel() == null and main.world.player.tpos.distance_to(Vector2(201, 127)) < 1.0, "viajar")
+	ok(main.panel() == null and main.world.player.tpos.distance_to(Vector2(277, 140.4)) < 1.0, "viajar")
 	await shot("viaje")
 	await tap(mid(main.hud._dev))
 	await frames(5)
@@ -1281,12 +1315,10 @@ func historia() -> void:
 	ok(Game.tools.floor_id == "ladrillo", "elegir ladrillo")
 	await shot("pisos")
 	Game.tools.equip("azadon")
-	for p: Array in [["carretera", Vector2(128.5, 150.5)], ["cruce", Vector2(202.5, 128.5)], ["pueblo", Vector2(128.5, 137.5)], ["san_isidro", Vector2(300.5, 247)], ["playa", Vector2(350, 238)], ["valle", Vector2(280, 72)], ["llanos", Vector2(190, 300)]]:
+	for p: Array in [["carretera", Vector2(150.5, 205.5)], ["pueblo", Vector2(260.5, 137.5)]]:
 		await teleport(p[1])
 		await secs(0.6)
 		await shot(p[0])
-	for x in range(0, 24):
-		for y in range(0, 24): Game.world.discovered[Vector2i(x, y)] = true
 	main.open_panel("map", "")
 	await secs(1.0)
 	await shot("mapa")

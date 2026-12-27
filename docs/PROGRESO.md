@@ -8,12 +8,20 @@
 | 4. Inventario y herramientas | Hecha: herramientas y carretilla con 3 niveles que se ganan con práctica |
 | 5. Ganadería y genética | Hecha: 8 especies con razas, corral, cría con herencia, ánimo y caballos de montar |
 | 6. Economía | Hecha: oferta y demanda, eventos, pedidos, contratos, confianza y subastas |
-| 7. Terrenos y construcción | Hecha: terrenos, ampliaciones, caminos, corrales, cinco edificios con niveles y cercas |
+| 7. Terrenos y construcción | Hecha: tierras por zonas, caminos, corrales, cinco edificios con niveles y cercas |
 | 8. Maquinaria | Hecha: tractor que se maneja, 7 implementos, aspersores, invernadero y taller |
 | 9. Industria | Hecha: 4 edificios, 12 recetas en cadena, trabajo por horas y en automático |
 | 10. Progresión | Hecha: niveles, 5 especialidades y 20 habilidades, más misiones guiadas |
 | 11. Interfaz, sonido, animación | Hecha: animaciones, partículas, voces, ayuda y ambiente |
 | 12. Optimización y Android | Hecha en lo que se puede medir aquí. **Falta probar en teléfonos reales** |
+
+## 0.12.0: rancho por zonas y pueblo aparte
+- Dos mapas: el rancho (casa y ocho tierras con forma natural) y el pueblo, donde están todos los comercios. Se viaja por el letrero de la carretera o desde el mapa.
+- Las tierras se abren al comprar una vecina. Cada una da una ventaja que la simulación aplica: cultivos más rápidos, animales que comen menos o bosque que vuelve a crecer.
+- Se quitaron las ampliaciones por cuadros, San Isidro, Valle Verde, Llanos y la costa.
+- Límites pintados en el suelo: amarillo en venta, verde propio, oscuro cerrado.
+- Mapa nuevo con pestañas Rancho y Pueblo; tocar una tierra abre sus datos.
+- Partidas anteriores: conservan dinero, objetos, misiones y todo lo que siga en tierra propia. Lo demás se muda o se paga. Queda una copia del archivo con `.mapa1`.
 
 ## 0.11.0: versión para PC
 - Programa para Windows y Linux, pensado para Steam ([guía](STEAM.md)). Android sigue igual.

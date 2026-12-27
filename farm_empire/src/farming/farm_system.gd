@@ -160,7 +160,7 @@ func _grow(t: Vector2i, ft: FarmTile, raining: bool) -> void:
 	rate *= 1.0 - 0.6 * ft.weeds
 	if not on_time: rate *= 0.0 if c.get("hardy", false) else 0.4
 	if ft.sick: rate *= 0.5
-	rate *= 1.0 + Game.progress.bonus("crecimiento")
+	rate *= 1.0 + Game.progress.bonus("crecimiento") + Game.land.crop_gift(t, ft.crop)
 	ft.growth = minf(1.0, ft.growth + rate / (float(c["days"]) * 24.0))
 	ft.hours += 1
 	ft.care += (0.5 if enough else 0.0) + 0.3 * (1.0 - ft.weeds) + (0.0 if ft.sick else 0.2)

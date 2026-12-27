@@ -24,7 +24,7 @@ static func describe(l: Dictionary) -> VBoxContainer:
 	if l["kind"] == "land":
 		var p: Dictionary = Data.parcels[l["parcel"]]
 		c.add_child(UiKit.label("Terreno: " + str(p["name"]), 27))
-		c.add_child(UiKit.label("%d casillas · fertilidad %d%% · con Elena cuesta %s" % [Game.land.rect(l["parcel"]).get_area(), int(p["fertility"] * 100), UiKit.money(Game.land.price(l["parcel"]))], 27, Color("8a5b40")))
+		c.add_child(UiKit.label("%d casillas · fertilidad %d%% · con Elena cuesta %s" % [Game.land.area(l["parcel"]), int(p["fertility"] * 100), UiKit.money(Game.land.price(l["parcel"]))], 27, Color("8a5b40")))
 	else:
 		var a := Animal.from_dict(l["animal"])
 		c.add_child(UiKit.label(a.title(), 27))

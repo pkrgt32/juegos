@@ -35,6 +35,8 @@ var running := false
 ## Cada panel abierto suma un motivo de pausa.
 var pause_count := 0
 var save_path := SAVE_PATH
+## Aviso para mostrar al abrir la partida.
+var notice := ""
 var _autosave := 0.0
 
 func _ready() -> void:
@@ -117,7 +119,7 @@ func _wait_save() -> void:
 func save_game(background := false) -> bool:
 	if not running: return false
 	_autosave = 0.0
-	var d := {"rng_seed": rng.seed, "rng_state": rng.state, "money": _cash, "player": player_tile, "facing": player_facing}
+	var d := {"rng_seed": rng.seed, "rng_state": rng.state, "map": MapUpdate.VERSION, "money": _cash, "player": player_tile, "facing": player_facing}
 	for k: String in modules: d[k] = modules[k].to_save()
 	_wait_save()
 	if background:
@@ -147,6 +149,7 @@ func load_game() -> bool:
 	player_tile = d["player"]
 	player_facing = d.get("facing", 0)
 	for k: String in modules: modules[k].from_save(d.get(k, {}))
+	if int(d.get("map", 1)) < MapUpdate.VERSION: notice = MapUpdate.run(d)
 	running = true
 	Events.game_loaded.emit()
 	return true
