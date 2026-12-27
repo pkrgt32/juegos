@@ -1,6 +1,6 @@
 class_name BuildSystem
 extends GameModule
-## Construcción: edificios que se levantan con dinero, materiales y horas, y cercas sueltas con puertas.
+## Construcción: edificios que se levantan con dinero, madera y horas, y cercas sueltas con puertas.
 ## Lo que hace cada edificio sale de su "kind" en data/buildings.json: store, feed, water o shelter.
 
 ## Lo guardado en los graneros: es uno solo para todos.
@@ -92,7 +92,7 @@ func why_not_tile(t: Vector2i, skip_corral := -1, skip_build := -1) -> String:
 	if o != "" and not Data.objects[o].get("soft", false): return "Estorba: " + str(Data.objects[o]["name"]) + ". Quítalo primero"
 	return ""
 
-func _blocks_gate(t: Vector2i) -> bool:
+func blocks_gate(t: Vector2i) -> bool:
 	for c: Variant in Game.herd.corrals:
 		if c == null: continue
 		for g: Vector2i in c["gate"]:
@@ -107,14 +107,14 @@ func why_not_place(type: String, center: Vector2i, skip := -1) -> String:
 			var t := Vector2i(x, y)
 			var no := why_not_tile(t, -1, skip)
 			if no != "": return no
-			if _blocks_gate(t): return "Taparía la puerta del corral"
+			if blocks_gate(t): return "Taparía la puerta del corral"
 			if t == Iso.cell(Game.player_tile): return "Estás parado ahí"
 	return ""
 
 ## Material disponible entre mochila y graneros.
 func material(id: String) -> int: return Game.inventory.count(id) + store.count(id)
 
-func _spend(id: String, n: int) -> void:
+func spend(id: String, n: int) -> void:
 	var mine := mini(n, Game.inventory.count(id))
 	if mine > 0: Game.inventory.remove(id, mine)
 	if n > mine: store.remove(id, n - mine)
@@ -123,13 +123,12 @@ func _spend(id: String, n: int) -> void:
 func why_not_pay(cost: Dictionary) -> String:
 	var out: Array[String] = []
 	if Game.money < int(cost["money"]): out.append(UiKit.money(int(cost["money"]) - Game.money))
-	for id: String in ["madera", "piedra"]:
-		if material(id) < int(cost[id]): out.append("%d de %s" % [int(cost[id]) - material(id), Data.item_name(id).to_lower()])
+	if material("madera") < int(cost["madera"]): out.append("%d de madera" % (int(cost["madera"]) - material("madera")))
 	return "" if out.is_empty() else "Te falta " + " y ".join(out)
 
 func _charge(cost: Dictionary) -> bool:
 	if why_not_pay(cost) != "" or not Game.pay(int(cost["money"])): return false
-	for id: String in ["madera", "piedra"]: _spend(id, int(cost[id]))
+	spend("madera", int(cost["madera"]))
 	return true
 
 func place(type: String, center: Vector2i) -> bool:
@@ -170,15 +169,12 @@ func why_not_remove(i: int) -> String:
 	if works(i) and info(i)["kind"] == "store" and store.stacks.size() > store.capacity() - int(stats(i)["slots"]): return "Primero saca lo guardado: no cabría en lo que queda"
 	return ""
 
-## La mitad de los materiales usados.
-func refund(i: int) -> Dictionary[String, int]:
-	var out: Dictionary[String, int] = {}
+## La mitad de la madera usada.
+func refund(i: int) -> int:
 	var paid: int = list[i]["level"] + int(list[i]["left"] > 0)
-	for id: String in ["madera", "piedra"]:
-		var n := 0
-		for k in paid: n += int(info(i)["levels"][k][id])
-		out[id] = n / 2
-	return out
+	var n := 0
+	for k in paid: n += int(info(i)["levels"][k]["madera"])
+	return n / 2
 
 func remove(i: int) -> bool:
 	if why_not_remove(i) != "": return false
@@ -186,9 +182,8 @@ func remove(i: int) -> bool:
 	var back := refund(i)
 	list[i] = null
 	_index()
-	for id in back:
-		var left := Game.inventory.add(id, back[id])
-		if left > 0: store.add(id, left)
+	var left := Game.inventory.add("madera", back)
+	if left > 0: store.add("madera", left)
 	Events.builds_changed.emit(r)
 	return true
 
@@ -208,14 +203,14 @@ func why_not_fence(t: Vector2i) -> String:
 	var no := why_not_tile(t)
 	if no != "": return no
 	if t == Iso.cell(Game.player_tile): return "Estás parado ahí"
-	if _blocks_gate(t): return "Taparía la puerta del corral"
+	if blocks_gate(t): return "Taparía la puerta del corral"
 	return "" if material("madera") > 0 else "Necesitas madera: tala árboles en el Bosque"
 
 func set_fence(t: Vector2i, on: bool) -> bool:
 	if on:
 		if why_not_fence(t) != "": return false
 		if Game.world.object_at(t) != "": Game.world.remove_object(t)
-		_spend("madera", 1)
+		spend("madera", 1)
 		fences[t] = false
 	else:
 		if not fences.has(t): return false
@@ -246,17 +241,8 @@ static func transfer_all(from: Inventory, to: Inventory, crops_only: bool) -> vo
 	for i in range(from.stacks.size() - 1, -1, -1):
 		if not crops_only or Data.items[from.stacks[i]["id"]].get("traded", false): transfer(from, to, i)
 
-## Echa al silo la comida para animales de la mochila; la cosecha solo si no hay hierba ni pienso.
-func add_feed(i: int) -> int:
-	var used := 0
-	for id: String in ["hierba", "pienso", "maiz", "trigo", "zanahoria", "papa"]:
-		var each := float(Data.items[id]["feed"])
-		var n := mini(Game.inventory.count(id), floori((float(stats(i)["feed"]) - float(list[i]["feed"])) / each))
-		if n > 0 and Game.inventory.remove(id, n):
-			list[i]["feed"] += n * each
-			used += n
-		if id == "pienso" and used > 0: break
-	return used
+## Echa al silo n unidades de una comida de la mochila. Devuelve cuántas entraron.
+func add_feed(i: int, id: String, n := 999999) -> int: return Feed.add(list[i], "feed", float(stats(i)["feed"]), id, n)
 
 func on_hour(_hour: int) -> void:
 	for i in list.size():
@@ -272,8 +258,7 @@ func on_hour(_hour: int) -> void:
 		if list[i]["feed"] <= 0.0: continue
 		for c in served(i):
 			var n := minf(HerdSystem.FOOD_MAX - float(Game.herd.corrals[c]["food"]), list[i]["feed"])
-			Game.herd.corrals[c]["food"] += n
-			list[i]["feed"] -= n
+			Feed.pour(list[i], "feed", Game.herd.corrals[c], "food", n)
 		if list[i]["feed"] <= 0.0: Events.toast.emit("Se acabó la comida del silo", "pienso")
 	for i in of_kind("water"):
 		for c in served(i): Game.herd.corrals[c]["water"] = HerdSystem.WATER_MAX

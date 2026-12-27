@@ -62,8 +62,12 @@ func usables() -> Array[String]:
 		if (it.has("crop") or it.has("use")) and not s["id"] in out: out.append(s["id"])
 	return out
 
+## Lo que se quitó del juego se paga a su precio al cargar una partida vieja.
+const RETIRED := {"piedra": 5}
+
 func to_save() -> Dictionary: return {"stacks": stacks}
 func from_save(d: Dictionary) -> void:
 	stacks.clear()
 	for s: Dictionary in d.get("stacks", []):
 		if Data.items.has(s["id"]): stacks.append(s.duplicate())
+		elif RETIRED.has(s["id"]): Game.earn(int(s["n"]) * int(RETIRED[s["id"]]))

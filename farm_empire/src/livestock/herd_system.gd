@@ -7,6 +7,9 @@ const SIZE := 6
 const ROOM := 12
 const FOOD_MAX := 80.0
 const WATER_MAX := 80.0
+## El macho puede cruzar varias veces seguidas y recupera una cada tantas horas.
+const MATINGS := 3
+const MATING_REST := 8
 const FOOD_SPOT := Vector2i(1, 1)
 const WATER_SPOT := Vector2i(4, 1)
 ## Puerta de dos casillas; el jugador puede ponerla en cualquier parte de la cerca.
@@ -200,20 +203,14 @@ func corral_for(species: String, sex: String) -> int:
 
 # --- cuidado ---
 
-## Echa del morral lo que coman, primero lo más barato. Devuelve cuánto cabía y se echó.
-func add_food(i: int) -> int:
-	var c: Dictionary = corrals[i]
-	var used := 0
-	for id: String in ["hierba", "pienso", "maiz", "trigo", "zanahoria", "papa"]:
-		var each := float(Data.items[id]["feed"])
-		var n := mini(Game.inventory.count(id), floori((FOOD_MAX - float(c["food"])) / each))
-		if n <= 0 or not Game.inventory.remove(id, n): continue
-		c["food"] += n * each
-		used += n
-		# Con hierba y pienso basta: la cosecha solo se usa si no hay otra cosa.
-		if id == "pienso" and used > 0: break
+## Echa al comedero n unidades de una comida de la mochila. Devuelve cuántas entraron.
+func add_food(i: int, id: String, n := 999999) -> int:
+	var used := Feed.add(corrals[i], "food", FOOD_MAX, id, n)
 	if used > 0: Events.herd_changed.emit()
 	return used
+
+## Mejora de producción y peso por comer cosechas (0 a 0.5).
+func diet(i: int, species: String) -> float: return Feed.bonus(corrals[i], "food", species)
 
 func add_water(i: int) -> int:
 	var c: Dictionary = corrals[i]
@@ -319,10 +316,13 @@ func why_not_breed(f: Animal, m: Animal) -> String:
 		if a.health < 0.5 or a.fed < 0.3 or a.watered < 0.3: return "%s necesita comida y cuidados" % a.name
 	if is_spare(m): return "%s no es el macho del corral" % m.name
 	if f.preg > 0: return "%s ya espera cría" % f.name
-	for a: Animal in [f, m]:
-		if a.rest > 0: return "%s descansa %d h más" % [a.name, a.rest]
+	if f.rest > 0: return "%s descansa %d h más" % [f.name, f.rest]
+	if matings(m) <= 0: return "%s descansa %d h más" % [m.name, m.rest]
 	if room(f.corral) < int(f.info()["space"]): return "El corral está lleno"
 	return ""
+
+## Cruzas que le quedan ahora al macho.
+static func matings(m: Animal) -> int: return MATINGS - m.used
 
 static func are_kin(a: Animal, b: Animal) -> bool:
 	return a.id in [b.sire, b.dam] or b.id in [a.sire, a.dam] or (a.sire > 0 and a.sire == b.sire) or (a.dam > 0 and a.dam == b.dam)
@@ -331,7 +331,8 @@ func chance(f: Animal, m: Animal) -> float: return clampf(0.5 + 0.5 * (f.gene("f
 
 func breed(f: Animal, m: Animal) -> bool:
 	if why_not_breed(f, m) != "": return false
-	m.rest = 8
+	m.used += 1
+	if m.used == 1: m.rest = MATING_REST
 	if Game.rng.randf() > chance(f, m):
 		f.rest = 8
 		Events.herd_changed.emit()
@@ -391,7 +392,7 @@ func on_hour(_hour: int) -> void:
 
 ## Avance del producto por hora.
 func output_rate(a: Animal) -> float:
-	return (0.7 + 0.6 * a.gene("produccion")) * (1.0 if a.fed > 0.3 and a.watered > 0.3 else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0) * (1.0 + float(Game.builds.help(a.corral, a.species)["boost"]))
+	return (0.7 + 0.6 * a.gene("produccion")) * (1.0 if a.fed > 0.3 and a.watered > 0.3 else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0) * (1.0 + float(Game.builds.help(a.corral, a.species)["boost"]) + diet(a.corral, a.species))
 
 ## Horas para el próximo producto del corral, o -1 si nadie está produciendo.
 func next_output(i: int) -> int:
@@ -409,13 +410,17 @@ func _tick(a: Animal) -> void:
 	for k: Array in [["food", "fed"], ["water", "watered"]]:
 		var level: float = a.get(k[1])
 		if float(c[k[0]]) >= portion:
-			c[k[0]] -= portion
+			if k[0] == "food": Feed.take(c, "food", portion)
+			else: c["water"] -= portion
 			a.set(k[1], minf(1.0, level + 0.12))
 		else: a.set(k[1], maxf(0.0, level - 1.0 / 36.0))
 	a.age += 1
 	a.rest = maxi(0, a.rest - 1)
+	if a.used > 0 and a.rest == 0:
+		a.used -= 1
+		if a.used > 0: a.rest = MATING_REST
 	var ok := a.fed > 0.3 and a.watered > 0.3
-	if ok: a.weight = minf(maxf(a.weight, a.full_weight() * lerpf(0.05, 1.0, a.growth())), a.weight + a.full_weight() / a.adult_hours() * 1.05)
+	if ok: a.weight = minf(maxf(a.weight, a.full_weight() * lerpf(0.05, 1.0, a.growth()) * (1.0 + 0.4 * diet(a.corral, a.species))), a.weight + a.full_weight() / a.adult_hours() * 1.05)
 	else: a.weight = maxf(float(a.info()["weight"][0]), a.weight * 0.998)
 	var tough := a.gene("resistencia")
 	var harm := (0.008 if a.fed <= 0.0 else 0.0) + (0.008 if a.watered <= 0.0 else 0.0) + (0.006 * (1.3 - tough) if a.sick else 0.0)

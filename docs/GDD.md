@@ -24,12 +24,19 @@ Heredas una finca pequeña en un valle abierto y la conviertes en un negocio. Ca
 | Valle Agrícola | Finca inicial y dos lotes | Bruno paga +20% el grano |
 | Bosque Umbrío | Madera, bayas, suelo humífero | Lía paga +25% la fruta; vende uva y manzano |
 | Praderas del Este | Terreno grande y abierto | Fermín paga +15% la verdura |
-| Sierra Alta | Piedra | Ulises mejora herramientas |
+| Sierra Alta | Madera de pino | Ulises mejora herramientas |
 | Lagos Azules | Agua, vega fértil | Nadia vende arroz y sandía |
 | Tierras Doradas | Fertilidad de hasta 95% | Zona avanzada, aún sin comerciante |
 
 Nueve parcelas con precio según tamaño, fertilidad, agua, acceso, suelo y un índice que cambia cada día.
 Además, el terreno pegado a lo propio se compra por ampliaciones; cada una cuesta 8% más que la anterior y revenderla deja 80% de lo pagado. El pueblo y los puestos no se venden.
+
+## Cultivos y ganado
+- El corral depende del campo: con hierba o pienso el animal vive; con cosechas produce y pesa más. Cada especie tiene dos favoritas en `data/animals.json` (`likes`). En invierno se usa lo guardado en el granero o el silo.
+- Los árboles de madera se siembran en pasto propio y tardan de 4 a 6 días; los frutales van en tierra arada. Entre árbol y árbol queda una casilla libre.
+
+## Herramientas
+- Mejoran con el uso: cada una llena una barra de práctica con su propio trabajo; con la barra llena, el herrero la sube de nivel por dinero y madera. No hay minería.
 
 ## Agricultura
 - **Crecimiento por hora** = agua x fertilidad x malezas x temporada x salud.
@@ -55,7 +62,7 @@ Precio = base x (demanda / oferta)^0.8, entre x0.3 y x3. Vender sube la oferta, 
 - Los números están en `data/deals.json`.
 
 ## Diseño previsto para las próximas fases
-- **Construcción (7, hecha):** colocación libre por casillas en terrenos propios. Cuesta dinero, madera, piedra y horas de obra. Todo sale de `data/buildings.json`.
+- **Construcción (7, hecha):** colocación libre por casillas en terrenos propios. Cuesta dinero, madera y horas de obra. Todo sale de `data/buildings.json`.
 - **Maquinaria (8):** vehículos que se conducen y trabajan franjas usando las mismas reglas que las herramientas.
 - **Industria (9):** recetas en datos; cada edificio procesa por horas del juego.
 - **Progresión (10):** cinco especializaciones alimentadas por las mismas acciones que ya registran las misiones.

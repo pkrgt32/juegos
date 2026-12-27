@@ -127,22 +127,28 @@ func _buy(id: String, n: int) -> void:
 
 func _smith_page() -> void:
 	var list := _list()
-	list.add_child(UiKit.label("Piedra: toca las rocas de aquí afuera. Madera: toca los árboles del Bosque o la Sierra.", 27))
+	list.add_child(UiKit.label("Cada herramienta gana práctica al usarla. Con la práctica llena, la mejoro por dinero y madera.", 27))
 	for id: String in Data.tools:
 		if int(Data.tools[id]["levels"]) < 2: continue
 		var c := Game.tools.upgrade_cost(id)
-		var r := _line(list, id, "%s · nivel %d" % [Data.tools[id]["name"], Game.tools.level(id)], Data.tools[id]["desc"])
+		var r := _line(list, id, "%s · nivel %d" % [Data.tools[id]["name"], Game.tools.level(id)], Data.tools[id]["how"])
 		if c.is_empty():
 			r.add_child(UiKit.label("Al máximo", 27, UiKit.GREEN))
 			continue
-		for mat: String in ["madera", "piedra"]:
-			var have := Game.inventory.count(mat)
-			r.add_child(UiKit.icon(mat, 40))
-			r.add_child(UiKit.label("%d/%d" % [have, int(c[mat])], 27, UiKit.GREEN if have >= int(c[mat]) else UiKit.RED))
+		var need := Game.tools.practice_needed(id)
+		var done: int = Game.tools.practice.get(id, 0)
+		var p := UiKit.column(2)
+		p.custom_minimum_size.x = 190
+		p.add_child(UiKit.label("Práctica %d/%d" % [done, need], 27, UiKit.GREEN if done >= need else Color("8a5b40")))
+		p.add_child(UiKit.bar(float(done) / need, Color("6cab42")))
+		r.add_child(p)
+		var have := Game.builds.material("madera")
+		r.add_child(UiKit.icon("madera", 40))
+		r.add_child(UiKit.label("%d/%d" % [have, int(c["madera"])], 27, UiKit.GREEN if have >= int(c["madera"]) else UiKit.RED))
 		var b := UiKit.button(UiKit.money(int(c["money"])), func() -> void:
 			if Game.tools.upgrade(id): Sfx.play("logro")
 			rebuild(), true)
-		b.disabled = Game.money < int(c["money"]) or Game.inventory.count("madera") < int(c["madera"]) or Game.inventory.count("piedra") < int(c["piedra"])
+		b.disabled = done < need or Game.money < int(c["money"]) or have < int(c["madera"])
 		r.add_child(b)
 
 func _animal_line(list: Control, a: Animal, detail: String, text: String, action: Callable) -> Button:

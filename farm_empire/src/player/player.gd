@@ -173,7 +173,12 @@ func paint(world_pos: Vector2) -> void:
 	_painted = to
 	for i in range(1, ceili(from.distance_to(to) * 3.0) + 1): _paint_tile(Iso.cell(from.move_toward(to, i / 3.0)))
 
+static func _is_tree(id: String) -> bool:
+	return Data.items.has(id) and (Data.items[id].get("use", "") == "tree" or (Data.items[id].has("crop") and Data.crops[Data.items[id]["crop"]].get("tree", false)))
+
 func _paint_tile(t: Vector2i) -> void:
+	# Al sembrar árboles arrastrando, se saltan solas las casillas que quedarían pegadas.
+	if _is_tree(Game.tools.equipped) and queue.any(func(q: Vector2i) -> bool: return maxi(absi(q.x - t.x), absi(q.y - t.y)) < 2): return
 	if can_work(t) and Game.tools.tool_for(t) == Game.tools.equipped and not t in queue and queue.size() < 60:
 		walk_goal = Vector2.INF
 		queue.append(t)
@@ -259,6 +264,8 @@ func _cursor_color(t: Vector2i) -> int:
 			if ToolSystem.is_water_source(t): return 2 if Game.tools.can_water < Game.tools.can_capacity() else 0
 			return 2 if ft != null and ft.water <= 0.9 else 0
 		"hoz": return 2 if ft != null and ft.weeds >= 0.2 else 0
-		"pala": return 2 if ft != null and (ft.is_dead() or ft.crop == "") else 0
+		"pala": return 2 if Game.world.is_growing(t) or ft != null and (ft.is_dead() or ft.crop == "") else 0
+	if _is_tree(id) and Game.world.tree_near(t): return 0
+	if Data.items.has(id) and Data.items[id].get("use", "") == "tree": return 2 if Game.world.why_not_plant(t) == "" else 0
 	if Data.items.has(id) and Data.items[id].has("crop"): return 2 if ft != null and (ft.crop == "" or dead) else 0
 	return 0

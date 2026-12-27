@@ -33,11 +33,6 @@ func _status(b: Dictionary, i: Dictionary) -> void:
 			r.add_child(UiKit.icon("pienso", 48))
 			r.add_child(UiKit.grow(UiKit.bar(float(b["feed"]) / float(s["feed"]), Color("e6973c"))))
 			r.add_child(UiKit.label("%d de %d" % [int(b["feed"]), int(s["feed"])], 27))
-			r.add_child(UiKit.button("Echar comida", func() -> void:
-				if Game.builds.add_feed(index) > 0: Sfx.play("siembra")
-				elif float(s["feed"]) - float(b["feed"]) < 5.0: Events.toast.emit("El silo está lleno", "pienso")
-				else: Events.toast.emit("No llevas comida. Corta hierba con la hoz o compra pienso a Fermín", "pienso")
-				rebuild(), true))
 			content.add_child(r)
 		"water":
 			content.add_child(UiKit.button("Llenar regadera (%d de %d)" % [Game.tools.can_water, Game.tools.can_capacity()], func() -> void:
@@ -47,6 +42,12 @@ func _status(b: Dictionary, i: Dictionary) -> void:
 			content.add_child(UiKit.label("+%d de espacio · +%d%% de producción · la mitad de enfermedades" % [int(s["room"]), int(float(s["boost"]) * 100)], 27, UiKit.GREEN))
 	var names: Array = near.map(func(c: int) -> String: return Game.herd.corral_name(c))
 	content.add_child(UiKit.inset(UiKit.label("Ayuda a: " + ", ".join(names) if not near.is_empty() else "Ningún corral está cerca. Muévelo a %d casillas o menos de uno." % int(s["range"]), 27, UiKit.GREEN if not near.is_empty() else UiKit.RED)))
+	if i["kind"] == "feed":
+		var kinds: Array[String] = []
+		for c in near:
+			for x in Game.herd.kinds(c):
+				if not x in kinds: kinds.append(x)
+		FoodList.fill(content, b, "feed", float(s["feed"]), kinds, rebuild)
 
 func _store() -> void:
 	var body := UiKit.row(18)
@@ -83,7 +84,7 @@ func _side(body: Control, name_: String, from: Inventory, to: Inventory, all: St
 
 func _actions(b: Dictionary) -> void:
 	var gap := Control.new()
-	if b["level"] == 0 or Game.builds.info(index)["kind"] != "store":
+	if b["level"] == 0 or not Game.builds.info(index)["kind"] in ["store", "feed"]:
 		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		content.add_child(gap)
 	var cost := Game.builds.next_cost(index)
@@ -107,7 +108,7 @@ func _actions(b: Dictionary) -> void:
 			Events.toast.emit(stop, "bolsa")
 			return
 		var back := Game.builds.refund(index)
-		confirm("¿Quitar este edificio? Recuperas %d de madera y %d de piedra, pero no el dinero%s." % [back["madera"], back["piedra"], ", y se pierde la comida del silo" if b["feed"] > 0.0 else ""], func() -> void:
+		confirm("¿Quitar este edificio? Recuperas %d de madera, pero no el dinero%s." % [back, ", y se pierde la comida del silo" if b["feed"] > 0.0 else ""], func() -> void:
 			Game.builds.remove(index)
 			Sfx.play("caida")
 			close())))

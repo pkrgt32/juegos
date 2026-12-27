@@ -182,6 +182,10 @@ func from_save(d: Dictionary) -> void:
 		return
 	offers.assign(d["offers"].duplicate(true))
 	active.assign(d["active"].duplicate(true))
+	# Pedidos de productos que ya no existen.
+	for l: Array in [offers, active]:
+		for i in range(l.size() - 1, -1, -1):
+			if not Data.items.has(l[i]["item"]): l.remove_at(i)
 	trust.assign(d["trust"])
 	completed = d["completed"]
 	next_id = d["next"]

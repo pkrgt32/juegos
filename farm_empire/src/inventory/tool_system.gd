@@ -2,7 +2,7 @@ class_name ToolSystem
 extends GameModule
 ## Herramientas: qué hace cada una sobre el terreno, su nivel y su alcance.
 
-const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pico", "pala", "camino", "cerca", "mano"]
+const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pala", "camino", "cerca", "mano"]
 
 const BAR_SIZE := 6
 
@@ -12,6 +12,8 @@ var bar: Array[String] = []
 ## De lo usado hace más tiempo a lo más reciente: decide qué cuadro se reemplaza.
 var _recent: Array[String] = []
 var levels: Dictionary[String, int] = {}
+## Trabajo hecho con cada herramienta desde su última mejora.
+var practice: Dictionary[String, int] = {}
 var can_water := 0
 ## Lo que se usó en el último golpe (puede no ser lo equipado): se dibuja en la mano.
 var last_used := "azadon"
@@ -22,10 +24,11 @@ var _hits: Dictionary[Vector2i, int] = {}
 func _init() -> void: Events.inventory_changed.connect(sync_bar)
 
 func new_game() -> void:
-	bar.assign(["azadon", "regadera", "hoz", "hacha", "pico", ""])
+	bar.assign(["azadon", "regadera", "hoz", "hacha", "", ""])
 	_recent.clear()
 	equipped = "azadon"
 	levels.clear()
+	practice.clear()
 	_hits.clear()
 	for id: String in Data.tools: levels[id] = 1
 	can_water = can_capacity()
@@ -36,14 +39,24 @@ func can_capacity() -> int: return int(Data.tools["regadera"]["capacity"][level(
 func upgrade_cost(id: String) -> Dictionary:
 	return {} if level(id) >= int(Data.tools[id]["levels"]) else Data.upgrades[level(id) - 1]
 
+## Usos que pide el siguiente nivel; 0 si ya está al máximo.
+func practice_needed(id: String) -> int:
+	return 0 if upgrade_cost(id).is_empty() else int(Data.tools[id]["practice"][level(id) - 1])
+func practiced(id: String) -> bool: return practice.get(id, 0) >= practice_needed(id)
+
+func _practice(id: String, n := 1) -> void:
+	if not Data.tools.has(id) or practice_needed(id) == 0 or practiced(id): return
+	practice[id] = mini(practice_needed(id), practice.get(id, 0) + n)
+	if practiced(id): Events.toast.emit("¡%s con práctica completa! Ulises, el herrero, puede mejorarla" % Data.tools[id]["name"], id)
+
 func upgrade(id: String) -> bool:
 	var c := upgrade_cost(id)
-	if c.is_empty(): return false
-	for mat: String in ["madera", "piedra"]:
-		if Game.inventory.count(mat) < int(c[mat]): return false
+	if c.is_empty() or not practiced(id): return false
+	if Game.builds.material("madera") < int(c["madera"]): return false
 	if not Game.pay(int(c["money"])): return false
-	for mat: String in ["madera", "piedra"]: Game.inventory.remove(mat, int(c[mat]))
+	Game.builds.spend("madera", int(c["madera"]))
 	levels[id] = level(id) + 1
+	practice.erase(id)
 	if id == "regadera": can_water = can_capacity()
 	Events.deed.emit("upgrade", 1)
 	Events.inventory_changed.emit()
@@ -132,6 +145,10 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 	var farm := Game.farm
 	var ft := farm.get_tile(t)
 	var obj := Game.world.object_at(t)
+	if Game.world.is_growing(t):
+		if id != "pala": return _res(false, _growing(t))
+		Game.world.remove_object(t)
+		return _done("dig", "azada")
 	# Lo maduro se cosecha con cualquier herramienta menos la pala: evita cambiar a cada paso en el móvil.
 	if ft != null and ft.is_ripe() and id != "pala" and (id != "regadera" or ft.water > 0.9): return _harvest(t)
 	if ft != null and ft.is_dead() and id != "regadera" and id != "hacha":
@@ -146,6 +163,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 				return _done("untill", "azada")
 			if adding and farm.till(t):
 				if obj != "": _drop(t, obj)
+				_practice("azadon")
 				return _done("till", "azada")
 			if ft != null: return _res(false, "Aquí hay un cultivo. Si lo quieres quitar, usa la pala" if ft.crop != "" else "")
 			if not Game.land.is_owned(t): return _res(false, Game.land.why_not_mine(t))
@@ -160,10 +178,12 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 			if can_water <= 0: return _res(false, "Regadera vacía: llénala en un pozo o en el río")
 			can_water -= 1
 			farm.water(t)
+			_practice("regadera")
 			Events.inventory_changed.emit()
 			return _done("water", "agua")
 		"hoz":
 			if farm.weed(t):
+				_practice("hoz")
 				_give("hierba", 1, 0, t)
 				return _done("weed", "cosecha")
 			return _res(false, "Aquí no hay nada que cortar")
@@ -186,8 +206,11 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 				return _done("dig", "azada")
 			return _res(false, "Aquí no hay nada que excavar")
 		"hacha": return _res(false, "Aquí no hay nada que talar")
-		"pico": return _res(false, "Aquí no hay rocas: búscalas en la Sierra")
 	return _res(false, "No hay nada que recoger")
+
+func _growing(t: Vector2i) -> String:
+	var h := Game.world.grow_left(t)
+	return "%s: le falta%s para dar madera. La pala lo quita" % [Data.objects[Game.world.object_at(t)]["name"], "n %d días" % ceili(h / 24.0) if h > 24 else "n %d horas" % h if h > 1 else " 1 hora"]
 
 func _use_item(id: String, t: Vector2i) -> Dictionary:
 	if Game.inventory.count(id) <= 0:
@@ -198,13 +221,20 @@ func _use_item(id: String, t: Vector2i) -> Dictionary:
 	var farm := Game.farm
 	var ft := farm.get_tile(t)
 	if ft != null and ft.is_ripe(): return _harvest(t)
-	if ft == null: return _res(false, "Primero ara la tierra")
 	var it: Dictionary = Data.items[id]
+	if it.get("use", "") == "tree":
+		if Game.world.is_growing(t): return _res(false, _growing(t))
+		if not Game.world.plant_tree(t, it["tree"]): return _res(false, Game.world.why_not_plant(t))
+		_spend_item(id)
+		return _done("plant", "siembra")
+	if ft == null: return _res(false, "Primero ara la tierra")
 	var ok := false
 	var why := ""
 	if it.has("crop"):
+		if Data.crops[it["crop"]].get("tree", false) and Game.world.tree_near(t): return _res(false, "Deja una casilla libre entre un árbol y otro")
 		ok = farm.plant(t, it["crop"])
 		why = "Aquí ya hay un cultivo"
+		if ok and Data.crops[it["crop"]].get("tree", false): Events.deed.emit("plant_tree", 1)
 	elif it["use"] == "fertilize":
 		ok = farm.fertilize(t)
 		why = "Esta tierra ya es muy fértil"
@@ -214,9 +244,12 @@ func _use_item(id: String, t: Vector2i) -> Dictionary:
 	if not ok: return _res(false, why)
 	if it.has("crop") and not (float(Game.clock.season()) in Data.crops[it["crop"]]["seasons"]):
 		Events.toast.emit("Fuera de temporada: crecerá lento y débil", "")
+	_spend_item(id)
+	return _done("plant" if it.has("crop") else "care", "siembra")
+
+func _spend_item(id: String) -> void:
 	Game.inventory.remove(id, 1)
 	if Game.inventory.count(id) == 0: equip("mano", false)
-	return _done("plant" if it.has("crop") else "care", "siembra")
 
 func _harvest(t: Vector2i) -> Dictionary:
 	var crop: Dictionary = Data.crops[Game.farm.get_tile(t).crop]
@@ -224,13 +257,18 @@ func _harvest(t: Vector2i) -> Dictionary:
 		return _res(false, "Mochila llena")
 	var h := Game.farm.harvest(t)
 	_give(h["item"], h["amount"], h["quality"], t)
+	_practice("hoz")
+	_practice("carretilla", int(h["amount"]))
 	return _done("harvest", "cosecha")
 
 func _hit(t: Vector2i, obj: String, id: String) -> Dictionary:
 	var o: Dictionary = Data.objects[obj]
+	_practice(id)
 	if _count_hit(t) * level(id) < int(o.get("hits", 1)):
 		return _done("hit", "golpe")
 	_hits.erase(t)
+	# El árbol que sembraste da el doble que el silvestre.
+	if Game.world.planted.has(t): _drop(t, obj)
 	Game.world.remove_object(t)
 	_drop(t, obj)
 	return _done("clear_object", "caida" if o.get("tall", false) else "golpe")
@@ -262,20 +300,18 @@ func _done(kind: String, sound: String) -> Dictionary:
 
 func _res(ok: bool, msg: String) -> Dictionary: return {"ok": ok, "msg": msg}
 
-func to_save() -> Dictionary: return {"equipped": equipped, "levels": levels, "bar": bar, "can_water": can_water}
+func to_save() -> Dictionary: return {"equipped": equipped, "levels": levels, "bar": bar, "can_water": can_water, "practice": practice}
 func from_save(d: Dictionary) -> void:
 	var known: Dictionary = d.get("levels", {})
 	levels.merge(known, true)
-	# Partidas de antes del pico: hereda el nivel de la pala, que era la que picaba.
-	if not known.has("pico"): levels["pico"] = level("pala")
+	practice.assign(d.get("practice", {}))
+	# El pico ya no existe: lo que se le mejoró pasa a la pala.
+	levels["pala"] = maxi(level("pala"), level("pico"))
+	levels.erase("pico")
 	equipped = d.get("equipped", "azadon")
+	if not Data.tools.has(equipped) and not Data.items.has(equipped): equipped = "azadon"
 	can_water = d.get("can_water", can_capacity())
 	var saved: Array = d.get("bar", [])
 	if saved.size() == BAR_SIZE:
 		for i in BAR_SIZE: bar[i] = saved[i] if saved[i] == "" or Data.tools.has(saved[i]) or Data.items.has(saved[i]) else ""
-		if not known.has("pico"):
-			var at := bar.find("pala") if "pala" in bar else bar.find("")
-			for i in BAR_SIZE:
-				if at < 0 and Data.items.has(bar[BAR_SIZE - 1 - i]): at = BAR_SIZE - 1 - i
-			if at >= 0: bar[at] = "pico"
 	sync_bar()

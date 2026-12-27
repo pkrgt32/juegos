@@ -5,7 +5,7 @@
 | 1. Mundo, movimiento, cámara, colisiones, táctil | Hecha |
 | 2. Terrenos, interacción, parcelas | Hecha |
 | 3. Agricultura | Hecha |
-| 4. Inventario y herramientas | Hecha: 8 herramientas y carretilla, 3 niveles. Falta desgaste |
+| 4. Inventario y herramientas | Hecha: herramientas y carretilla con 3 niveles que se ganan con práctica |
 | 5. Ganadería y genética | Hecha: 4 especies, corral, cría con herencia. Pasa a prueba en teléfono |
 | 6. Economía | Hecha: oferta y demanda, eventos, pedidos, contratos, confianza y subastas |
 | 7. Terrenos y construcción | Hecha: terrenos, ampliaciones, caminos, corrales, cinco edificios con niveles y cercas |
@@ -14,6 +14,15 @@
 | 10. Progresión | Pendiente (hay misiones guiadas) |
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
+
+## 0.4.1: práctica, cosechas para el ganado y árboles
+- Fuera la piedra y el pico. Las herramientas ganan práctica al usarlas y Ulises las mejora por dinero y madera.
+- Los edificios cuestan dinero y madera. La piedra guardada en partidas viejas se paga a $5; el nivel del pico pasa a la pala.
+- Las rocas quedan solo como paisaje de la Sierra; nunca en terrenos.
+- El macho puede cruzar 3 veces seguidas y recupera una cruza cada 8 horas.
+- Las cosechas alimentan a los animales: +25% de producción y peso, o +50% si es su favorita. La hierba y el pienso solo quitan el hambre. El silo reparte la mezcla.
+- Al tocar el comedero se elige qué echar.
+- Semillas de árbol en la Tienda: abedul, pino y roble (madera, el doble que uno silvestre) y manzano, naranjo y duraznero (fruta). Siempre con una casilla libre alrededor.
 
 ## 0.4.0: construcción (fase 7)
 - Granero (almacén común), silo (llena comederos), bomba de agua (llena bebederos y regadera), gallinero y establo (más espacio y producción, menos enfermedad). Tres niveles cada uno.

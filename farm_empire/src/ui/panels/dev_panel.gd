@@ -26,7 +26,7 @@ func build() -> void:
 		if not DevTools.couple(s): Events.toast.emit("Falta un corral vacío o con espacio", "kit_corral")])
 	_group(v, "Animales", [["Corral nuevo", DevTools.give.bind({"kit_corral": 1})], ["Sanos, adultos y listos", DevTools.animals_ready]] + pairs)
 	_group(v, "Escuchar", Data.animals.keys().map(func(s: String) -> Array: return [str(Data.animals[s]["name"]), Sfx.play.bind(s)]))
-	_group(v, "Mochila", [["Materiales", DevTools.give.bind({"madera": 50, "piedra": 50, "hierba": 40, "pienso": 40, "medicina": 5, "fertilizante": 10, "remedio": 5})], ["Semillas de todo", DevTools.seeds], ["Herramientas al máximo", DevTools.max_tools]])
+	_group(v, "Mochila", [["Materiales", DevTools.give.bind({"madera": 100, "hierba": 40, "pienso": 40, "medicina": 5, "fertilizante": 10, "remedio": 5})], ["Semillas de todo", DevTools.seeds], ["Llenar práctica", DevTools.full_practice], ["Herramientas al máximo", DevTools.max_tools]])
 	_group(v, "Pedidos y misiones", [["Pedidos nuevos", DevTools.new_orders], ["Dame lo que piden", DevTools.fill_orders], ["Confianza al máximo", DevTools.full_trust], ["Saltar misión", DevTools.skip_quest]])
 	var places: Array = [["Mi casa", _go.bind(Vector2(138.5, 159.5))]]
 	for id: String in Data.npcs:

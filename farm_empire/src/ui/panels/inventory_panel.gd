@@ -32,7 +32,7 @@ func build() -> void:
 		side.add_child(list)
 		for id: String in Data.tools:
 			if Data.tools[id].get("passive", false): continue
-			var b := UiKit.button(" %s\n nivel %d" % [Data.tools[id]["name"], Game.tools.level(id)], _take.bind(id), id in Game.tools.bar, id)
+			var b := UiKit.button(" %s\n nivel %d%s" % [Data.tools[id]["name"], Game.tools.level(id), "" if int(Data.tools[id]["levels"]) < 2 or Game.tools.practice_needed(id) == 0 else " · %d%%" % (100 * Game.tools.practice.get(id, 0) / Game.tools.practice_needed(id))], _take.bind(id), id in Game.tools.bar, id)
 			b.custom_minimum_size = Vector2(196, 84)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			list.add_child(b)

@@ -298,15 +298,144 @@ func test_auto_tool() -> void:
 			for k in int(Data.objects[o]["hits"]): ok(Game.tools.use(t, Vector2i(1, 0))["ok"], "golpe a " + o)
 			ok(Game.world.object_at(t) == "" and Game.tools.equipped == held, "%s sale con %s en la mano" % [o, held])
 	ok(got.has("rock_1") and got.has("rock_2") and got.has("rock_3"), "tres tamaños de roca: %s" % [got.keys()])
-	ok(Game.inventory.count("piedra") >= 14, "da piedra: %d" % Game.inventory.count("piedra"))
+	ok(Game.tools.practice["pala"] > 0 and Game.tools.practice["hacha"] > 0, "quitar cosas da práctica")
 
-func test_old_save_gets_pick() -> void:
+func test_practice() -> void:
+	Game.money = 10000
+	Game.inventory.add("madera", 200)
+	ok(not Game.tools.upgrade("azadon") and Game.money == 10000, "sin práctica no hay mejora")
+	var t := free_tile()
+	for i in 200:
+		Game.tools.adding = true
+		Game.tools.equip("azadon")
+		Game.tools.use(t, Vector2i(1, 0))
+		Game.farm.untill(t)
+	ok(Game.tools.practice["azadon"] == 80 and Game.tools.practiced("azadon"), "arar llena la práctica y ahí se queda")
+	Game.quests.index = 0
+	Game.money = 10000
+	ok(Game.tools.upgrade("azadon") and Game.tools.level("azadon") == 2 and Game.money == 9600 and Game.inventory.count("madera") == 180, "mejorar cobra dinero y madera")
+	ok(Game.tools.practice_needed("azadon") == 350 and not Game.tools.practiced("azadon"), "el siguiente nivel empieza de cero")
+	DevTools.full_practice()
+	ok(Game.tools.upgrade("azadon") and Game.tools.level("azadon") == 3 and Game.tools.practice_needed("azadon") == 0, "nivel máximo")
+	var saved := Game.tools.to_save().duplicate(true)
+	Game.tools.new_game()
+	Game.tools.from_save(saved)
+	ok(Game.tools.practice["hoz"] == 60 and Game.tools.level("azadon") == 3, "la práctica se guarda")
+
+func test_no_stone() -> void:
+	ok(not Data.items.has("piedra") and not Data.tools.has("pico"), "sin piedra ni pico")
+	for id: String in Data.parcels:
+		var r := Game.land.rect(id)
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				if Game.world.natural_object(Vector2i(x, y)).begins_with("rock"): ok(false, "roca en " + id)
+	# partida vieja con piedra y pico
 	var d := Game.tools.to_save().duplicate(true)
-	d["levels"].erase("pico")
-	d["levels"]["pala"] = 2
-	d["bar"] = ["azadon", "regadera", "hoz", "hacha", "semilla_trigo", "fertilizante"]
+	d["levels"].merge({"pico": 3, "pala": 2}, true)
+	d["bar"] = ["azadon", "regadera", "hoz", "pico", "hacha", ""]
+	d["equipped"] = "pico"
 	Game.tools.from_save(d)
-	ok(Game.tools.level("pico") == 2 and Game.tools.bar[5] == "pico" and "semilla_trigo" in Game.tools.bar, "partida vieja recibe el pico: %s" % [Game.tools.bar])
+	ok(Game.tools.level("pala") == 3 and not Game.tools.levels.has("pico") and Game.tools.equipped == "azadon" and not "pico" in Game.tools.bar and "hacha" in Game.tools.bar, "el pico viejo pasa a la pala: %s" % [Game.tools.bar])
+	var m := Game.money
+	Game.inventory.from_save({"stacks": [{"id": "piedra", "q": 0, "n": 60}, {"id": "madera", "q": 0, "n": 4}]})
+	ok(Game.money == m + 300 and Game.inventory.stacks.size() == 1, "la piedra guardada se paga")
+	Game.deals.from_save({"offers": [{"item": "piedra"}, {"item": "trigo"}], "active": [{"item": "piedra"}], "trust": {}, "completed": 0, "next": 5})
+	ok(Game.deals.offers.size() == 1 and Game.deals.active.is_empty(), "pedidos de piedra fuera")
+
+func test_crop_feed() -> void:
+	pen()
+	var hen := couple("gallina")[0]
+	hen.age = 400
+	var c: Dictionary = Game.herd.corrals[0]
+	c["food"] = 80.0
+	c["water"] = 80.0
+	hen.fed = 1.0
+	hen.watered = 1.0
+	var base := Game.herd.output_rate(hen)
+	Game.inventory.stacks.clear()
+	Game.inventory.add("trigo", 20, 2)
+	Game.inventory.add("trigo", 20, 0)
+	Game.inventory.add("papa", 5)
+	Game.inventory.add("hierba", 5)
+	ok(Feed.foods(["gallina"] as Array[String]) == (["trigo", "papa", "hierba"] as Array[String]), "primero lo favorito")
+	ok(Game.herd.add_food(0, "hierba") == 0, "lleno de hierba no cabe más hierba")
+	ok(Game.herd.add_food(0, "trigo") == 26 and c["food"] == 80.0, "la cosecha reemplaza lo simple")
+	ok(Game.inventory.count("trigo", 2) == 14 and Game.inventory.count("trigo", 0) == 0, "gasta primero lo de menor calidad")
+	ok(Game.herd.diet(0, "gallina") > 0.47 and Game.herd.output_rate(hen) > base * 1.4, "favorito: casi 50%% más: %.2f" % Game.herd.diet(0, "gallina"))
+	ok(is_equal_approx(Game.herd.diet(0, "oveja") * 2.0, Game.herd.diet(0, "gallina")), "a otra especie le ayuda la mitad")
+	var d0 := Game.herd.diet(0, "gallina")
+	hours(24)
+	ok(c["food"] < 80.0 and Feed.crops_in(c) < 78.0 and absf(Game.herd.diet(0, "gallina") - d0) < 0.01, "comen parejo")
+	c["food"] = 0.02
+	c["mix"] = {"trigo": 0.02}
+	hours(2)
+	ok(Game.herd.diet(0, "gallina") <= 0.5 and Game.herd.output_rate(hen) > 0.0, "comedero casi vacío")
+	var silo := {"feed": 100.0, "mix": {"trigo": 50.0}}
+	var trough := {"food": 0.0}
+	Feed.pour(silo, "feed", trough, "food", 40.0)
+	ok(silo["feed"] == 60.0 and is_equal_approx(silo["mix"]["trigo"], 30.0) and is_equal_approx(trough["mix"]["trigo"], 20.0), "el silo reparte la mezcla")
+
+func test_trees() -> void:
+	var w := Game.world
+	var spot := Vector2i(-1, -1)
+	var r := Game.land.rect("p_hogar")
+	for y in range(r.position.y + 1, r.end.y - 2):
+		for x in range(r.position.x + 1, r.end.x - 4):
+			if spot.x < 0 and [0, 1, 2].all(func(k: int) -> bool: return w.why_not_plant(Vector2i(x + k, y)) == "") : spot = Vector2i(x, y)
+	ok(spot.x >= 0, "hay pasto para árboles")
+	Game.player_tile = Vector2(100, 100)
+	Game.inventory.add("semilla_roble", 5)
+	Game.tools.equip("semilla_roble")
+	ok(Game.tools.use(spot, Vector2i(1, 0))["ok"] and Game.inventory.count("semilla_roble") == 4 and w.is_growing(spot) and not w.is_solid(spot), "sembrar un roble")
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+		ok(w.why_not_plant(spot + d) != "" and w.tree_near(spot + d), "pegado no se puede")
+	ok(Game.tools.use(spot + Vector2i(2, 0), Vector2i(1, 0))["ok"], "con una casilla libre sí")
+	ok(not Game.farm.can_till(spot) and "falta" in Game.tools.use(spot, Vector2i(1, 0))["msg"], "dice cuánto le falta")
+	ok(w.why_not_plant(Vector2i(128, 128)) != "", "fuera de lo tuyo no")
+	Game.player_tile = Vector2(spot) + Vector2(0.5, 0.5)
+	hours(70)
+	ok(not w.is_solid(spot) and w.is_solid(spot + Vector2i(2, 0)), "no encierra al jugador")
+	Game.player_tile = Vector2(100, 100)
+	var saved := w.to_save().duplicate(true)
+	w.from_save(saved)
+	hours(100)
+	ok(w.object_at(spot) == "oak" and not w.is_growing(spot), "a los 6 días es adulto")
+	Game.tools.equip("azadon")
+	var had := Game.inventory.count("madera")
+	for i in 4: Game.tools.use(spot, Vector2i(1, 0))
+	ok(w.object_at(spot) == "" and Game.inventory.count("madera") >= had + 8, "da el doble de madera")
+	Game.tools.equip("semilla_roble")
+	Game.tools.use(spot, Vector2i(1, 0))
+	Game.tools.equip("pala")
+	ok(Game.tools.use(spot, Vector2i(1, 0))["ok"] and not w.planted.has(spot), "la pala quita el brote")
+	# frutales
+	var a := free_tile()
+	Game.farm.till(a)
+	Game.farm.till(a + Vector2i(1, 0))
+	Game.inventory.add("semilla_naranjo", 2)
+	Game.tools.equip("semilla_naranjo")
+	ok(Game.tools.use(a, Vector2i(1, 0))["ok"] and not Game.tools.use(a + Vector2i(1, 0), Vector2i(1, 0))["ok"] and Game.inventory.count("semilla_naranjo") == 1, "los frutales también se separan")
+
+func test_many_matings() -> void:
+	pen()
+	var m := couple("gallina")[1]
+	for i in 4: Game.herd._join(Game.herd.random_animal("gallina", "h"), 0)
+	for a in Game.herd.members(0): a.age = 400
+	var hens := Game.herd.members(0).filter(func(a: Animal) -> bool: return a.sex == "h")
+	for i in 3:
+		ok(Game.herd.why_not_breed(hens[i], m) == "", "cruza %d seguida" % (i + 1))
+		Game.herd.breed(hens[i], m)
+	ok("descansa" in Game.herd.why_not_breed(hens[3], m) and HerdSystem.matings(m) == 0, "a la cuarta descansa")
+	feed_all()
+	hours(7)
+	ok(HerdSystem.matings(m) == 0, "todavía descansa")
+	hours(1)
+	ok(HerdSystem.matings(m) == 1 and Game.herd.why_not_breed(hens[3], m) == "", "a las 8 horas recupera una")
+	feed_all()
+	hours(16)
+	ok(HerdSystem.matings(m) == 3, "a las 24 horas, todas")
+	hours(20)
+	ok(HerdSystem.matings(m) == 3, "no pasa del máximo")
 
 func test_paths_and_beds() -> void:
 	for id: String in Data.parcels:
@@ -446,7 +575,7 @@ func test_feeding_and_products() -> void:
 	pen()
 	var c := couple("vaca")
 	Game.inventory.add("hierba", 30)
-	ok(Game.herd.add_food(0) == 30 and Game.herd.corrals[0]["food"] == 30.0 and Game.inventory.count("hierba") == 0, "echar hierba")
+	ok(Game.herd.add_food(0, "hierba") == 30 and Game.herd.corrals[0]["food"] == 30.0 and Game.inventory.count("hierba") == 0, "echar hierba")
 	Game.tools.can_water = 4
 	ok(Game.herd.add_water(0) == 4 and Game.tools.can_water == 0 and Game.herd.add_water(0) == 0, "echar agua gasta la regadera")
 	var got := 0
@@ -511,7 +640,7 @@ func test_breeding() -> void:
 		var tries := 0
 		while c[0].preg == 0 and tries < 40:
 			c[0].rest = 0
-			c[1].rest = 0
+			c[1].used = 0
 			Game.herd.breed(c[0], c[1])
 			tries += 1
 		ok(c[0].preg > 0 and Game.herd.why_not_breed(c[0], c[1]) != "", "%s espera cría" % species)
@@ -545,7 +674,7 @@ func test_herd_balance() -> void:
 				if a.ready:
 					var got := Game.herd.collect(a)
 					made += got["amount"] * float(Data.items[got["item"]]["price"])
-		var food: float = a.info()["feed"] * 10 / 5.0 * 6.0
+		var food: float = a.info()["feed"] * 10 / 5.0 * 10.0
 		print("  %s cuesta $%d; en 10 días da $%d y come $%d" % [species, cost, made, food])
 		if a.info().has("product"): ok(made > food * 1.5 and made - food < cost * 3.0, "negocio razonable con " + species)
 
@@ -873,7 +1002,6 @@ func build_spot(type: String, near: Vector2i) -> Vector2i:
 func rich() -> void:
 	Game.money = 1000000
 	Game.inventory.add("madera", 900)
-	Game.inventory.add("piedra", 800)
 
 func test_builds() -> void:
 	var b := Game.builds
@@ -885,7 +1013,7 @@ func test_builds() -> void:
 	ok(not b.place("granero", spot) and Game.money == 300 and b.list.is_empty() and "madera" in b.why_not_pay(Data.buildings["granero"]["levels"][0]), "sin recursos no se construye")
 	rich()
 	var m := Game.money
-	ok(b.place("granero", spot) and Game.money == m - 500 and Game.inventory.count("madera") == 860 and Game.inventory.count("piedra") == 780, "construir cobra dinero y materiales")
+	ok(b.place("granero", spot) and Game.money == m - 600 and Game.inventory.count("madera") == 850, "construir cobra dinero y materiales")
 	var t: Vector2i = b.rect(0).position
 	ok(b.is_solid(t) and Game.world.is_solid(t) and not Game.farm.can_till(t) and not Game.land.can_edit_path(t), "ocupa su lugar")
 	ok(not b.place("granero", spot) and b.why_not_place("silo", spot) != "" and Game.herd.why_not_place(spot) != "", "nada se encima")
@@ -899,8 +1027,8 @@ func test_builds() -> void:
 	var seeds := Game.inventory.count("semilla_trigo")
 	BuildSystem.transfer_all(Game.inventory, b.store, true)
 	ok(b.store.count("tomate", 2) == 150 and Game.inventory.count("tomate") == 0 and Game.inventory.count("semilla_trigo") == seeds, "guardar cosechas conserva calidad y deja semillas")
-	ok(b.material("madera") == 860, "los materiales del granero cuentan para construir")
-	ok(b.upgrade(0) and b.material("madera") == 800 and b.store.capacity() == 24, "mejorar paga desde el granero y sigue funcionando")
+	ok(b.material("madera") == 850, "los materiales del granero cuentan para construir")
+	ok(b.upgrade(0) and b.material("madera") == 770 and b.store.capacity() == 24, "mejorar paga desde el granero y sigue funcionando")
 	hours(20)
 	ok(b.store.capacity() == 48, "nivel 2")
 	for i in 2000:
@@ -915,7 +1043,7 @@ func test_builds() -> void:
 	BuildSystem.transfer_all(b.store, Game.inventory, false)
 	ok(Game.inventory.count("papa") == 5 and b.store.stacks.is_empty(), "sacar todo")
 	var back := b.refund(0)
-	ok(back["madera"] == 50 and b.remove(0) and Game.inventory.count("madera") == 50 and not Game.world.is_solid(t) and b.list[0] == null, "quitar devuelve la mitad del material")
+	ok(back == 65 and b.remove(0) and Game.inventory.count("madera") == 65 and not Game.world.is_solid(t) and b.list[0] == null, "quitar devuelve la mitad del material")
 	hours(2)
 
 func test_build_help() -> void:
@@ -938,7 +1066,7 @@ func test_build_help() -> void:
 	Game.herd.corrals[0]["food"] = 0.0
 	Game.herd.corrals[0]["water"] = 0.0
 	Game.inventory.add("pienso", 40)
-	ok(b.add_feed(1) == 40 and b.list[1]["feed"] == 200.0, "llenar el silo")
+	ok(b.add_feed(1, "pienso") == 40 and b.list[1]["feed"] == 200.0, "llenar el silo")
 	hours(1)
 	ok(Game.herd.corrals[0]["food"] > 75.0 and b.list[1]["feed"] <= 125.0 and Game.herd.corrals[0]["water"] > 75.0, "silo y bomba llenan solos: %s" % [Game.herd.corrals[0]])
 	# mover lejos deja de ayudar; guardar y cargar conserva todo
@@ -1011,7 +1139,7 @@ func test_dev() -> void:
 
 func test_bar() -> void:
 	var bar := Game.tools.bar
-	ok(bar == (["azadon", "regadera", "hoz", "hacha", "pico", "semilla_trigo"] as Array[String]), "barra inicial %s" % [bar])
+	ok(bar == (["azadon", "regadera", "hoz", "hacha", "semilla_trigo", "semilla_zanahoria"] as Array[String]), "barra inicial %s" % [bar])
 	Game.inventory.remove("semilla_trigo", 12)
 	ok(not "semilla_trigo" in bar and "semilla_zanahoria" in bar, "lo agotado cede su cuadro")
 	for id in ToolSystem.TOOLS: Game.tools.equip(id)

@@ -239,20 +239,8 @@ func menus() -> void:
 	await press(" Pala")
 	await frames(5)
 	ok(Game.tools.equipped == "pala" and "pala" in Game.tools.bar and Game.tools.bar.size() == 6, "la pala entra a la barra: %s" % [Game.tools.bar])
-	# picar una roca junto a la herrería tocando su dibujo, con el azadón en la mano
-	await teleport(Vector2(124.5, 68.5))
-	await pick_tool("azadon")
-	var rock := Vector2i(-1, -1)
-	for ch in main.world.view.chunks.values():
-		for t: Vector2i in ch.objects:
-			if Game.world.object_at(t) == "rock_2" and Game.land.can_clear(t) and Vector2(t).distance_to(Vector2(124.5, 68.5)) < Vector2(rock).distance_to(Vector2(124.5, 68.5)): rock = t
-	var stone := Game.inventory.count("piedra")
-	var spr: Sprite2D = main.world.view.chunks[Game.world.chunk_of(rock)].objects[rock]
-	await tap(main.world.get_canvas_transform() * (spr.position + Vector2(0, -5)))
-	await secs(0.9)
-	await shot("picar")
-	await secs(4.0)
-	ok(Game.world.object_at(rock) == "" and Game.inventory.count("piedra") > stone, "tocar una roca da piedra: %s, %d" % [rock, Game.inventory.count("piedra")])
+	Game.tools._practice("azadon", 80)
+	Game.tools._practice("hoz", 25)
 	main.open_panel("npc", "ulises")
 	await frames(4)
 	await press("Mejorar")
@@ -414,6 +402,16 @@ func corral() -> void:
 	for p: Vector2i in [HerdSystem.FOOD_SPOT, HerdSystem.WATER_SPOT]:
 		await tap(main.world.get_canvas_transform() * (Iso.center(o + p) - Vector2(0, 5)))
 		await secs(3.0)
+		if p == HerdSystem.FOOD_SPOT:
+			Game.inventory.add("trigo", 9)
+			Game.inventory.add("zanahoria", 20)
+			main.panel().rebuild()
+			await frames(4)
+			await shot("comida")
+			await press("Echar 12")
+			main.panel().close()
+			await frames(4)
+			ok(Game.herd.corrals[0]["food"] == 60.0, "echar pienso desde la lista")
 	ok(Game.herd.corrals[0]["food"] > 20.0 and Game.herd.corrals[0]["water"] > 20.0, "tocar llena comedero y bebedero: %s" % [Game.herd.corrals[0]])
 	await shot("corral")
 	# parado junto al corral, los animales se oyen solos
@@ -684,6 +682,29 @@ func recoger() -> void:
 	ok(Game.inventory.count("lana") > had, "recoger de un solo animal")
 	main.panel().close()
 	await frames(3)
+	# un gallo cruza con tres gallinas seguidas sin salir de la lista
+	for b in Game.herd.members(0): Game.herd.sell(b)
+	for i in 5:
+		var b := Game.herd.random_animal("gallina", "m" if i == 0 else "h")
+		Game.herd._join(b, 0)
+		b.age = b.adult_hours() + 10
+	var gallo: Animal = Game.herd.members(0).filter(func(x: Animal) -> bool: return x.sex == "m")[0]
+	main.open_panel("animal", str(gallo.id))
+	await frames(4)
+	await shot("gallo")
+	await press("Cruzar")
+	await frames(4)
+	await shot("cruzas")
+	for i in 3:
+		for b: Button in main.panel().find_children("*", "Button", true, false):
+			if b.text == "Cruzar" and not b.disabled:
+				await tap(mid(b))
+				break
+		await frames(5)
+	ok(gallo.used == 3 and not main.panel().mating, "tres cruzas seguidas desde la lista: %d" % gallo.used)
+	await shot("cansado")
+	main.panel().close()
+	await frames(3)
 
 func construir() -> void:
 	Game.land.buy("p_vecina", 0)
@@ -698,7 +719,6 @@ func construir() -> void:
 	await shot("sin_material")
 	main.panel().close()
 	Game.inventory.add("madera", 600)
-	Game.inventory.add("piedra", 600)
 	await frames(4)
 	await tap(mid(main.hud._root.get_node("btn_builder")))
 	await frames(6)
@@ -743,12 +763,39 @@ func construir() -> void:
 		await frames(5)
 		if i == 2:
 			Game.inventory.add("pienso", 30)
-			await press("Echar comida")
+			Game.inventory.add("maiz", 40)
+			main.panel().rebuild()
+			await frames(3)
+			await press("Echar 30")
 			await frames(4)
 			ok(Game.builds.list[2]["feed"] == 150.0, "llenar el silo")
 		await shot("edificio%d" % i)
 		main.panel().close()
 		await frames(4)
+	# árboles arrastrando el dedo: se separan solos
+	Game.inventory.add("semilla_roble", 10)
+	Game.inventory.add("semilla_pino", 10)
+	await teleport(Vector2(135.5, 184.5))
+	Game.tools.equip("semilla_roble")
+	await secs(1.0)
+	var at: Callable = func(t: Vector2i) -> Vector2: return main.world.get_canvas_transform() * Iso.center(t)
+	touch(at.call(Vector2i(133, 180)), true)
+	await frames(3)
+	for t: Vector2i in [Vector2i(138, 180), Vector2i(138, 182), Vector2i(133, 182)]:
+		drag(at.call(t))
+		await frames(3)
+	touch(at.call(Vector2i(133, 182)), false)
+	await secs(9.0)
+	ok(Game.world.planted.size() >= 4, "sembrar árboles arrastrando: %d" % Game.world.planted.size())
+	for t: Vector2i in Game.world.planted:
+		for q: Vector2i in Game.world.planted: ok(q == t or maxi(absi(q.x - t.x), absi(q.y - t.y)) >= 2, "separados: %s %s" % [t, q])
+	await shot("brotes")
+	for t: Vector2i in Game.world.planted: Game.world.grow(t, 72)
+	await secs(1.0)
+	await shot("jovenes")
+	for t: Vector2i in Game.world.planted: Game.world.grow(t, 200)
+	await secs(1.0)
+	await shot("arboles")
 	# cerca pintando con el dedo, y una puerta
 	Game.tools.equip("cerca")
 	await teleport(Vector2(147.5, 176.5))

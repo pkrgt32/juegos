@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tiles, plants, buildings, people, icons, ui, animals
 from pixel import *
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'sprites')
-CROPS = ['trigo', 'maiz', 'papa', 'tomate', 'zanahoria', 'arroz', 'fresa', 'sandia', 'algodon', 'girasol', 'uva', 'manzano']
+CROPS = ['trigo', 'maiz', 'papa', 'tomate', 'zanahoria', 'arroz', 'fresa', 'sandia', 'algodon', 'girasol', 'uva', 'manzano', 'naranjo', 'duraznero']
 GROUND = ['grass', 'meadow', 'forest', 'highland', 'fertile', 'road', 'sand', 'rock', 'snow', 'pave', 'bridge']
 
 def ground_sheet():
@@ -29,6 +29,8 @@ def g_trees():
     for k in ('oak', 'birch', 'forest', 'pine', 'snowpine'):
         for v in (1, 2): o[f'{k}_{v}'] = plants.tree(k, v)
     o['autumn_1'] = plants.tree('autumn', 1); o['dead_1'] = plants.tree('dead')
+    for k in ('oak', 'birch', 'pine'):
+        for s in (0, 1): o[f'young_{k}_{s}'] = plants.young(k, s)
     for k in ('bush', 'bush_dark', 'bush_berry'): o[k] = plants.bush(k)
     for i in (1, 2, 3): o[f'rock_{i}'] = plants.rock(i)
     for k in ('tallgrass', 'reeds', 'flower_r', 'flower_y', 'flower_p', 'flower_w', 'mushroom', 'lily', 'stump', 'weeds1', 'weeds2'): o[k] = plants.small(k)

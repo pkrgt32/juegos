@@ -10,5 +10,7 @@
   "algodon": {"name": "Algodón", "item": "algodon", "days": 5, "seasons": [1, 2], "yield": [2, 4], "drain": 0.16},
   "girasol": {"name": "Girasol", "item": "girasol", "days": 3, "seasons": [1, 2], "yield": [1, 2], "drain": 0.16},
   "uva": {"name": "Uva", "item": "uva", "days": 6, "seasons": [1, 2], "yield": [3, 5], "drain": 0.08, "regrow": 0.6, "hardy": true},
-  "manzano": {"name": "Manzano", "item": "manzana", "days": 10, "seasons": [0, 1, 2], "yield": [5, 8], "drain": 0.08, "regrow": 0.75, "hardy": true}
+  "manzano": {"name": "Manzano", "item": "manzana", "days": 10, "seasons": [0, 1, 2], "yield": [5, 8], "drain": 0.08, "regrow": 0.75, "hardy": true, "tree": true},
+  "naranjo": {"name": "Naranjo", "item": "naranja", "days": 9, "seasons": [0, 1, 2], "yield": [4, 7], "drain": 0.08, "regrow": 0.75, "hardy": true, "tree": true},
+  "duraznero": {"name": "Duraznero", "item": "durazno", "days": 8, "seasons": [0, 1], "yield": [4, 6], "drain": 0.08, "regrow": 0.75, "hardy": true, "tree": true}
 }

@@ -428,7 +428,7 @@ func _do(what: Dictionary) -> void:
 	elif what["kind"] == "trough":
 		var t: Vector2i = str_to_var(what["id"])
 		var i: int = Game.herd.tile_at[t]
-		if t - Game.herd.corrals[i]["at"] == HerdSystem.FOOD_SPOT: HerdPanel.feed(i)
+		if t - Game.herd.corrals[i]["at"] == HerdSystem.FOOD_SPOT: _open("feed", str(i))
 		else: HerdPanel.give_water(i)
 	elif what["kind"] == "animal" and Game.herd.animals[int(what["id"])].ready: HerdPanel.take(Game.herd.animals[int(what["id"])])
 	else: _open(what["kind"], what["id"])

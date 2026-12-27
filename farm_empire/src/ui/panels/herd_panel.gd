@@ -6,6 +6,7 @@ var corral := -1
 var animal: Animal
 var mating := false
 var moving := false
+var feeding := false
 
 func _init(corral_ := -1, animal_id := 0) -> void:
 	corral = corral_
@@ -17,6 +18,7 @@ func _init(corral_ := -1, animal_id := 0) -> void:
 func build() -> void:
 	if Game.herd.corrals[corral] != null: (header.get_child(0) as Label).text = Game.herd.corral_name(corral)
 	if Game.herd.corrals[corral] == null: close()
+	elif feeding: _feeding()
 	elif animal == null: _corral()
 	elif mating: _mates()
 	elif moving: _homes()
@@ -51,8 +53,9 @@ func _supply(icon: String, name_: String, v: float, top: float, text: String, ac
 func _corral() -> void:
 	var c: Dictionary = Game.herd.corrals[corral]
 	_supply("pienso", "Comida", c["food"], HerdSystem.FOOD_MAX, "Echar comida", func() -> void:
-		feed(corral)
+		feeding = true
 		rebuild())
+	_diet()
 	_supply("gota", "Agua", c["water"], HerdSystem.WATER_MAX, "Echar agua (%d)" % Game.tools.can_water, func() -> void:
 		give_water(corral)
 		rebuild())
@@ -85,13 +88,33 @@ func _corral() -> void:
 			else: Events.toast.emit("No cabe en la mochila", "bolsa")))
 
 ## Lo que ha producido el corral, con su botón para guardarlo en la mochila.
+func _diet() -> void:
+	var kinds := Game.herd.kinds(corral)
+	if kinds.is_empty(): return
+	var k := Game.herd.diet(corral, kinds[0])
+	var likes := " y ".join(Data.animals[kinds[0]]["likes"].map(func(id: String) -> String: return Data.item_name(id).to_lower()))
+	content.add_child(UiKit.label(("Comen cosechas: +%d%% de mejora. Lo que más les gusta: %s" % [roundi(k * 100), likes]) if k > 0.005 else "Dales cosechas para que den más. Lo que más les gusta: " + likes, 27, UiKit.GREEN if k > 0.005 else Color("8a5b40")))
+
+func _feeding() -> void:
+	var c: Dictionary = Game.herd.corrals[corral]
+	var r := UiKit.row(14)
+	r.add_child(UiKit.icon("pienso", 48))
+	r.add_child(UiKit.label("Comedero", 27))
+	r.add_child(UiKit.grow(UiKit.bar(float(c["food"]) / HerdSystem.FOOD_MAX, Color("e6973c"))))
+	content.add_child(r)
+	_diet()
+	FoodList.fill(content, c, "food", HerdSystem.FOOD_MAX, Game.herd.kinds(corral), rebuild)
+	content.add_child(UiKit.button("Ver corral", func() -> void:
+		feeding = false
+		rebuild()))
+
 func _output(list: Array[Animal]) -> void:
 	if list.is_empty(): return
 	var info := list[0].info()
 	for a in list:
 		if a.info().has("product"): info = a.info()
 	if not info.has("product"):
-		content.add_child(UiKit.label("Los %s no dan producto: se venden por su peso." % str(info["name"]).to_lower(), 27))
+		content.add_child(UiKit.label("Los %s no dan producto: se venden por su peso. Con cosechas engordan más." % str(info["name"]).to_lower(), 27))
 		return
 	var ready := list.filter(func(a: Animal) -> bool: return a.ready).size()
 	var wait := Game.herd.next_output(corral)
@@ -153,6 +176,7 @@ func _animal() -> void:
 	right.add_child(UiKit.label("Color: %s%s" % [Data.coats[a.coat()]["name"], "" if hidden == a.coat() else " · lleva oculto el gen " + str(Data.coats[hidden]["name"])], 27))
 	if a.sire > 0: right.add_child(UiKit.label("Padre: %s   Madre: %s" % [_name(a.sire), _name(a.dam)], 27))
 	body.add_child(UiKit.grow(UiKit.inset(right)))
+	if a.sex == "m" and a.is_adult(): right.add_child(UiKit.label(mating_text(a), 27))
 	var row := UiKit.row(12)
 	row.add_child(UiKit.button("Ver corral", func() -> void:
 		animal = null
@@ -197,6 +221,7 @@ func _name(id: int) -> String: return Game.herd.animals[id].name if Game.herd.an
 
 func _mates() -> void:
 	content.add_child(UiKit.label("¿Con quién cruzar a %s? Cada cría hereda la mitad de los genes de cada uno." % animal.name, 27))
+	if animal.sex == "m": content.add_child(UiKit.label(mating_text(animal), 27, UiKit.GREEN if HerdSystem.matings(animal) > 0 else UiKit.RED))
 	var v := UiKit.column(8)
 	content.add_child(UiKit.scroll(v))
 	for b in Game.herd.members(corral):
@@ -213,20 +238,19 @@ func _mates() -> void:
 		mating = false
 		rebuild()))
 
+static func mating_text(m: Animal) -> String:
+	return "Cruzas disponibles: %d de %d%s" % [HerdSystem.matings(m), HerdSystem.MATINGS, "" if m.used == 0 else " · recupera una en %d h" % m.rest]
+
 func _breed(f: Animal, m: Animal) -> void:
 	if Game.herd.breed(f, m):
 		Sfx.play("logro")
 		Events.toast.emit("¡%s espera cría!" % f.name, "corazon")
-	else: Events.toast.emit("Esta vez no se logró. Inténtalo en 8 horas", "corazon")
-	mating = false
+	else: Events.toast.emit("Esta vez no se logró. %s descansa 8 horas" % f.name, "corazon")
+	# Desde el macho se sigue en la lista, para cruzarlo con otra hembra.
+	mating = animal.sex == "m" and HerdSystem.matings(animal) > 0
 	rebuild()
 
 # --- acciones compartidas con tocar directamente en el mundo ---
-
-static func feed(i: int) -> void:
-	if Game.herd.add_food(i) > 0: Sfx.play("siembra")
-	elif Game.herd.corrals[i]["food"] > HerdSystem.FOOD_MAX - 5: Events.toast.emit("El comedero está lleno", "pienso")
-	else: Events.toast.emit("No llevas comida. Corta hierba con la hoz o compra pienso a Fermín", "pienso")
 
 static func give_water(i: int) -> void:
 	if Game.herd.add_water(i) > 0: Sfx.play("agua")

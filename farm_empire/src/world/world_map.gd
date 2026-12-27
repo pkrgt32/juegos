@@ -13,6 +13,8 @@ var chunk_size := 16
 var seed_value := 1
 ## Casilla -> hora absoluta en la que se quitó el objeto natural.
 var removed: Dictionary[Vector2i, int] = {}
+## Árbol sembrado por el jugador: casilla -> {"id": árbol adulto, "age": horas}.
+var planted: Dictionary[Vector2i, Dictionary] = {}
 var discovered: Dictionary[Vector2i, bool] = {}
 var visited_regions: Dictionary[String, bool] = {}
 ## Casilla -> índice en Data.structures.
@@ -46,6 +48,7 @@ func _init() -> void:
 
 func new_game() -> void:
 	removed.clear()
+	planted.clear()
 	discovered.clear()
 	visited_regions.clear()
 
@@ -89,9 +92,60 @@ func terrain(t: Vector2i) -> int:
 
 ## Tipo de objeto natural en la casilla, o "" si está libre.
 func object_at(t: Vector2i) -> String:
+	if planted.has(t): return _stage(planted[t]["id"], planted[t]["age"])
 	if removed.has(t) or not in_bounds(t): return ""
 	var id := natural_object(t)
 	return "" if id != "" and Data.objects[id].get("soft", false) and Game.land.is_path(t) else id
+
+## Brote, joven o ya adulto, según su edad en horas.
+static func _stage(id: String, age: int) -> String:
+	var k := float(age) / (float(Data.objects[id]["grow_days"]) * 24.0)
+	return id if k >= 1.0 else "young_%s_%d" % [id, int(k >= 0.4)]
+
+func is_growing(t: Vector2i) -> bool: return planted.has(t) and object_at(t) != planted[t]["id"]
+func grow_left(t: Vector2i) -> int: return int(Data.objects[planted[t]["id"]]["grow_days"]) * 24 - int(planted[t]["age"])
+
+## Entre árbol y árbol queda una casilla libre por cada lado.
+func tree_near(t: Vector2i) -> bool:
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var q := t + Vector2i(x, y)
+			if q == t: continue
+			if planted.has(q): return true
+			var o := object_at(q)
+			if o != "" and Data.objects[o].get("tool", "") == "hacha": return true
+			var ft := Game.farm.get_tile(q)
+			if ft != null and ft.crop != "" and Data.crops[ft.crop].get("tree", false): return true
+	return false
+
+func why_not_plant(t: Vector2i) -> String:
+	if not Game.land.is_owned(t): return Game.land.why_not_mine(t)
+	if planted.has(t): return "Aquí ya hay un árbol"
+	if Game.land.is_path(t): return "Esto es camino: siembra el árbol en el pasto"
+	var no := Game.builds.why_not_tile(t)
+	if no != "": return no
+	if Game.builds.blocks_gate(t): return "Taparía la puerta del corral"
+	return "Deja una casilla libre entre un árbol y otro" if tree_near(t) else ""
+
+func plant_tree(t: Vector2i, id: String) -> bool:
+	if why_not_plant(t) != "": return false
+	removed[t] = Game.clock.absolute_hour()
+	planted[t] = {"id": id, "age": 0}
+	Events.deed.emit("plant_tree", 1)
+	Events.object_changed.emit(t)
+	return true
+
+func grow(t: Vector2i, hours: int) -> void:
+	var p := planted[t]
+	var before := object_at(t)
+	var after := _stage(p["id"], int(p["age"]) + hours)
+	# No se vuelve macizo con el jugador encima.
+	if after != before and Data.objects[after].get("solid", false) and Vector2(t).distance_to(Game.player_tile - Vector2(0.5, 0.5)) < 1.0: return
+	p["age"] = mini(int(p["age"]) + hours, int(Data.objects[p["id"]]["grow_days"]) * 24)
+	if after != before: Events.object_changed.emit(t)
+
+func on_hour(_hour: int) -> void:
+	for t: Vector2i in planted: grow(t, 1)
 
 func natural_object(t: Vector2i) -> String:
 	if structure_at.has(t): return ""
@@ -112,7 +166,8 @@ func natural_object(t: Vector2i) -> String:
 	for id: String in table:
 		var solid: bool = Data.objects[id].get("solid", false)
 		r -= float(table[id]) * density * (clampf(clump, 0.05, 1.5) if solid else 1.0)
-		if r < 0.0: return id
+		# Las piedras son paisaje de la Sierra: nunca estorban en un terreno propio ni en venta.
+		if r < 0.0: return "" if Data.objects[id].get("scenery", false) and (parcel != "" or not Data.regions[region_at(t)].get("wild", false)) else id
 	return ""
 
 func near_structure(t: Vector2i) -> bool:
@@ -130,6 +185,7 @@ func is_arable(t: Vector2i) -> bool:
 	return in_bounds(t) and not structure_at.has(t) and terrain(t) in NATURAL
 
 func remove_object(t: Vector2i) -> void:
+	planted.erase(t)
 	removed[t] = Game.clock.absolute_hour()
 	Events.object_changed.emit(t)
 
@@ -198,9 +254,10 @@ func _put(t: Vector2i, kind: int) -> void:
 	_features[i] = kind
 
 func to_save() -> Dictionary:
-	return {"removed": removed, "discovered": discovered, "visited": visited_regions}
+	return {"removed": removed, "planted": planted, "discovered": discovered, "visited": visited_regions}
 
 func from_save(d: Dictionary) -> void:
 	removed.assign(d.get("removed", {}))
+	planted.assign(d.get("planted", {}))
 	discovered.assign(d.get("discovered", {}))
 	visited_regions.assign(d.get("visited", {}))

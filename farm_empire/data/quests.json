@@ -60,17 +60,13 @@
   "money": 300
  },
  {
-  "text": "Toca las rocas junto a la Herrería y consigue 15 de piedra",
-  "at": [
-   126,
-   65
-  ],
-  "deed": "get_piedra",
-  "n": 15,
+  "text": "Cosecha 30 cultivos: usar tus herramientas les da práctica para mejorar",
+  "deed": "harvest",
+  "n": 30,
   "money": 100
  },
  {
-  "text": "Mejora una herramienta en la Herrería de la sierra",
+  "text": "Llena la práctica de una herramienta y mejórala con Ulises, en la Herrería",
   "at": [
    126,
    65
@@ -144,5 +140,17 @@
   "deed": "upgrade_build",
   "n": 1,
   "money": 300
+ },
+ {
+  "text": "Echa 10 cosechas al comedero: tus animales producen más",
+  "deed": "feed_crop",
+  "n": 10,
+  "money": 250
+ },
+ {
+  "text": "Siembra 5 árboles. Rosa vende las semillas",
+  "deed": "plant_tree",
+  "n": 5,
+  "money": 250
  }
 ]

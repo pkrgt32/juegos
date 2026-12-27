@@ -44,16 +44,19 @@ def fruit(c, k):
     elif k == 'uva':
         for x, y in ((5, 6), (8, 6), (11, 6), (6.5, 9), (9.5, 9), (8, 12)): c.ball(x, y, 2.1, 2.1, R['purple'], .12)
         c.rect(8, 1, 1, 4, R['wood'][2]); c.ball(11, 3, 2.6, 1.6, L, .1)
-    elif k == 'manzana': c.ball(8, 9, 5.6, 5.2, R['red'], .12); c.rect(8, 2, 1, 4, R['wood'][1]); c.ball(11, 3.5, 2.4, 1.5, L, .15); c.p(5, 7, R['white'][4])
+    elif k == 'roble': c.ball(8, 9.5, 4.4, 5, R['wood'], .1); c.ball(8, 5.5, 5.6, 3, R['bark'], .1); c.rect(8, 1, 1, 3, R['wood'][1])
+    elif k == 'abedul': c.rect(7, 9, 3, 6, R['white'][3]); c.p(7, 11, INK); c.p(9, 13, INK); c.ball(8, 6, 5.6, 5, R['birch'], .1)
+    elif k == 'pino': c.rect(7, 12, 2, 3, R['bark'][2]); [c.rect(8 - (1 + y % 4 + y // 4), 1 + y, 2 * (1 + y % 4 + y // 4), 1, R['pine'][3 if y % 4 < 2 else 2]) for y in range(12)]
+    elif k in ('manzana', 'naranja', 'durazno'): c.ball(8, 9, 5.6, 5.2, R[{'manzana': 'red', 'naranja': 'orange', 'durazno': 'pink'}[k]], .12); c.rect(8, 2, 1, 4, R['wood'][1]); c.ball(11, 3.5, 2.4, 1.5, L, .15); c.p(5, 7, R['white'][4])
 
-CROPS = ['trigo', 'maiz', 'papa', 'tomate', 'zanahoria', 'arroz', 'fresa', 'sandia', 'algodon', 'girasol', 'uva', 'manzana']
+CROPS = ['trigo', 'maiz', 'papa', 'tomate', 'zanahoria', 'arroz', 'fresa', 'sandia', 'algodon', 'girasol', 'uva', 'manzana', 'naranja', 'durazno']
+SEED_OF = {'manzana': 'manzano', 'naranja': 'naranjo', 'durazno': 'duraznero'}
 
 def icons():
     o = {}; S = R['steel']
     def new(n): c = C(16, 16, 8, 8); o[n] = c; return c
     c = new('azadon'); handle(c); c.rect(8, 2, 6, 2, S[3]); c.rect(7, 3, 2, 4, S[2]); c.p(13, 4, S[1]); c.p(8, 2, S[4])
     c = new('pala'); handle(c, 12, 2, 6, 9); c.poly([(2, 8), (7, 7), (9, 10), (6, 15), (2, 14)], S[2]); c.line(3, 9, 3, 13, S[4]); c.line(7, 9, 5, 13, S[1])
-    c = new('pico'); handle(c, 4, 14, 10, 4); c.line(3, 4, 8, 1, S[2], 2); c.line(8, 1, 12, 3, S[3], 2); c.line(12, 3, 14, 9, S[2], 2); c.p(3, 5, S[4]); c.p(14, 10, S[4]); c.line(6, 2, 10, 2, S[4])
     c = new('hoz'); handle(c, 3, 13, 6, 10); 
     for i in range(22): a = 2.6 + i * .19; c.rect(9 + math.cos(a) * 5.4, 7 + math.sin(a) * 5, 2, 1, S[3 if i % 3 else 4])
     c = new('hacha'); handle(c, 4, 14, 10, 3); c.poly([(8, 2), (13, 1), (15, 6), (12, 9), (9, 6)], S[2]); c.line(14, 2, 14, 7, S[4]); c.p(12, 8, S[4]); c.rect(9, 3, 2, 3, S[1])
@@ -62,15 +65,14 @@ def icons():
     c = new('carretilla'); c.poly([(1, 5), (12, 5), (10, 11), (4, 11)], R['leaf'][2]); c.rect(1, 4, 12, 2, R['leaf'][3]); c.line(11, 6, 15, 3, R['wood'][3], 2); c.ball(5, 12.5, 2.8, 2.8, S); c.rect(10, 11, 1, 4, R['wood'][2])
     c = new('mano'); K = R['skin']; c.rect(5, 7, 7, 7, K[3]); [c.rect(4 + i * 2, 3 + (i in (0, 3)), 2, 6, K[3 if i % 2 else 4]) for i in range(4)]; c.rect(12, 8, 2, 3, K[2]); c.rect(5, 13, 7, 1, K[1])
     for k in CROPS: fruit(new(k), k)
-    for k in CROPS:
-        n = 'semilla_' + ('manzano' if k == 'manzana' else k); c = new(n); c.rect(2, 1, 12, 14, R['cream'][3]); c.rect(2, 1, 12, 2, R['leaf'][3]); c.rect(12, 3, 2, 12, R['cream'][2]); c.rect(2, 13, 12, 2, R['cream'][1])
+    for k in CROPS + ['roble', 'abedul', 'pino']:
+        n = 'semilla_' + SEED_OF.get(k, k); c = new(n); c.rect(2, 1, 12, 14, R['cream'][3]); c.rect(2, 1, 12, 2, R['leaf'][3]); c.rect(12, 3, 2, 12, R['cream'][2]); c.rect(2, 13, 12, 2, R['cream'][1])
         t = C(16, 16); fruit(t, k); im = t.image().resize((10, 10), Image.NEAREST); a = np.array(im)
         for y in range(10):
             for x in range(10):
                 if a[y, x, 3]: c.p(3 + x, 3 + y, tuple(int(v) for v in a[y, x]))
     c = new('madera'); 
     for x, y in ((1, 9), (4, 4)): c.rect(x + 2, y, 9, 5, R['bark'][3]); c.rect(x + 2, y + 3, 9, 2, R['bark'][1]); c.ball(x + 2, y + 2.5, 2.2, 2.6, R['wood'], .4); c.p(x + 1, y + 2, R['wood'][1])
-    c = new('piedra'); c.ball(6, 10, 5, 4, R['stone']); c.ball(11, 11, 4, 3.2, R['stone'], -.05); c.ball(9, 6, 4, 3.6, R['stone'], .08)
     c = new('fertilizante'); c.ball(8, 9.5, 5.6, 5.4, R['straw'], -.05); c.rect(5, 2, 6, 3, R['straw'][2]); c.rect(5, 4, 6, 1, R['red'][2]); c.ball(8, 10, 2.6, 2.4, R['leaf'], .1)
     c = new('remedio'); c.rect(6, 1, 4, 3, R['wood'][3]); c.rect(5, 4, 6, 1, S[3]); c.ball(8, 10, 5, 4.8, R['purple'], .1); c.rect(5, 9, 6, 3, R['cream'][4]); c.rect(7, 9, 2, 3, R['leaf'][2])
     c = new('hierba'); [c.line(8, 14, x, y, R['leaf'][t], 1) for x, y, t in ((3, 6, 2), (6, 3, 3), (9, 2, 4), (12, 4, 3), (14, 8, 2))]

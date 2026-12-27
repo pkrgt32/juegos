@@ -30,6 +30,7 @@ static func weather(id: String) -> void:
 	Events.weather_changed.emit(id)
 
 static func ripen() -> int:
+	for t: Vector2i in Game.world.planted: Game.world.grow(t, 999)
 	var n := 0
 	for t: Vector2i in Game.farm.tiles:
 		var ft := Game.farm.tiles[t]
@@ -62,6 +63,7 @@ static func animals_ready() -> void:
 		a.watered = 1.0
 		a.sick = false
 		a.rest = 0
+		a.used = 0
 		a.ready = a.gives_product()
 		if a.preg > 0: a.preg = 1
 	Events.herd_changed.emit()
@@ -79,11 +81,14 @@ static func give(items: Dictionary) -> void:
 
 static func seeds() -> void:
 	for id: String in Data.items:
-		if Data.items[id].has("crop") and Game.inventory.count(id) < 10: Game.inventory.add(id, 10)
+		if (Data.items[id].has("crop") or Data.items[id].has("tree")) and Game.inventory.count(id) < 10: Game.inventory.add(id, 10)
 
 ## Lo que falta para completar los pedidos aceptados.
 static func fill_orders() -> void:
 	for d in Game.deals.active: Game.inventory.add(d["item"], maxi(0, int(d["n"]) - int(d["done"]) - Game.deals.have(d)), d["q"])
+
+static func full_practice() -> void:
+	for id: String in Data.tools: Game.tools._practice(id, 99999)
 
 static func max_tools() -> void:
 	for id: String in Data.tools: Game.tools.levels[id] = int(Data.tools[id]["levels"])

@@ -5,7 +5,7 @@ extends GamePanel
 func _init() -> void: super("Construir")
 
 func build() -> void:
-	content.add_child(UiKit.label("Tienes %s, %d de madera y %d de piedra" % ["dinero infinito" if Game.infinite() else UiKit.money(Game.money), Game.builds.material("madera"), Game.builds.material("piedra")], 27, UiKit.GREEN))
+	content.add_child(UiKit.label("Tienes %s y %d de madera" % ["dinero infinito" if Game.infinite() else UiKit.money(Game.money), Game.builds.material("madera")], 27, UiKit.GREEN))
 	var v := UiKit.column(8)
 	content.add_child(UiKit.scroll(v))
 	for type: String in Data.buildings:
@@ -18,7 +18,7 @@ func build() -> void:
 		Game.tools.equip("cerca")
 		close())
 
-static func cost_text(c: Dictionary) -> String: return "%s, %d madera, %d piedra" % [UiKit.money(int(c["money"])), int(c["madera"]), int(c["piedra"])]
+static func cost_text(c: Dictionary) -> String: return "%s y %d de madera" % [UiKit.money(int(c["money"])), int(c["madera"])]
 
 func _line(v: Control, picture: Texture2D, name_: String, desc: String, cost: String, no: String, action: Callable) -> void:
 	var r := UiKit.row(16)

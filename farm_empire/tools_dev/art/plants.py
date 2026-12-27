@@ -128,14 +128,31 @@ def tuft(c, x, y, r_, ramp, rng): canopy(c, [(x, y, r_)], ramp, rng, .05)
 def seedling(c, x, y, ramp, h=3):
     c.rect(x, y - h, 1, h, ramp[2]); c.p(x - 1, y - h - 1, ramp[4]); c.p(x - 2, y - h - 1, ramp[3]); c.p(x + 1, y - h - 1, ramp[3]); c.p(x + 2, y - h - 2, ramp[3])
 
+FRUIT_TREES = {'manzano': 'red', 'naranjo': 'orange', 'duraznero': 'pink'}
+
+def young(kind, st):
+    """Árbol de madera creciendo: 0 brote, 1 joven."""
+    c = C(36, 44, 18, 38); X, Y = c.ax, c.ay; r = random.Random(kind + str(st)); ramp = {'oak': R['leaf'], 'birch': R['birch'], 'pine': R['pine']}[kind]
+    if kind == 'pine':
+        trunk(c, 4 + st * 3, 1 + st * 2, R['bark'])
+        for k in range(2 + st):
+            w = (4 + st * 5) - k * (1.2 + st * 1.4); h = 6 + st * 4; cy = Y - 2 - st * 3 - k * (4 + st * 3)
+            for y in range(h):
+                hw = w * (y + 1) / h
+                for x in range(int(-hw), int(hw) + 1): c.p(X + x, cy - h + y, ramp[max(0, min(4, int((.55 - x / (w * 2.3) - y / h * .25) * 6)))])
+    else:
+        trunk(c, 8 + st * 8, 1 + st * 2, R['white'] if kind == 'birch' and st else R['bark'])
+        canopy(c, [(X, Y - 10, 4), (X - 3, Y - 8, 3), (X + 3, Y - 8, 3)] if st == 0 else [(X - 5, Y - 17, 6), (X + 5, Y - 17, 6), (X, Y - 23, 7)], ramp, r)
+    return c.outline(ramp[0]).shadow(4 + st * 5, 2 + st * 2)
+
 def crop(kind, st):
     """st: 0 semilla, 1 brote, 2 joven, 3 crecido, 4 maduro"""
-    tree_ = kind == 'manzano'
+    tree_ = kind in FRUIT_TREES
     c = C(36, 52, 18, 42); r = random.Random(kind + str(st)); L = R['leaf']; X, Y = c.ax, c.ay
     spots = SPOTS7 if kind in ('trigo', 'arroz') else SPOTS
     if tree_ or kind in ('sandia',): spots = [(0, 0)]
     if st == 0:
-        if kind == 'manzano':
+        if tree_:
             stalk(c, X, Y, 9, R['bark']); leafp(c, X, Y - 6, 4, -1, L); leafp(c, X, Y - 8, 4, 1, L); return c.shadow(4, 2)
         for dx, dy in spots + ([(-6, 1), (6, 1)] if kind == 'sandia' else []): c.rect(X + dx - 1, Y + dy, 3, 1, R['soil'][0]); c.p(X + dx, Y + dy - 1, R['cream'][4]); c.p(X + dx + 1, Y + dy - 1, R['cream'][2])
         return c
@@ -146,7 +163,7 @@ def crop(kind, st):
         else: bl = [(X - 7, Y - 18, 7), (X + 7, Y - 18, 7), (X, Y - 17, 8), (X, Y - 27, 9), (X - 5, Y - 24, 6), (X + 5, Y - 24, 6)]
         canopy(c, bl, L, r)
         if st == 4:
-            for dx, dy in ((-10, -18), (-4, -14), (3, -20), (9, -16), (-6, -27), (4, -29), (-1, -23)): c.ball(X + dx + 1, Y + dy + 1, 2, 2, R['red'], .15); 
+            for dx, dy in ((-10, -18), (-4, -14), (3, -20), (9, -16), (-6, -27), (4, -29), (-1, -23)): c.ball(X + dx + 1, Y + dy + 1, 2, 2, R[FRUIT_TREES[kind]], .15); 
         return c.outline(L[0]).shadow(10, 4)
     if st == 1:
         for dx, dy in spots:

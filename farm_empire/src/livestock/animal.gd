@@ -3,7 +3,7 @@ extends RefCounted
 ## Un individuo: dos copias de cada gen, salud, peso y estado.
 
 const FIELDS: Array[String] = ["id", "species", "sex", "name", "age", "genes", "color", "weight", "health", "fed", "watered",
-	"sick", "timer", "ready", "preg", "mate", "rest", "sire", "dam", "generation", "corral", "born"]
+	"sick", "timer", "ready", "preg", "mate", "rest", "sire", "dam", "generation", "corral", "born", "used"]
 
 var id := 0
 var species := "gallina"
@@ -26,8 +26,10 @@ var ready := false
 var preg := 0
 ## Copia de los genes del padre, por si se vende antes del parto.
 var mate := {}
-## Horas de descanso antes de volver a cruzarse.
+## Hembra: horas de descanso antes de volver a cruzarse. Macho: horas para recuperar una cruza.
 var rest := 0
+## Cruzas gastadas del macho.
+var used := 0
 var sire := 0
 var dam := 0
 var generation := 1

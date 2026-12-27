@@ -3,7 +3,7 @@ extends GamePanel
 ## Qué significa cada marca y cada color de tierra.
 
 const NEEDS := [["agua", "Necesita agua", "Planta: usa la regadera. Animal: toca el bebedero con agua en la regadera."], ["maleza", "Tiene maleza", "Pasa la hoz. La maleza frena a la planta."],
-	["enfermo", "Enfermedad", "Planta: remedio vegetal, de la Tienda. Animal: tócalo y dale medicina, del Rancho."], ["hambre", "Animal con hambre", "Toca el comedero con hierba, pienso o maíz en la mochila."], ["corazon", "Espera cría", "Cuídala bien hasta que nazca."], ["listo", "Listo", "Toca la planta para cosechar o el animal para recoger lo que da."], ["marchito", "Se marchitó", "Siembra encima o quítala con el azadón."]]
+	["enfermo", "Enfermedad", "Planta: remedio vegetal, de la Tienda. Animal: tócalo y dale medicina, del Rancho."], ["hambre", "Animal con hambre", "Toca el comedero y elige qué darles. Con cosechas dan más."], ["corazon", "Espera cría", "Cuídala bien hasta que nazca."], ["listo", "Listo", "Toca la planta para cosechar o el animal para recoger lo que da."], ["marchito", "Se marchitó", "Siembra encima o quítala con el azadón."]]
 const SOILS := [[0, "Seca"], [4, "Húmeda"], [8, "Recién regada"]]
 
 func _init() -> void: super("¿Qué necesitan?")
