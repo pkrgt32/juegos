@@ -3,6 +3,7 @@ extends GamePanel
 ## Pausa y ajustes.
 
 signal quit_to_title
+signal help
 
 func _init() -> void:
 	super("Pausa")
@@ -19,6 +20,7 @@ func build() -> void:
 	var r := UiKit.row(14)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	r.add_child(UiKit.button("Seguir jugando", close, true))
+	r.add_child(UiKit.button("Ayuda", func() -> void: help.emit()))
 	r.add_child(UiKit.button("Guardar", func() -> void:
 		if Game.save_game(): Events.toast.emit("Partida guardada", "estrella")))
 	r.add_child(UiKit.button("Salir al inicio", func() -> void: quit_to_title.emit()))

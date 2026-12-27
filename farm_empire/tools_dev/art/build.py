@@ -19,7 +19,8 @@ def ground_sheet():
     for f in range(4): put(tiles.water(f), f, n)
     for i, k in enumerate(('grass', 'forest', 'snow', 'bank')):
         for m in range(1, 16): put(tiles.edge(m, k), m, n + 1 + i)
-    for v in range(4): put(tiles.soil(False, v), v, n + 5); put(tiles.soil(True, v), 4 + v, n + 5)
+    for lv in range(3):
+        for v in range(4): put(tiles.soil(lv, v), lv * 4 + v, n + 5)
     for i, col in enumerate((R['white'][4], R['red'][3], R['leaf'][4], R['yellow'][3])): put(tiles.cursor(col), i, n + 6)
     im.save(f'{OUT}/ground.png')
 
@@ -44,6 +45,7 @@ def g_people():
     return o
 def g_icons():
     o = {'icon_' + k: c for k, c in icons.icons().items()}
+    o.update(icons.needs())
     c = C(64, 64, 32, 32)
     for y in range(64):
         for x in range(64):

@@ -201,6 +201,30 @@ func test_tools() -> void:
 			for q in Game.tools.area(t, d, "azadon"): got[q] = true
 			ok(got.size() == lv[1] and got.has(t), "alcance nivel %d hacia %s" % [lv[0], d])
 
+func test_needs() -> void:
+	var t := free_tile()
+	Game.farm.till(t)
+	ok(FarmSystem.needs(Game.farm.get_tile(t)).is_empty(), "tierra vacía no pide nada")
+	Game.farm.plant(t, "trigo")
+	var ft := Game.farm.get_tile(t)
+	ok(FarmSystem.needs(ft) == (["agua"] as Array[String]), "recién sembrado pide agua")
+	Game.farm.water(t)
+	ok(FarmSystem.needs(ft).is_empty() and "Está bien" in Game.farm.describe(t), "regado está bien")
+	ft.sick = true
+	ft.weeds = 0.5
+	ft.water = 0.2
+	ok(FarmSystem.needs(ft) == (["enfermo", "agua", "maleza"] as Array[String]), "orden de urgencia")
+	ok(FarmSystem.needs(ft).size() == 3 and Game.farm.summary()["agua"] == 1, "resumen")
+	for tool: Array in [["hoz", "maleza"], ["regadera", "agua"]]:
+		Game.tools.equip(tool[0])
+		Game.tools.use(t, Vector2i(1, 0))
+		ok(not tool[1] in FarmSystem.needs(ft), "%s quita el aviso %s" % tool)
+	ft.growth = 1.0
+	ok(FarmSystem.needs(ft) == (["listo"] as Array[String]), "maduro")
+	ft.health = 0.0
+	ok(FarmSystem.needs(ft) == (["marchito"] as Array[String]), "marchito")
+	for n: String in ["agua", "maleza", "enfermo", "listo", "marchito"]: ok(Art.has("need_" + n), "globo " + n)
+
 func test_bar() -> void:
 	var bar := Game.tools.bar
 	ok(bar == (["azadon", "regadera", "hoz", "hacha", "semilla_trigo", "semilla_zanahoria"] as Array[String]), "barra inicial %s" % [bar])

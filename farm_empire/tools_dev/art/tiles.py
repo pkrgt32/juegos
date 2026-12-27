@@ -96,8 +96,9 @@ def edge(mask, kind):
                 c.p(x, y, ramp[hi] if best == 'in' else (60, 45, 40, 90))
     return c
 
-def soil(wet, v):
-    ramp = R['wet'] if wet else R['soil']; r = random.Random(v + 3); c = C(32, 20)
+def soil(level, v):
+    """level: 0 seca (clara y agrietada), 1 húmeda, 2 recién regada (oscura con brillos de agua)"""
+    ramp = [[mix(a, b, .55) for a, b in zip(R['dirt'], R['sand'])], R['soil'], [mix(c, R['water'][0], .28) for c in R['wet']]][level]; r = random.Random(v + 3); c = C(32, 20)
     j = [r.uniform(0, .035) for _ in range(40)]
     for y in range(16):
         for x in range(32):
@@ -109,6 +110,16 @@ def soil(wet, v):
             t = 1 if k < .25 else 4 if .45 < k < .62 else 3 if k < .8 else 2
             if r.random() < .08: t = max(1, t - 1)
             c.p(x, y, ramp[t])
+    if level == 0:
+        for _ in range(4):
+            x, y = r.randrange(8, 24), r.randrange(4, 12)
+            for i in range(4):
+                if in_diamond(x, y): c.p(x, y, R['dirt'][1])
+                x += r.choice([-1, 1]); y += r.choice([0, 1])
+    if level == 2:
+        for _ in range(5):
+            x, y = r.randrange(8, 23), r.randrange(4, 12)
+            c.p(x, y, R['water'][3]); c.p(x + 1, y, R['water'][4])
     return c
 
 def cursor(col):

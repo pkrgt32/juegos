@@ -76,6 +76,7 @@ func open_panel(kind: String, id: String) -> void:
 	var p: GamePanel
 	match kind:
 		"inventory": p = InventoryPanel.new()
+		"help": p = HelpPanel.new()
 		"map": p = MapPanel.new()
 		"market": p = MarketPanel.new()
 		"parcel", "land": p = LandPanel.new(id)
@@ -85,6 +86,9 @@ func open_panel(kind: String, id: String) -> void:
 			return
 		"pause":
 			p = PausePanel.new()
+			(p as PausePanel).help.connect(func() -> void:
+				panel().close()
+				open_panel("help", ""))
 			(p as PausePanel).quit_to_title.connect(func() -> void:
 				Game.save_game()
 				show_title())

@@ -23,6 +23,10 @@ var _quest_box: Control
 var _info: Label
 var _info_box: Control
 var _region: Label
+## Resumen de toda la finca: cuántas plantas piden cada cosa.
+var _needs: HBoxContainer
+var _needs_box: TouchButton
+var _needs_dirty := true
 var _toasts: VBoxContainer
 var _near: Array[Dictionary] = []
 var _root: Control
@@ -48,7 +52,9 @@ func _ready() -> void:
 	Events.tool_changed.connect(func(_t: String) -> void: _refresh())
 	Events.inventory_changed.connect(_refresh)
 	Events.quest_changed.connect(_refresh)
-	Events.weather_changed.connect(func(_w: String) -> void: _refresh())
+	Events.weather_changed.connect(func(_w: String) -> void:
+		_refresh()
+		if Game.weather.is_raining(): toast("Está lloviendo: tus cultivos se riegan solos", Game.weather.today))
 	Events.hour_passed.connect(func(_h: int) -> void: _refresh())
 	Events.toast.connect(toast)
 	Events.region_entered.connect(_show_region)
@@ -123,6 +129,13 @@ func _build_info() -> void:
 	q.add_child(UiKit.icon("estrella", 32))
 	q.add_child(_quest)
 	_quest_box = _tag(q)
+	_needs = UiKit.row(6)
+	_needs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_needs_box = _touch("", 60.0, "square")
+	_needs_box.add_child(_needs)
+	_needs.position = Vector2(8, 6)
+	_needs_box.pressed.connect(func() -> void: _open("help", ""))
+	Events.tile_changed.connect(func(_t: Vector2i) -> void: _needs_dirty = true)
 	_info = UiKit.hud_label("", 27)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info_box = _tag(_info)
@@ -160,7 +173,10 @@ func _arrange() -> void:
 	money.position = Vector2(_root.get_node("btn_map").position.x - money.size.x - 16, date.position.y)
 	_quest_box.reset_size()
 	_info_box.reset_size()
-	_info_box.position = Vector2(date.position.x, _quest_box.position.y + (_quest_box.size.y + 8 if _quest_box.visible else 0.0))
+	var y := _quest_box.position.y + (_quest_box.size.y + 8 if _quest_box.visible else 0.0)
+	_needs_box.position = Vector2(date.position.x, y)
+	if _needs_box.visible: y += _needs_box.size.y + 8
+	_info_box.position = Vector2(date.position.x, y)
 	_bar.reset_size()
 	_bar.position = Vector2((size.x - _bar.size.x) * 0.5, size.y - _bar.size.y - 12)
 	_toasts.reset_size()
@@ -172,7 +188,7 @@ func _process(_delta: float) -> void:
 	world.player.stick = stick.value
 	world.player.holding = use_button.held or Input.is_physical_key_pressed(KEY_SPACE)
 	_time.text = "%02d:%02d" % [Game.clock.hour(), Game.clock.minute() / 10 * 10]
-	_date.text = "%s %d · Año %d" % [Game.clock.season_name(), Game.clock.day_of_season(), Game.clock.year()]
+	_date.text = "%s\n%s %d · Año %d" % [Game.weather.display_name() + (": riega sola" if Game.weather.is_raining() else ""), Game.clock.season_name(), Game.clock.day_of_season(), Game.clock.year()]
 	_speed.caption = "x%d" % Game.clock.speed
 	_near = world.interactables()
 	for i in 3:
@@ -182,6 +198,7 @@ func _process(_delta: float) -> void:
 			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
 	_arrow.queue_redraw()
+	if _needs_dirty: _refresh_needs()
 	var text := Game.farm.describe(world.player.target())
 	if not _near.is_empty() and text == "": text = "\n".join(_near.map(func(n: Dictionary) -> String: return n["name"]))
 	_info.text = text
@@ -203,6 +220,22 @@ func _refresh() -> void:
 		b.icon_id = bar[i]
 		b.highlighted = bar[i] != "" and bar[i] == id
 		b.caption = str(Game.inventory.count(bar[i])) if Data.items.has(bar[i]) else str(Game.tools.can_water) if bar[i] == "regadera" else ""
+
+func _refresh_needs() -> void:
+	_needs_dirty = false
+	UiKit.clear(_needs)
+	var sum := Game.farm.summary()
+	for n: String in ["listo", "agua", "maleza", "enfermo", "marchito"]:
+		if not sum.has(n): continue
+		var pic := UiKit.icon("gota", 48)
+		pic.texture = Art.tex("need_" + n)
+		_needs.add_child(pic)
+		_needs.add_child(UiKit.label("%d " % sum[n], 27))
+	_needs_box.visible = not sum.is_empty()
+	var s := Vector2(_needs.get_combined_minimum_size().x + 16, 60)
+	_needs.reset_size()
+	_needs_box.custom_minimum_size = s
+	_needs_box.size = s
 
 func _equip_slot(i: int) -> void:
 	Sfx.play("clic")

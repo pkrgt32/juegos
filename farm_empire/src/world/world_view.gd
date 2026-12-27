@@ -9,6 +9,7 @@ const ROW_WATER := 11
 const ROW_EDGE := {"grass": 12, "forest": 13, "snow": 14, "bank": 15}
 const ROW_SOIL := 16
 const NEIGHBORS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+const BUBBLE_HEIGHT: Array[int] = [-8, -10, -16, -24, -27]
 const LOAD_MARGIN := 90.0
 const UNLOAD_MARGIN := 420.0
 const ROWS_PER_FRAME := 3
@@ -33,9 +34,11 @@ var lights: Array[Sprite2D] = []
 var _decor: Dictionary[Vector2i, String] = {}
 var _building := Vector2i(-1, -1)
 var _faded: Array[Vector2i] = []
+var _bob := ShaderMaterial.new()
 var _light_material := CanvasItemMaterial.new()
 
 func _ready() -> void:
+	_bob.shader = preload("res://src/world/bob.gdshader")
 	_light_material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	var set_ := _make_tileset()
 	ground = _layer(set_)
@@ -86,7 +89,7 @@ func _make_tileset() -> TileSet:
 	src.get_tile_data(Vector2i(0, ROW_WATER), 0).texture_origin = Vector2i(0, -2)
 	for kind: String in ROW_EDGE:
 		for m in range(1, 16): add.call(Vector2i(m, ROW_EDGE[kind]))
-	for v in 8: add.call(Vector2i(v, ROW_SOIL))
+	for v in 12: add.call(Vector2i(v, ROW_SOIL))
 	return ts
 
 # --- sectores ---
@@ -346,7 +349,7 @@ func _refresh_tile(ch: Chunk, t: Vector2i) -> void:
 	if ft == null:
 		soil.erase_cell(t)
 		return
-	var v := int(Game.world.roll(t, 6) * 4) + (4 if ft.water > FarmSystem.DRY else 0)
+	var v := int(Game.world.roll(t, 6) * 4) + 4 * FarmSystem.water_level(ft)
 	soil.set_cell(t, 0, Vector2i(v, ROW_SOIL))
 	var weed := FarmSystem.weed_level(ft)
 	if ft.crop == "" and weed == 0: return
@@ -357,12 +360,13 @@ func _refresh_tile(ch: Chunk, t: Vector2i) -> void:
 		s.material = Art.sway_material
 		if ft.sick and not ft.is_dead(): s.modulate = Color(1.0, 0.86, 0.45)
 		holder.add_child(s)
-		if ft.water <= FarmSystem.DRY and not ft.is_dead() and not ft.is_ripe():
-			var drop := Sprite2D.new()
-			drop.texture = Art.icon("gota")
-			drop.position = Vector2(0, -float(s.texture.get_height()) * 0.5 - 12)
-			drop.scale = Vector2.ONE * 0.75
-			holder.add_child(drop)
+		var ask := FarmSystem.needs(ft)
+		if not ask.is_empty():
+			var bubble := Art.sprite("need_" + ask[0])
+			bubble.position = Vector2(0, BUBBLE_HEIGHT[ft.stage()] if not ft.is_dead() else -14)
+			bubble.material = _bob
+			bubble.z_index = 2
+			holder.add_child(bubble)
 	_place(ch, holder, Iso.center(t))
 	ch.crops[t] = holder
 

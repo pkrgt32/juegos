@@ -15,6 +15,12 @@
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
 
+## 0.1.3: los cultivos avisan qué necesitan
+- Globo sobre cada planta: agua, maleza, enferma, lista o marchita, por orden de urgencia.
+- Tierra con tres aspectos: seca, húmeda y recién regada.
+- Resumen de toda la finca en pantalla; al tocarlo abre una guía (también en Pausa > Ayuda).
+- El clima se lee junto a la fecha y se avisa cuando la lluvia riega.
+
 ## 0.1.2: tiendas claras y barra de 6
 - Barra de 6 cuadros, más uno que abre la mochila. Desde ahí se elige qué ocupa la barra.
 - Botón de precios (oferta y demanda) disponible en cualquier lugar.

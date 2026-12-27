@@ -3,6 +3,9 @@ extends GameModule
 ## Agricultura: tierra, agua, fertilidad, malezas, enfermedad y crecimiento hora a hora.
 
 const DRY := 0.15
+## Se avisa la sed antes de que el cultivo empiece a frenarse.
+const THIRST := 0.25
+const NEED_TEXT := {"agua": "agua", "maleza": "quitar maleza (hoz)", "enfermo": "remedio"}
 ## Un riego completo dura unos 3 días con suelo y clima normales.
 const EVAPORATION := 0.0125
 const SEASON_HEAT := [1.0, 1.35, 0.9, 0.6]
@@ -126,7 +129,28 @@ func _grow(ft: FarmTile, raining: bool) -> void:
 
 ## Solo se redibuja la casilla cuando cambia algo que se ve.
 func _look(ft: FarmTile) -> int:
-	return (ft.stage() if ft.crop != "" else 7) + (8 if ft.water > DRY else 0) + (16 if ft.sick else 0) + (32 if ft.is_dead() else 0) + 64 * weed_level(ft)
+	return (ft.stage() if ft.crop != "" else 7) + 8 * water_level(ft) + 32 * weed_level(ft) + 128 * int(ft.sick) + 256 * needs(ft).size() + 2048 * int(ft.is_dead())
+
+## 0 seca, 1 húmeda, 2 recién regada.
+static func water_level(ft: FarmTile) -> int: return 0 if ft.water <= THIRST else 1 if ft.water < 0.65 else 2
+
+## Lo que pide el cultivo, de lo más a lo menos urgente. "listo" y "marchito" van solos.
+static func needs(ft: FarmTile) -> Array[String]:
+	var out: Array[String] = []
+	if ft.crop == "": return out
+	if ft.is_dead(): return ["marchito"]
+	if ft.is_ripe(): return ["listo"]
+	if ft.sick: out.append("enfermo")
+	if ft.water <= maxf(THIRST, float(Data.crops[ft.crop].get("min_water", 0.0))): out.append("agua")
+	if weed_level(ft) > 0: out.append("maleza")
+	return out
+
+## Cuántas casillas hay con cada necesidad principal.
+func summary() -> Dictionary[String, int]:
+	var out: Dictionary[String, int] = {}
+	for ft: FarmTile in tiles.values():
+		for n in needs(ft): out[n] = out.get(n, 0) + 1
+	return out
 
 static func weed_level(ft: FarmTile) -> int: return 0 if ft.weeds < 0.3 else 1 if ft.weeds < 0.65 else 2
 
@@ -143,12 +167,14 @@ func clear_rect(r: Rect2i) -> void:
 func describe(t: Vector2i) -> String:
 	var ft := get_tile(t)
 	if ft == null: return ""
-	var s := "Tierra arada"
+	var s := "Tierra lista: siembra algo"
 	if ft.is_dead(): s = "Cultivo marchito: siembra encima o quítalo"
 	elif ft.crop != "":
 		s = "%s %s" % [Data.crops[ft.crop]["name"], "listo" if ft.is_ripe() else "%d%%" % int(ft.growth * 100)]
-		if ft.sick: s += " · enfermo"
 		if not (float(Game.clock.season()) in Data.crops[ft.crop]["seasons"]): s += " · fuera de temporada"
+	var ask := needs(ft)
+	if ft.crop != "" and not ft.is_dead() and not ft.is_ripe():
+		s += "\nNecesita: " + ", ".join(ask.map(func(n: String) -> String: return NEED_TEXT[n])) if not ask.is_empty() else "\nEstá bien"
 	return "%s\nAgua %d%%  Fertilidad %d%%  Maleza %d%%" % [s, int(ft.water * 100), int(ft.fertility * 100), int(ft.weeds * 100)]
 
 func _changed(t: Vector2i) -> void: Events.tile_changed.emit(t)

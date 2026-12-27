@@ -153,6 +153,29 @@ func granja() -> void:
 		i += 1
 	await frames(5)
 	await shot("maduros")
+	# los cinco avisos y las tres tierras a la vez
+	await teleport(Vector2(138.6, 161.5))
+	for k in 12:
+		var ft := Game.farm.get_tile(tiles[k])
+		ft.plant("zanahoria" if k < 8 else "trigo")
+		ft.growth = 1.0 if k in [3, 9] else 0.55
+		ft.water = [0.1, 1.0, 0.5][k % 3]
+		ft.weeds = 0.7 if k in [1, 7] else 0.0
+		ft.sick = k in [2, 10]
+		ft.health = 0.0 if k == 5 else 1.0
+		Events.tile_changed.emit(tiles[k])
+	await frames(8)
+	await shot("avisos")
+	ok(main.hud._needs_box.visible, "resumen de necesidades visible")
+	await tap(mid(main.hud._needs_box))
+	await frames(6)
+	ok(main.panel() is HelpPanel, "tocar el resumen abre la ayuda")
+	await shot("ayuda")
+	main.panel().close()
+	await frames(5)
+	for k in 12:
+		Game.farm.get_tile(tiles[k]).plant(keys[k])
+		Game.farm.get_tile(tiles[k]).growth = 1.0
 	await teleport(Vector2(141.5, 161.5))
 	await pick_tool("hoz")
 	for t in tiles:
