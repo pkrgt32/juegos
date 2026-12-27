@@ -1,0 +1,27 @@
+{
+  "agricultura": {"name": "Agricultura", "icon": "trigo", "deeds": {"till": 0.5, "plant": 1.5, "water": 0.5, "weed": 1.5, "harvest": 5, "care": 2, "plant_tree": 6}, "how": "Siembra, cuida y cosecha.", "skills": {
+    "cosecha": {"name": "Buena mano", "step": 0.08, "level": 1, "desc": "+%d%% de cosecha"},
+    "humedad": {"name": "Tierra fresca", "step": 0.12, "level": 2, "desc": "El agua dura %d%% más"},
+    "semillas": {"name": "Semillero", "step": 0.12, "level": 4, "desc": "%d%% de recuperar la semilla al cosechar"},
+    "crecimiento": {"name": "Pulgar verde", "step": 0.06, "level": 7, "desc": "Las plantas crecen %d%% más rápido"}}},
+  "ganaderia": {"name": "Ganadería", "icon": "huevo", "deeds": {"collect_animal": 7, "birth": 40, "buy_animal": 15, "feed_crop": 0.5, "corral": 20}, "how": "Recoge de tus animales, aliméntalos y cría.", "skills": {
+    "produccion": {"name": "Buen pastor", "step": 0.08, "level": 1, "desc": "Producen %d%% más rápido"},
+    "salud": {"name": "Veterinaria", "step": 0.2, "level": 2, "desc": "Se enferman %d%% menos"},
+    "cria": {"name": "Partera", "step": 0.12, "level": 4, "desc": "Las crías nacen %d%% antes"},
+    "peso": {"name": "Buen engorde", "step": 0.06, "level": 7, "desc": "Tus animales se venden %d%% más caros"}}},
+  "comercio": {"name": "Comercio", "icon": "moneda", "deeds": {"sell": 0.6, "deal": 30, "bid": 3, "buy_land": 40, "region": 15}, "how": "Vende, cumple pedidos, puja y compra tierras.", "skills": {
+    "venta": {"name": "Regateo", "step": 0.03, "level": 1, "desc": "Vendes %d%% más caro"},
+    "clientela": {"name": "Clientela", "step": 0.25, "level": 2, "desc": "Los compradores traen %d%% más dinero"},
+    "pedidos": {"name": "Contactos", "step": 1, "level": 4, "flat": true, "desc": "%d pedidos más a la vez"},
+    "compra": {"name": "Cliente fiel", "step": 0.05, "level": 7, "desc": "Compras %d%% más barato"}}},
+  "maquinaria": {"name": "Maquinaria", "icon": "tractor", "deeds": {"machine": 1, "buy_machine": 40, "repair": 10, "upgrade": 40}, "how": "Trabaja con el tractor y mejora tus herramientas.", "skills": {
+    "diesel": {"name": "Pie ligero", "step": 0.12, "level": 1, "desc": "El tractor gasta %d%% menos diésel"},
+    "desgaste": {"name": "Mecánica", "step": 0.15, "level": 2, "desc": "El tractor se desgasta %d%% menos"},
+    "motor": {"name": "Motor afinado", "step": 0.07, "level": 4, "desc": "El tractor va %d%% más rápido"},
+    "riego": {"name": "Riego fino", "step": 1, "level": 7, "max": 2, "flat": true, "desc": "Los aspersores llegan %d casillas más lejos"}}},
+  "industria": {"name": "Industria", "icon": "harina", "deeds": {"make": 3, "build": 30, "upgrade_build": 40, "get_madera": 0.5}, "how": "Fabrica productos y construye.", "skills": {
+    "rendimiento": {"name": "Sin desperdicio", "step": 0.08, "level": 1, "desc": "%d%% de sacar un producto extra por tanda"},
+    "obra": {"name": "Capataz", "step": 0.15, "level": 2, "desc": "Las obras tardan %d%% menos"},
+    "material": {"name": "Carpintería", "step": 0.1, "level": 4, "desc": "Construir gasta %d%% menos madera"},
+    "maestria": {"name": "Maestría", "step": 0.15, "level": 7, "desc": "%d%% de sacar mejor calidad"}}}
+}

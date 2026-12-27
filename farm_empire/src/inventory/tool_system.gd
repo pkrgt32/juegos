@@ -259,6 +259,7 @@ func reap(t: Vector2i) -> bool:
 	if Game.inventory.room_for(crop["item"]) <= 0 and Game.inventory.stacks.size() >= Game.inventory.capacity(): return false
 	var h := Game.farm.harvest(t)
 	_give(h["item"], h["amount"], h["quality"], t)
+	if h.has("seed") and Game.inventory.add(h["seed"], 1) == 0: Events.item_popup.emit(t, h["seed"], "+1")
 	_practice("hoz")
 	_practice("carretilla", int(h["amount"]))
 	return true

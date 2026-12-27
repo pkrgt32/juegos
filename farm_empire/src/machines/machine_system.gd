@@ -45,7 +45,7 @@ func extra_slots() -> int: return int(info("remolque")["slots"]) if level > 0 an
 
 func speed() -> float:
 	if fuel <= 0.0: return 2.0
-	return float(stats()["speed"]) * (0.65 if wear > 0.75 else 1.0)
+	return float(stats()["speed"]) * (1.0 + Game.progress.bonus("motor")) * (0.65 if wear > 0.75 else 1.0)
 
 # --- compra, mejora y cuidado ---
 
@@ -162,7 +162,7 @@ func moved(from: Vector2, to: Vector2) -> void:
 
 func _use_fuel(n: float) -> void:
 	var had := fuel
-	fuel = maxf(0.0, fuel - n * float(stats()["burn"]))
+	fuel = maxf(0.0, fuel - n * float(stats()["burn"]) * (1.0 - Game.progress.bonus("diesel")))
 	if had > 0.0 and fuel <= 0.0: Events.toast.emit("Sin diésel: el tractor apenas avanza", "diesel")
 	elif had > 20.0 and fuel <= 20.0: Events.toast.emit("Queda poco diésel", "diesel")
 
@@ -198,7 +198,7 @@ func work(t: Vector2i, dir: Vector2i) -> int:
 		Events.deed.emit("machine", n)
 		Sfx.play(d["sound"], -5.0)
 		_use_fuel(float(Data.machines["burn_work"]))
-		wear = minf(1.0, wear + float(Data.machines["wear_work"]))
+		wear = minf(1.0, wear + float(Data.machines["wear_work"]) * (1.0 - Game.progress.bonus("desgaste")))
 		Events.machine_worked.emit(t)
 	return n
 

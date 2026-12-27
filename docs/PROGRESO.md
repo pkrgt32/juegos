@@ -11,9 +11,15 @@
 | 7. Terrenos y construcción | Hecha: terrenos, ampliaciones, caminos, corrales, cinco edificios con niveles y cercas |
 | 8. Maquinaria | Hecha: tractor que se maneja, 7 implementos, aspersores, invernadero y taller |
 | 9. Industria | Hecha: 4 edificios, 12 recetas en cadena, trabajo por horas y en automático |
-| 10. Progresión | Pendiente (hay misiones guiadas) |
+| 10. Progresión | Hecha: niveles, 5 especialidades y 20 habilidades, más misiones guiadas |
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
+
+## 0.7.0: progresión (fase 10)
+- Todo lo que se hace da experiencia en Agricultura, Ganadería, Comercio, Maquinaria o Industria.
+- Cada nivel general da un punto. 20 habilidades, casi todas de 3 rangos: más cosecha, menos diésel, mejores precios, obras más rápidas... Los puntos no alcanzan para todo, así que hay que elegir.
+- Se pueden repartir de nuevo pagando. Nada de lo que ya existía queda bloqueado.
+- Botón de la estrella: se ilumina cuando hay puntos.
 
 ## 0.6.0: industria (fase 9)
 - Molino, lechería, fábrica de alimentos e hilandería: trigo → harina → pan; leche → mantequilla y queso; fruta → mermelada; uva → jugo; lana y algodón → hilo → tela; girasol → aceite; maíz → pienso; y pastel, que junta varias cadenas.

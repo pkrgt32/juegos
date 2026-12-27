@@ -1514,3 +1514,44 @@ func test_old_market_gets_new_goods() -> void:
 	for k: String in ["supply", "demand", "history"]: d[k].erase("queso")
 	Game.market.from_save(d)
 	ok(Game.market.price("queso") > 10.0, "producto nuevo en partida vieja")
+
+func test_progress() -> void:
+	var p := Game.progress
+	ok(p.level() == 1 and p.points() == 0 and p.why_not_learn("cosecha") == "Sin puntos", "se empieza en nivel 1")
+	Events.deed.emit("harvest", 10)
+	ok(p.xp["agricultura"] == 50.0 and p.xp["comercio"] == 0.0 and p.branch_level("agricultura") == 1, "cosechar da experiencia de agricultura")
+	Events.deed.emit("harvest", 200)
+	ok(p.branch_level("agricultura") > 3 and p.level() > 3 and p.points() == p.level() - 1, "sube de nivel: %d" % p.level())
+	for i in range(1, ProgressSystem.MAX_LEVEL): ok(ProgressSystem.level_need(i + 1) > ProgressSystem.level_need(i), "cada nivel pide más")
+	var had := p.points()
+	ok(p.learn("cosecha") and p.points() == had - 1 and is_equal_approx(p.bonus("cosecha"), 0.08), "aprender gasta un punto")
+	ok(not p.learn("venta") or p.branch_level("comercio") >= 1, "venta")
+	ok(p.why_not_learn("compra").begins_with("Comercio nivel"), "pide nivel de la especialidad")
+	Game.money = 100000
+	ok(p.forget() and p.points() == had and Game.money < 100000, "repartir de nuevo")
+	# efectos
+	for b: String in Data.skills: p.xp[b] = 999999.0
+	p._measure()
+	ok(p.level() == ProgressSystem.MAX_LEVEL and p.branch_level("industria") == ProgressSystem.MAX_BRANCH, "tope de nivel")
+	var cost := {"money": 0, "madera": 100}
+	var before := {"venta": Game.market.quote("tomas", "trigo", 10), "obra": Game.builds.work_hours("granero"), "madera": Game.builds.wood(cost), "compra": Game.market.buy_price("semilla_uva"), "pedidos": Game.deals.max_active(), "riego": Game.builds.watered(Rect2i(0, 0, 1, 1), 2).size.x}
+	for s: String in p._where: while p.learn(s): pass
+	ok(p.points() == 0, "los puntos no alcanzan para todo")
+	for s: String in p._where: p.ranks[s] = p.max_rank(s)
+	ok(Game.market.quote("tomas", "trigo", 10) > before["venta"], "vende más caro")
+	ok(Game.builds.work_hours("granero") < before["obra"] and Game.builds.wood(cost) < before["madera"], "obras más rápidas y baratas")
+	ok(Game.market.buy_price("semilla_uva") < before["compra"], "compra más barato")
+	ok(Game.deals.max_active() == before["pedidos"] + 3, "más pedidos")
+	ok(Game.builds.watered(Rect2i(0, 0, 1, 1), 2).size.x == before["riego"] + 4, "aspersor más amplio")
+	for s: String in p._where:
+		ok(p.describe(s, 2).length() > 5 and not "%" in p.describe(s, 2).replace("% ", "").replace("%%", "%").trim_suffix("%"), "texto de " + s)
+		ok(Art.has("icon_" + str(Data.skills[p._where[s]]["icon"])), "icono")
+	# comprar y vender lo mismo nunca da ganancia
+	for id in Game.market.goods():
+		for npc: String in Data.npcs:
+			if id in Data.npcs[npc].get("sells", []): ok(Game.market.quote(npc, id, 1) <= Game.market.buy_price(id), "sin ganancia fácil " + id)
+	var d := p.to_save().duplicate(true)
+	p.from_save({})
+	ok(p.level() == 1, "partida vieja empieza en 1")
+	p.from_save(d)
+	ok(p.level() == ProgressSystem.MAX_LEVEL and p.rank("cosecha") == 3, "guardar progreso")

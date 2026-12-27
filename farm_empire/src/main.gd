@@ -86,6 +86,7 @@ func open_panel(kind: String, id: String) -> void:
 			(p as DevPanel).reload.connect(func() -> void:
 				if DevTools.restore_copy(): start_game(false))
 		"deals": p = DealsPanel.new()
+		"skills": p = ProgressPanel.new()
 		"machine": p = MachinePanel.new()
 		"builder": p = BuildPanel.new()
 		"build": p = BuildingPanel.new(int(id))

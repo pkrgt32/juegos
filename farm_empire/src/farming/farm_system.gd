@@ -96,9 +96,10 @@ func harvest(t: Vector2i) -> Dictionary:
 	if ft == null or not ft.is_ripe(): return {}
 	var c: Dictionary = Data.crops[ft.crop]
 	var base := Game.rng.randi_range(int(c["yield"][0]), int(c["yield"][1]))
-	var amount := maxi(1, roundi(base * (0.5 + 0.5 * ft.health) * (0.7 + 0.6 * ft.fertility)))
+	var amount := maxi(1, roundi(base * (0.5 + 0.5 * ft.health) * (0.7 + 0.6 * ft.fertility) * (1.0 + Game.progress.bonus("cosecha"))))
 	var score := 0.45 * ft.care_average() + 0.35 * ft.fertility + 0.2 * ft.health + Game.rng.randf_range(-0.08, 0.08)
 	var out := {"item": c["item"], "amount": amount, "quality": 2 if score > 0.86 else 1 if score > 0.7 else 0}
+	if not c.has("regrow") and Game.rng.randf() < Game.progress.bonus("semillas"): out["seed"] = "semilla_" + ft.crop
 	ft.fertility = maxf(0.05, ft.fertility - float(c["drain"]))
 	if c.has("regrow"):
 		ft.growth = float(c["regrow"])
@@ -116,7 +117,7 @@ func on_hour(_hour: int) -> void:
 func _tick(t: Vector2i, ft: FarmTile, raining: bool, heat: float) -> void:
 	var look := _look(ft)
 	if raining: ft.water = 1.0
-	else: ft.water = maxf(0.0, ft.water - EVAPORATION * heat / Game.land.water_retention(t))
+	else: ft.water = maxf(0.0, ft.water - EVAPORATION * heat / Game.land.water_retention(t) / (1.0 + Game.progress.bonus("humedad")))
 	# La maleza brota en casillas sueltas, no en todo el campo a la vez.
 	if ft.weeds > 0.0: ft.weeds = minf(1.0, ft.weeds + WEED_GROWTH)
 	elif Game.rng.randf() < WEED_CHANCE: ft.weeds = 0.3
@@ -138,6 +139,7 @@ func _grow(t: Vector2i, ft: FarmTile, raining: bool) -> void:
 	rate *= 1.0 - 0.6 * ft.weeds
 	if not on_time: rate *= 0.0 if c.get("hardy", false) else 0.4
 	if ft.sick: rate *= 0.5
+	rate *= 1.0 + Game.progress.bonus("crecimiento")
 	ft.growth = minf(1.0, ft.growth + rate / (float(c["days"]) * 24.0))
 	ft.hours += 1
 	ft.care += (0.5 if enough else 0.0) + 0.3 * (1.0 - ft.weeds) + (0.0 if ft.sick else 0.2)

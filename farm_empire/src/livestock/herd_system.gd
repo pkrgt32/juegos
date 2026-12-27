@@ -263,7 +263,7 @@ func adopt(a: Animal) -> bool:
 
 func price(a: Animal) -> int: return int(a.value() * 1.3)
 
-func sale_value(a: Animal) -> int: return maxi(1, int(a.value() * float(interest.get(a.species, 1.0))))
+func sale_value(a: Animal) -> int: return maxi(1, int(a.value() * float(interest.get(a.species, 1.0)) * (1.0 + Game.progress.bonus("peso"))))
 
 func sell(a: Animal) -> int:
 	if not animals.has(a.id): return 0
@@ -337,7 +337,7 @@ func breed(f: Animal, m: Animal) -> bool:
 		f.rest = 8
 		Events.herd_changed.emit()
 		return false
-	f.preg = int(float(f.info()["gestation_days"]) * 24)
+	f.preg = int(float(f.info()["gestation_days"]) * 24 * (1.0 - Game.progress.bonus("cria")))
 	f.mate = {"id": m.id, "genes": m.genes.duplicate(true), "color": m.color.duplicate(), "generation": m.generation, "kin": are_kin(f, m)}
 	Events.herd_changed.emit()
 	return true
@@ -392,7 +392,7 @@ func on_hour(_hour: int) -> void:
 
 ## Avance del producto por hora.
 func output_rate(a: Animal) -> float:
-	return (0.7 + 0.6 * a.gene("produccion")) * (1.0 if a.fed > 0.3 and a.watered > 0.3 else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0) * (1.0 + float(Game.builds.help(a.corral, a.species)["boost"]) + diet(a.corral, a.species))
+	return (0.7 + 0.6 * a.gene("produccion")) * (1.0 + Game.progress.bonus("produccion")) * (1.0 if a.fed > 0.3 and a.watered > 0.3 else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0) * (1.0 + float(Game.builds.help(a.corral, a.species)["boost"]) + diet(a.corral, a.species))
 
 ## Horas para el próximo producto del corral, o -1 si nadie está produciendo.
 func next_output(i: int) -> int:
@@ -425,7 +425,7 @@ func _tick(a: Animal) -> void:
 	var tough := a.gene("resistencia")
 	var harm := (0.008 if a.fed <= 0.0 else 0.0) + (0.008 if a.watered <= 0.0 else 0.0) + (0.006 * (1.3 - tough) if a.sick else 0.0)
 	a.health = clampf(a.health - harm if harm > 0.0 else a.health + 0.012, 0.0, 1.0)
-	if not a.sick and Game.rng.randf() < 0.0006 * (1.7 - 1.4 * tough) * (1.0 if ok else 3.0) * (0.5 if int(Game.builds.help(a.corral, a.species)["room"]) > 0 else 1.0): a.sick = true
+	if not a.sick and Game.rng.randf() < 0.0006 * (1.0 - Game.progress.bonus("salud")) * (1.7 - 1.4 * tough) * (1.0 if ok else 3.0) * (0.5 if int(Game.builds.help(a.corral, a.species)["room"]) > 0 else 1.0): a.sick = true
 	if a.gives_product() and not a.ready and not is_spare(a):
 		a.timer += output_rate(a)
 		if a.timer >= float(a.info()["every"]): a.ready = true

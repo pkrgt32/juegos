@@ -11,14 +11,14 @@ func build() -> void:
 	for type: String in Data.buildings:
 		var b: Dictionary = Data.buildings[type]
 		var no := Game.builds.why_not_pay(b["levels"][0])
-		_line(v, Art.tex("b_" + type), b["name"], b["desc"], "%s · %d h de obra · ocupa %d x %d" % [cost_text(b["levels"][0]), int(b["hours"]), int(b["size"]), int(b["size"])], no, func() -> void:
+		_line(v, Art.tex("b_" + type), b["name"], b["desc"], "%s · %d h de obra · ocupa %d x %d" % [cost_text(b["levels"][0]), Game.builds.work_hours(type), int(b["size"]), int(b["size"])], no, func() -> void:
 			close()
 			Events.start_building.emit(type))
 	_line(v, Art.icon("cerca"), "Cerca", "Arrastra el dedo para ponerla. Con la cerca en la mano, acércate a un tramo para hacerle una puerta.", "1 de madera por tramo", "", func() -> void:
 		Game.tools.equip("cerca")
 		close())
 
-static func cost_text(c: Dictionary) -> String: return "%s y %d de madera" % [UiKit.money(int(c["money"])), int(c["madera"])]
+static func cost_text(c: Dictionary) -> String: return "%s y %d de madera" % [UiKit.money(int(c["money"])), Game.builds.wood(c)]
 
 func _line(v: Control, picture: Texture2D, name_: String, desc: String, cost: String, no: String, action: Callable) -> void:
 	var r := UiKit.row(16)

@@ -49,7 +49,7 @@ func seed_price(id: String) -> float:
 	var crop: String = Data.crops[it["crop"]]["item"]
 	return float(it["price"]) * (0.75 + 0.25 * price(crop) / float(Data.items[crop]["price"]))
 
-func buy_price(id: String) -> int: return maxi(1, ceili(price(id)))
+func buy_price(id: String) -> int: return maxi(1, ceili(price(id) * (1.0 - Game.progress.bonus("compra"))))
 
 func trend(id: String) -> int:
 	var h: Array = history.get(id, [])
@@ -64,7 +64,7 @@ func multiplier(npc: String, id: String) -> float:
 func quote(npc: String, id: String, n: int, q := 0) -> int:
 	var total := 0.0
 	for i in n: total += price(id, i)
-	return int(total * multiplier(npc, id) * QUALITY[q])
+	return int(total * multiplier(npc, id) * QUALITY[q] * (1.0 + Game.progress.bonus("venta")))
 
 func sell(npc: String, id: String, n: int, q := 0) -> int:
 	var total := quote(npc, id, n, q)
@@ -120,7 +120,7 @@ func _season_supply(id: String, season: int) -> float:
 
 func _refill_budgets() -> void:
 	for npc: String in Data.npcs:
-		if Data.npcs[npc].has("budget"): budgets[npc] = int(Data.npcs[npc]["budget"])
+		if Data.npcs[npc].has("budget"): budgets[npc] = int(float(Data.npcs[npc]["budget"]) * (1.0 + Game.progress.bonus("clientela")))
 
 func to_save() -> Dictionary:
 	return {"supply": supply, "demand": demand, "history": history, "sold": sold_total, "earned": earned_total, "event": event, "event_days": event_days, "budgets": budgets}

@@ -138,7 +138,11 @@ func _why_not_over(type: String, t: Vector2i, skip: int) -> String:
 	return why_not_tile(t, -1, skip)
 
 ## Casillas que riega un aspersor.
-func watered(r: Rect2i, far: int) -> Rect2i: return r.grow(far)
+func watered(r: Rect2i, far: int) -> Rect2i: return r.grow(far + int(Game.progress.bonus("riego")))
+
+## Horas de obra y madera que pide, con las habilidades de Industria.
+func work_hours(type: String) -> int: return maxi(1, ceili(float(Data.buildings[type]["hours"]) * (1.0 - Game.progress.bonus("obra"))))
+func wood(cost: Dictionary) -> int: return ceili(float(cost["madera"]) * (1.0 - Game.progress.bonus("material")))
 
 ## Material disponible entre mochila y graneros.
 func material(id: String) -> int: return Game.inventory.count(id) + store.count(id)
@@ -152,17 +156,17 @@ func spend(id: String, n: int) -> void:
 func why_not_pay(cost: Dictionary) -> String:
 	var out: Array[String] = []
 	if Game.money < int(cost["money"]): out.append(UiKit.money(int(cost["money"]) - Game.money))
-	if material("madera") < int(cost["madera"]): out.append("%d de madera" % (int(cost["madera"]) - material("madera")))
+	if material("madera") < wood(cost): out.append("%d de madera" % (wood(cost) - material("madera")))
 	return "" if out.is_empty() else "Te falta " + " y ".join(out)
 
 func _charge(cost: Dictionary) -> bool:
 	if why_not_pay(cost) != "" or not Game.pay(int(cost["money"])): return false
-	spend("madera", int(cost["madera"]))
+	spend("madera", wood(cost))
 	return true
 
 func place(type: String, center: Vector2i) -> bool:
 	if why_not_place(type, center) != "" or not _charge(Data.buildings[type]["levels"][0]): return false
-	list.append({"type": type, "at": footprint(type, center).position, "level": 0, "left": int(Data.buildings[type]["hours"]), "feed": 0.0})
+	list.append({"type": type, "at": footprint(type, center).position, "level": 0, "left": work_hours(type), "feed": 0.0})
 	_settle(list.size() - 1)
 	Events.deed.emit("build", 1)
 	return true
@@ -191,7 +195,7 @@ func next_cost(i: int) -> Dictionary:
 ## La mejora también tarda; mientras tanto sigue funcionando como estaba.
 func upgrade(i: int) -> bool:
 	if list[i]["left"] > 0 or next_cost(i).is_empty() or not _charge(next_cost(i)): return false
-	list[i]["left"] = int(info(i)["hours"])
+	list[i]["left"] = work_hours(list[i]["type"])
 	Events.builds_changed.emit(rect(i))
 	return true
 
@@ -204,7 +208,7 @@ func why_not_remove(i: int) -> String:
 func refund(i: int) -> int:
 	var paid: int = list[i]["level"] + int(list[i]["left"] > 0)
 	var n := 0
-	for k in paid: n += int(info(i)["levels"][k]["madera"])
+	for k in paid: n += wood(info(i)["levels"][k])
 	return n / 2
 
 func remove(i: int) -> bool:

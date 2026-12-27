@@ -83,7 +83,7 @@ static func row(p: GamePanel, d: Dictionary, here: bool) -> Control:
 	if not taken:
 		b = UiKit.button("Aceptar", func() -> void:
 			if Game.deals.accept(d): Events.toast.emit("Pedido aceptado", "pedido")
-			else: Events.toast.emit("Ya tienes %d pedidos. Entrega uno primero" % int(Data.deals["max_active"]), "pedido")
+			else: Events.toast.emit("Ya tienes %d pedidos. Entrega uno primero" % Game.deals.max_active(), "pedido")
 			p.rebuild(), true)
 	elif here:
 		b = UiKit.button("Entregar", func() -> void:

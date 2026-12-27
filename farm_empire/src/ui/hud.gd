@@ -19,6 +19,7 @@ var _weather: TextureRect
 var _money: Label
 var _speed: TouchButton
 var _dev: TouchButton
+var _level: TouchButton
 var _quest: Label
 var _quest_box: Control
 var _info: Label
@@ -98,6 +99,12 @@ func _build_controls() -> void:
 		var b := _touch(d[0], 84.0)
 		b.name = "btn_" + str(d[1])
 		b.pressed.connect(func() -> void: _open(d[1], ""))
+	_level = _touch("estrella", 84.0)
+	_level.name = "btn_skills"
+	_level.pressed.connect(func() -> void: _open("skills", ""))
+	Events.progress_changed.connect(_refresh_level)
+	Events.game_loaded.connect(_refresh_level)
+	_refresh_level()
 	_speed = _touch("", 60.0, "square")
 	_speed.pressed.connect(_cycle_speed)
 	_dev = _touch("", 60.0, "square")
@@ -303,6 +310,7 @@ func _layout() -> void:
 	_root.get_node("btn_map").position = Vector2(b.x - 272, a.y)
 	_root.get_node("btn_deals").position = Vector2(b.x - 366, a.y)
 	_root.get_node("btn_builder").position = Vector2(b.x - 460, a.y)
+	_level.position = Vector2(b.x - 84, a.y + 96)
 	_root.get_node("date").position = a
 	_quest_box.position = a + Vector2(0, 86)
 	_region.position = Vector2(0, 170)
@@ -385,6 +393,11 @@ func _refresh() -> void:
 		b.highlighted = bar[i] != "" and bar[i] == id
 		b.caption = str(Game.inventory.count(bar[i])) if Data.items.has(bar[i]) else str(Game.tools.can_water) if bar[i] == "regadera" else ""
 
+## Con puntos por gastar, el botón de la estrella se ilumina.
+func _refresh_level() -> void:
+	_level.caption = "Nv %d" % Game.progress.level()
+	_level.highlighted = Game.progress.points() > 0
+
 func _toggle_work() -> void:
 	var m := Game.machines
 	if not m.driving: return
@@ -449,6 +462,8 @@ func _cycle_speed() -> void:
 	Sfx.play("clic")
 
 func _open(kind: String, id: String) -> void:
+	# Los avisos viejos no deben tapar el panel.
+	UiKit.clear(_toasts)
 	Sfx.play("clic")
 	open_panel.emit(kind, id)
 

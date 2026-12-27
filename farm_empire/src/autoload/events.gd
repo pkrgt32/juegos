@@ -21,6 +21,9 @@ signal edit_building(index: int)
 signal fence_changed(tile: Vector2i)
 ## Tractor: algo cambió (compra, enganche, subir o bajar) o trabajó una franja.
 signal machine_changed
+## Experiencia, nivel o habilidades.
+signal progress_changed
+signal level_up(level: int)
 ## Un edificio que produce avanzó, terminó algo o se vació.
 signal factory_changed(index: int)
 signal machine_worked(tile: Vector2i)

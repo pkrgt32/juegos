@@ -90,6 +90,10 @@ static func fill_orders() -> void:
 static func full_practice() -> void:
 	for id: String in Data.tools: Game.tools._practice(id, 99999)
 
+static func level_up() -> void:
+	for b: String in Data.skills: Game.progress.xp[b] += 400.0
+	Events.deed.emit("sell", 1)
+
 static func ingredients() -> void:
 	for r: Dictionary in Data.recipes.values():
 		for use: Array in r["use"]: Game.inventory.add(Factory.options(use)[0], 12)

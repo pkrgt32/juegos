@@ -80,11 +80,14 @@ static func hour(i: int) -> void:
 	var n := mini(lines(i), j["n"])
 	j["n"] -= n
 	var made := n * int(r["out"][1])
+	for k in n: made += int(Game.rng.randf() < Game.progress.bonus("rendimiento"))
+	var q: int = j["q"]
+	if q < 2 and Game.rng.randf() < Game.progress.bonus("maestria"): q += 1
 	var id: String = r["out"][0]
 	# Con granero, el producto se guarda solo; lo que no cabe espera aquí.
-	var left := Game.builds.store.add(id, made, j["q"]) if Game.builds.store.capacity() > 0 else made
+	var left := Game.builds.store.add(id, made, q) if Game.builds.store.capacity() > 0 else made
 	if left > 0:
-		var key := "%s|%d" % [id, j["q"]]
+		var key := "%s|%d" % [id, q]
 		output(b)[key] = int(output(b).get(key, 0)) + left
 	Events.deed.emit("make", made)
 	Events.deed.emit("make_" + id, made)

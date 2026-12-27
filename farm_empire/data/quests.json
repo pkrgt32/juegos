@@ -186,5 +186,11 @@
   "deed": "make",
   "n": 30,
   "money": 600
+ },
+ {
+  "text": "Toca la estrella y aprende una habilidad",
+  "deed": "learn",
+  "n": 1,
+  "money": 300
  }
 ]

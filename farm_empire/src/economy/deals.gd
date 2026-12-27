@@ -20,6 +20,7 @@ func new_game() -> void:
 	guide = ""
 	for i in 3: _offer()
 
+func max_active() -> int: return int(Data.deals["max_active"]) + int(Game.progress.bonus("pedidos"))
 func trust_of(npc: String) -> float: return trust.get(npc, 0.0)
 
 # --- ofertas ---
@@ -98,7 +99,7 @@ func _maker_of(item: String) -> Dictionary:
 	return {}
 
 func accept(d: Dictionary) -> bool:
-	if not d in offers or active.size() >= int(Data.deals["max_active"]): return false
+	if not d in offers or active.size() >= max_active(): return false
 	offers.erase(d)
 	d["due"] = Game.clock.day() + int(d["days"])
 	active.append(d)
