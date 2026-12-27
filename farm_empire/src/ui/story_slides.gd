@@ -56,6 +56,11 @@ func _ready() -> void:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: advance()
 
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.is_pressed() and not e.is_echo() and (e as InputEventKey).physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E]:
+		get_viewport().set_input_as_handled()
+		advance()
+
 func _show() -> void:
 	_picture.texture = load("res://assets/story/%s.png" % slides[index][0])
 	_text.text = slides[index][1]

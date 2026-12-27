@@ -22,11 +22,29 @@ var tab := 0
 func _init() -> void: super("Ayuda")
 
 func build() -> void:
-	tabs(["Marcas", "Cómo se juega"], tab, func(i: int) -> void:
+	tabs(["Marcas", "Cómo se juega"] + ([] if Settings.touch else ["Teclas", "Control"]), tab, func(i: int) -> void:
 		tab = i
 		rebuild())
 	if tab == 0: _marks()
-	else: _guide()
+	elif tab == 1: _guide()
+	else: _controls(KEYS if tab == 2 else PAD)
+
+const KEYS := [["WASD o flechas", "Caminar"], ["Clic", "Usar la herramienta en esa casilla, o entrar a un lugar"], ["Clic y arrastrar", "Trabajar varias casillas seguidas"], ["Clic derecho", "Caminar hasta ahí"], ["Espacio", "Usar la herramienta enfrente"], ["E, R, F", "Botones amarillos: hablar, entrar, recoger"], ["1 a 6 o rueda", "Cambiar de herramienta"], ["+ y - o Ctrl + rueda", "Acercar y alejar"],
+	["I", "Mochila"], ["C", "Construir y pisos"], ["H", "Historia"], ["K", "Experiencia"], ["L", "Pedidos"], ["M", "Mapa"], ["P", "Precios"], ["T", "Velocidad del tiempo"], ["Enter", "Confirmar al construir"], ["Esc", "Cerrar, cancelar o pausa"], ["F11", "Pantalla completa"]]
+const PAD := [["Palanca izquierda", "Caminar. En los menús mueve la flecha"], ["Palanca derecha", "Mover la flecha para señalar"], ["A", "Usar la herramienta. En los menús, elegir"], ["B", "Cerrar o cancelar"], ["X, Y, hundir palanca derecha", "Botones amarillos: hablar, entrar, recoger"], ["LB y RB", "Cambiar de herramienta"], ["LT y RT", "Alejar y acercar"], ["Cruceta arriba", "Mochila"], ["Cruceta derecha", "Construir"], ["Cruceta abajo", "Historia"], ["Cruceta izquierda", "Pedidos"], ["Select", "Mapa"], ["Start", "Pausa"]]
+
+func _controls(rows: Array) -> void:
+	var list := GridContainer.new()
+	list.columns = 2
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("h_separation", 40)
+	list.add_theme_constant_override("v_separation", 10)
+	for r: Array in rows:
+		list.add_child(UiKit.label(r[0], 40, UiKit.GREEN))
+		var t := UiKit.label(r[1], 27)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		list.add_child(t)
+	content.add_child(UiKit.scroll(list))
 
 func _guide() -> void:
 	var list := UiKit.column(8)

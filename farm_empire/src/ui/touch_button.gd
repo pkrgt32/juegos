@@ -10,6 +10,8 @@ var caption := "": set = _set_caption
 var held := false
 var highlighted := false: set = _set_highlight
 var style := "round"
+## Tecla que hace lo mismo; solo se dibuja en computadora.
+var key := "": set = _set_key
 var _finger := -1
 
 func _init(icon_ := "", size_ := 96.0, style_ := "round") -> void:
@@ -24,6 +26,10 @@ func _set_icon(v: String) -> void:
 	queue_redraw()
 func _set_caption(v: String) -> void:
 	caption = v
+	queue_redraw()
+func _set_key(v: String) -> void:
+	if key == v: return
+	key = v
 	queue_redraw()
 func _set_highlight(v: bool) -> void:
 	highlighted = v
@@ -60,6 +66,12 @@ func _draw() -> void:
 	if icon_id != "":
 		var k := floorf(size.x * 0.6 / 16.0) * 16.0
 		draw_texture_rect(Art.icon(icon_id), Rect2((size - Vector2(k, k)) * 0.5, Vector2(k, k)), false)
+	if key != "" and not Settings.touch:
+		var kf := UiKit.theme().default_font
+		var kw := maxf(24.0, kf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x + 12)
+		draw_rect(Rect2(-4, -4, kw, 26), UiKit.INK)
+		draw_rect(Rect2(-2, -2, kw - 4, 22), UiKit.CREAM)
+		draw_string(kf, Vector2(-4 + (kw - kf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x) * 0.5, 18), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, UiKit.INK)
 	if caption != "":
 		var f := UiKit.theme().default_font
 		var w := f.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x

@@ -7,4 +7,5 @@ def sub(path, *rules):
     open(path, 'w').write(s)
 sub('project.godot', (r'config/version="[^"]*"', f'config/version="{v}"'))
 sub('export_presets.cfg', (r'version/code=(\d+)', lambda m: f'version/code={int(m[1]) + 1}'), (r'version/name="[^"]*"', f'version/name="{v}"'),
-    (r'package/name="[^"]*"', f'package/name="Farm Empire {v}"'), (r'export_path="[^"]*"', f'export_path="build/FarmEmpire-{v}.apk"'))
+    (r'package/name="[^"]*"', f'package/name="Farm Empire {v}"'), (r'export_path="[^"]*\.apk"', f'export_path="build/FarmEmpire-{v}.apk"'),
+    (r'export_path="[^"]*\.exe"', f'export_path="build/windows/FarmEmpire.exe"'), (r'application/file_version="[^"]*"', f'application/file_version="{v}.0"'), (r'application/product_version="[^"]*"', f'application/product_version="{v}.0"'))

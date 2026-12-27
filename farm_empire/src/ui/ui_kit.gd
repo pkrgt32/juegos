@@ -61,7 +61,7 @@ static func theme() -> Theme:
 
 static func label(text: String, size := 27, color := BROWN) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = Settings.say(text)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	return l

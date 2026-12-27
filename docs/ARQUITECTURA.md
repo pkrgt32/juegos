@@ -23,6 +23,8 @@ La simulación no conoce la pantalla. Los módulos de `Game` son objetos puros q
 - **Un solo atlas** y renderizador Compatibility, para agrupar dibujos en gama baja.
 - **Guardado:** temporal, verificación, reemplazo y copia `.bak`. Automático cada 60 s, al dormir, al minimizar y al salir.
 
+- **Computadora y teléfono comparten todo.** `Settings.touch` decide: sin él no hay palanca, los botones muestran su tecla (`TouchButton.key`) y `Settings.say()` cambia "toca" por "haz clic". `PadPointer` traduce el control de consola. Los exportadores de PC usan la etiqueta `escritorio`.
+
 ## Cómo ampliar
 - **Cultivo, objeto, vecino, terreno o evento:** añadir la entrada en su JSON. Un cultivo necesita además sus 5 sprites (`tools_dev/art/plants.py`) y su icono.
 - **Sistema nuevo:** clase que extiende `GameModule` y una línea en `Game._ready()`. Ya recibe horas, días, guardado y carga.

@@ -72,6 +72,7 @@ func teleport(at: Vector2) -> void:
 func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	if not OS.get_cmdline_user_args().is_empty(): part = OS.get_cmdline_user_args()[0]
+	Settings.touch = part != "pc"
 	Game.save_path = "user://play_%s.save" % part
 	for s: String in ["", ".bak"]: DirAccess.remove_absolute(Game.save_path + s)
 	DirAccess.make_dir_recursive_absolute("user://shots")
@@ -81,7 +82,7 @@ func _ready() -> void:
 	await shot("portada")
 	await press("Nueva partida")
 	await secs(1.0)
-	if part != "historia":
+	if not part in ["historia", "pc"]:
 		await press("Saltar")
 		await frames(4)
 	await call(part)
@@ -1060,6 +1061,156 @@ func animales() -> void:
 	await frames(3)
 	await shot("fermin")
 	main.panel().close()
+
+func key(k: Key) -> void:
+	for d: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.keycode = k
+		e.pressed = d
+		Input.parse_input_event(e)
+		await frames(3)
+func mouse(p: Vector2, button := 0, down := false) -> void:
+	var at := get_window().get_final_transform() * p
+	var e: InputEventMouse = InputEventMouseMotion.new() if button == 0 else InputEventMouseButton.new()
+	if button > 0:
+		e.button_index = button
+		e.pressed = down
+	else: e.relative = Vector2(9, 9)
+	e.position = at
+	e.global_position = at
+	Input.parse_input_event(e)
+	await frames(3)
+func click(p: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	await mouse(p, button, true)
+	await mouse(p, button, false)
+func pad(b: JoyButton) -> void:
+	for d: bool in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		e.pressed = d
+		Input.parse_input_event(e)
+		await frames(3)
+func axis(a: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = a
+	e.axis_value = v
+	Input.parse_input_event(e)
+	await frames(2)
+
+## Lleva la flecha del control hasta un punto, como lo haría una persona.
+func aim(to: Vector2) -> void:
+	var p: PadPointer = main.find_children("*", "PadPointer", true, false)[0]
+	for i in 400:
+		var d := to - p.at
+		if d.length() < 6.0: break
+		var v := (d / 90.0).limit_length(1.0)
+		if v.length() < 0.3: v = v.normalized() * 0.3
+		await axis(JOY_AXIS_LEFT_X, v.x)
+		await axis(JOY_AXIS_LEFT_Y, v.y)
+	await axis(JOY_AXIS_LEFT_X, 0)
+	await axis(JOY_AXIS_LEFT_Y, 0)
+	ok(p.at.distance_to(to) < 14.0, "la flecha del control llega al botón")
+
+## Solo teclado, ratón y control: nada de toques.
+func pc() -> void:
+	var w: WorldScene = main.world
+	for i in Data.story["intro"].size() * 2: await key(KEY_SPACE)
+	await secs(0.3)
+	ok(Game.story.seen, "la historia avanza con la barra espaciadora")
+	ok(not main.hud.stick.is_visible_in_tree(), "sin palanca en pantalla")
+	await secs(1.0)
+	await shot("juego")
+	for k: Array in [[KEY_I, InventoryPanel], [KEY_C, BuildPanel], [KEY_L, DealsPanel], [KEY_M, MapPanel], [KEY_P, MarketPanel], [KEY_K, ProgressPanel], [KEY_H, StoryPanel], [KEY_ESCAPE, PausePanel]]:
+		await key(k[0])
+		await frames(6)
+		ok(is_instance_of(main.panel(), k[1]), "la tecla %s abre su menú" % OS.get_keycode_string(k[0]))
+		if k[0] in [KEY_ESCAPE, KEY_I]: await shot("menu_" + OS.get_keycode_string(k[0]).to_lower())
+		await key(KEY_ESCAPE)
+		await frames(8)
+		ok(main.panel() == null, "Esc lo cierra")
+	# rueda: herramienta y zoom
+	var before := Game.tools.equipped
+	await click(Vector2(640, 300), MOUSE_BUTTON_WHEEL_DOWN)
+	ok(Game.tools.equipped != before, "la rueda cambia de herramienta")
+	await click(Vector2(640, 300), MOUSE_BUTTON_WHEEL_UP)
+	ok(Game.tools.equipped == before, "y regresa")
+	var z := Settings.zoom
+	await key(KEY_MINUS)
+	ok(Settings.zoom < z or z == 2.0, "menos aleja")
+	Settings.zoom = z
+	w.set_zoom(z)
+	# caminar con clic derecho y con WASD
+	var from := w.player.tpos
+	var free := Vector2i.ZERO
+	for x in range(-3, 4):
+		for y in range(-3, 4):
+			var q := Iso.cell(from) + Vector2i(x, y)
+			if free == Vector2i.ZERO and absi(x) + absi(y) == 3 and range(4).all(func(i: int) -> bool: return not Game.world.is_solid(Vector2i(Vector2(Iso.cell(from)).lerp(Vector2(q), i / 3.0).round()))): free = q
+	await click(w.get_canvas_transform() * Iso.center(free), MOUSE_BUTTON_RIGHT)
+	print("  va a ", w.player.walk_goal, " desde ", from)
+	await secs(1.2)
+	ok(w.player.tpos.distance_to(from) > 0.8, "clic derecho camina")
+	# arar con el ratón, y que el cuadro siga al ratón
+	var c := Vector2i.ZERO
+	var r := Game.land.rect("p_hogar")
+	for y in range(r.position.y + 2, r.end.y - 4):
+		for x in range(r.position.x + 2, r.end.x - 4):
+			if c == Vector2i.ZERO and range(4).all(func(i: int) -> bool: return Game.farm.can_till(Vector2i(x + i, y)) and not Game.world.is_solid(Vector2i(x + i, y + 1))): c = Vector2i(x, y)
+	await teleport(Vector2(c) + Vector2(0.5, 1.5))
+	Game.tools.equip("azadon")
+	await secs(0.6)
+	var on := w.get_canvas_transform() * Iso.center(c)
+	await mouse(on)
+	await frames(4)
+	ok(w.view.cursor.position == Iso.center(c), "el cuadro sigue al ratón")
+	await click(on)
+	await secs(1.5)
+	ok(Game.farm.tiles.has(c), "clic izquierdo ara")
+	await mouse(Vector2(900, 200))
+	await shot("arado")
+	# control: caminar, menús y cruceta sin caminar
+	from = w.player.tpos
+	await axis(JOY_AXIS_LEFT_X, 1.0)
+	await secs(0.6)
+	await axis(JOY_AXIS_LEFT_X, 0.0)
+	ok(w.player.tpos.distance_to(from) > 0.5, "la palanca del control camina")
+	ok(PadPointer.using, "se nota que es un control")
+	await shot("control")
+	from = w.player.tpos
+	before = Game.tools.equipped
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	ok(Game.tools.equipped != before, "RB cambia de herramienta")
+	await pad(JOY_BUTTON_START)
+	await frames(8)
+	ok(main.panel() is PausePanel and w.player.tpos == from, "Start abre la pausa")
+	var b := find_button("Ventana")
+	if b != null: await aim(mid(b))
+	await shot("control_menu")
+	b = find_button("Ayuda")
+	if b != null:
+		await aim(mid(b))
+		await pad(JOY_BUTTON_A)
+		await frames(10)
+	ok(main.panel() is HelpPanel, "A elige con la flecha")
+	for t: String in ["Teclas", "Control"]:
+		b = find_button(t)
+		ok(b != null, "pestaña " + t)
+		if b != null:
+			await click(mid(b))
+			await frames(6)
+			await shot("ayuda_" + t.to_lower())
+	await pad(JOY_BUTTON_B)
+	await frames(8)
+	ok(main.panel() == null, "B cierra")
+	await key(KEY_F11)
+	ok(Settings.fullscreen, "F11 pantalla completa")
+	await key(KEY_F11)
+	ok(not Settings.fullscreen, "F11 regresa a ventana")
+	main.show_title()
+	await secs(1.0)
+	ok(find_button("Salir del juego") != null, "la portada deja salir")
+	await shot("portada")
 
 func historia() -> void:
 	for i in Data.story["intro"].size():

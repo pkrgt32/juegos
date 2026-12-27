@@ -24,6 +24,10 @@ func _ready() -> void:
 	fader.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(fader)
 	Events.story_ending.connect(_on_ending)
+	if not Settings.touch:
+		var pad := PadPointer.new()
+		pad.main = self
+		top.add_child(pad)
 	show_title()
 
 func show_title() -> void:
@@ -148,6 +152,8 @@ func open_panel(kind: String, id: String) -> void:
 
 func _on_panel_closed() -> void:
 	if hud == null or not is_instance_valid(hud) or not is_inside_tree(): return
+	# De Pausa a Ayuda: sigue habiendo un menú abierto.
+	if panel() != null: return
 	hud.set_controls_visible(true)
 	world.set_zoom(Settings.zoom)
 
@@ -170,6 +176,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
 
 func _unhandled_key_input(e: InputEvent) -> void:
+	if e.is_pressed() and not e.is_echo() and (e as InputEventKey).physical_keycode == KEY_F11 and not Settings.touch:
+		Settings.set_fullscreen(not Settings.fullscreen)
+		return
 	if e.is_action_pressed("ui_cancel"): _back()
 
 ## Botón Atrás de Android: cierra el panel, abre la pausa o sale desde la portada.
@@ -179,4 +188,4 @@ func _back() -> void:
 	if not slides.is_empty(): slides[0].skip()
 	elif p != null: p.close()
 	elif hud != null: open_panel("pause", "")
-	else: get_tree().quit()
+	elif Settings.touch: get_tree().quit()

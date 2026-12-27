@@ -96,6 +96,7 @@ func _build_controls() -> void:
 	_root.add_child(stick)
 	use_button = _touch("azadon", 150.0)
 	use_button.pressed.connect(_toggle_work)
+	stick.visible = Settings.touch
 	Events.machine_changed.connect(_refresh)
 	for i in 3:
 		var b := _touch("hablar", 100.0)
@@ -204,9 +205,7 @@ func _build_placer() -> void:
 	v.add_child(_build_text)
 	var r := UiKit.row(12)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
-	r.add_child(UiKit.button("Cancelar", func() -> void:
-		if _build["index"] < 0 and _build["type"] == "": Game.tools.equip("azadon")
-		end_build()))
+	r.add_child(UiKit.button("Cancelar", cancel_build))
 	_turn = UiKit.button("Girar puerta", _turn_gate)
 	r.add_child(_turn)
 	_build_ok = UiKit.button("Poner aquí", _confirm_build, true)
@@ -233,6 +232,10 @@ func _place_building(type: String, index: int) -> void:
 func _build_rect() -> Rect2i:
 	return HerdSystem.footprint(_build["center"]) if _build["type"] == "" else Game.builds.footprint(_build["type"], _build["center"])
 
+func cancel_build() -> void:
+	if _build["index"] < 0 and _build["type"] == "": Game.tools.equip("azadon")
+	end_build()
+
 func end_build() -> void:
 	if _build.is_empty(): return
 	_build = {}
@@ -251,7 +254,7 @@ func _show_build() -> void:
 		return
 	var no := Game.herd.why_not_place(_build["center"], _build["gate"], _build["index"])
 	_build_ok.disabled = no != ""
-	_build_text.text = no if no != "" else "Arrastra el corral. Toca la cerca para poner ahí la puerta."
+	_build_text.text = no if no != "" else Settings.say("Arrastra el corral. Toca la cerca para poner ahí la puerta.")
 	world.view.show_ghost(HerdSystem.footprint(_build["center"]).position, _build["gate"], no == "")
 
 func _show_building() -> void:
@@ -366,7 +369,8 @@ func _process(_delta: float) -> void:
 	if world == null: return
 	_taps.mouse_filter = Control.MOUSE_FILTER_STOP if _root.visible else Control.MOUSE_FILTER_IGNORE
 	world.player.stick = stick.value
-	world.player.holding = use_button.held or (_build.is_empty() and Input.is_physical_key_pressed(KEY_SPACE))
+	world.player.holding = use_button.held or (_build.is_empty() and _root.visible and (Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A) and world.player.hover == Vector2.INF))
+	if world.player.hover != Vector2.INF: world.player.hover = world.get_canvas_transform().affine_inverse() * _pointer
 	_time.text = "%02d:%02d" % [Game.clock.hour(), Game.clock.minute() / 10 * 10]
 	_date.text = "%s\n%s %d · Año %d" % [Game.weather.display_name() + (": riega sola" if Game.weather.is_raining() else ""), Game.clock.season_name(), Game.clock.day_of_season(), Game.clock.year()]
 	_speed.caption = "x%d" % Game.clock.speed
@@ -390,7 +394,8 @@ func _process(_delta: float) -> void:
 	if _needs_dirty: _refresh_needs()
 	var text := _machine_text() if driving else Game.farm.describe(world.player.target())
 	if not _near.is_empty() and (text == "" or plot != ""): text = "\n".join(_near.map(func(n: Dictionary) -> String: return n["name"]))
-	_info.text = text
+	_info.text = Settings.say(text)
+	_hints()
 	_info_box.visible = text != ""
 	_arrange()
 
@@ -411,7 +416,7 @@ func _refresh() -> void:
 	var q := Game.quests.current()
 	if q.is_empty(): _quest.text = Game.story.short_goal()
 	_quest_box.visible = _quest.text != ""
-	if not q.is_empty(): _quest.text = "%s  (%d/%d)" % [q["text"], mini(Game.quests.progress, int(q["n"])), int(q["n"])]
+	if not q.is_empty(): _quest.text = "%s  (%d/%d)" % [Settings.say(q["text"]), mini(Game.quests.progress, int(q["n"])), int(q["n"])]
 	for i in _floors.get_child_count(): (_floors.get_child(i) as TouchButton).highlighted = Data.floors.keys()[i] == Game.tools.floor_id
 	(_root.get_node("btn_story") as TouchButton).highlighted = Game.story.news
 	var bar := Game.tools.bar
@@ -484,6 +489,49 @@ func _draw_arrow() -> void:
 		var r: float = 22.0 * k[0]
 		_arrow.draw_colored_polygon(PackedVector2Array([c + dir * r, c - dir * r * 0.7 + side * r * 0.8, c - dir * r * 0.7 - side * r * 0.8]), k[1])
 
+## Teclas a la vista: cambian si el último mando usado fue el control.
+const KEYS := {"story": KEY_H, "builder": KEY_C, "deals": KEY_L, "map": KEY_M, "market": KEY_P, "skills": KEY_K, "pause": KEY_ESCAPE}
+func _hints() -> void:
+	if Settings.touch: return
+	var pad := PadPointer.using
+	for i in 3: talk_buttons[i].key = ["X", "Y", "RS"][i] if pad else ["E", "R", "F"][i]
+	use_button.key = "A" if pad else "Espacio"
+	for k: String in KEYS: (_root.get_node("btn_" + k) as TouchButton).key = {"pause": "≡", "map": "SELECT"}.get(k, "") if pad else "Esc" if k == "pause" else OS.get_keycode_string(KEYS[k])
+	for i in ToolSystem.BAR_SIZE: (_bar.get_child(i) as TouchButton).key = "" if pad else str(i + 1)
+	bag_button.key = "↑" if pad else "I"
+
+## Siguiente o anterior cuadro ocupado de la barra.
+func cycle_tool(step: int) -> void:
+	if not _root.visible or not _build.is_empty() or not _bar.visible: return
+	var bar := Game.tools.bar
+	var i := bar.find(Game.tools.equipped)
+	for k in bar.size():
+		i = posmod(i + step, bar.size())
+		if bar[i] != "":
+			Game.tools.equip(bar[i])
+			Sfx.play("clic")
+			return
+
+func zoom_step(step: int) -> void:
+	Settings.zoom = Settings.ZOOMS[clampi(Settings.ZOOMS.find(Settings.zoom) + step, 0, Settings.ZOOMS.size() - 1)]
+	Settings.save()
+	world.set_zoom(Settings.zoom)
+
+var _pointer := Vector2.ZERO
+## Casilla bajo el ratón, para señalarla antes de hacer clic.
+func _hover(e: InputEvent) -> void:
+	if Settings.touch or not e is InputEventMouseMotion: return
+	_pointer = (e as InputEventMouse).global_position
+	world.player.hover = world.get_canvas_transform().affine_inverse() * _pointer
+
+func _wheel(e: InputEvent) -> bool:
+	if not e is InputEventMouseButton or not e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: return false
+	if e.pressed:
+		var up: bool = e.button_index == MOUSE_BUTTON_WHEEL_UP
+		if e.ctrl_pressed: zoom_step(1 if up else -1)
+		else: cycle_tool(-1 if up else 1)
+	return true
+
 func _cycle_speed() -> void:
 	var s := GameClock.SPEEDS
 	Game.clock.speed = s[(s.find(Game.clock.speed) + 1) % s.size()]
@@ -496,7 +544,7 @@ func _open(kind: String, id: String) -> void:
 	open_panel.emit(kind, id)
 
 func interact(i := 0) -> void:
-	if i < _near.size(): _do(_near[i])
+	if _build.is_empty() and i < _near.size(): _do(_near[i])
 
 func _do(what: Dictionary) -> void:
 	if what["kind"] in ["drive", "drive_off"]:
@@ -524,6 +572,12 @@ func _do(what: Dictionary) -> void:
 
 func _on_world_tap(e: InputEvent) -> void:
 	if world == null: return
+	_hover(e)
+	if _wheel(e): return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and _build.is_empty():
+		# Clic derecho: solo caminar.
+		world.player.go_to(Iso.to_tile(world.get_canvas_transform().affine_inverse() * (e as InputEventMouse).global_position), 0.3)
+		return
 	var at: Vector2 = world.get_canvas_transform().affine_inverse() * (e as InputEventMouse).global_position if e is InputEventMouse else Vector2.ZERO
 	if not _build.is_empty():
 		_build_tap(e, at)
@@ -538,6 +592,14 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if key >= KEY_1 and key <= KEY_9: _equip_slot(key - KEY_1)
 	match key:
 		KEY_E: interact()
+		KEY_R: interact(1)
+		KEY_F: interact(2)
+		KEY_K: _open("skills", "")
+		KEY_H: _open("story", "")
+		KEY_T: _cycle_speed()
+		KEY_EQUAL, KEY_KP_ADD: zoom_step(1)
+		KEY_MINUS, KEY_KP_SUBTRACT: zoom_step(-1)
+		KEY_ENTER, KEY_KP_ENTER: if not _build.is_empty() and not _build_ok.disabled: _confirm_build()
 		KEY_I: _open("inventory", "")
 		KEY_P: _open("market", "")
 		KEY_M: _open("map", "")
@@ -545,6 +607,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_C: _open("builder", "")
 		KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
+			if not _build.is_empty():
+				cancel_build()
+				return
 			_open("pause", "")
 
 func toast(text: String, icon: String) -> void:

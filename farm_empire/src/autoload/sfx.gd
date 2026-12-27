@@ -20,7 +20,6 @@ func _ready() -> void:
 		var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
 		s.loop = true
 		p.stream = s
-		p.volume_db = {"musica": -6.0, "noche": -10.0, "motor": -14.0}.get(n, -4.0)
 		add_child(p)
 		_loops[n] = p
 	Events.hour_passed.connect(func(_h: int) -> void: refresh())
@@ -34,7 +33,7 @@ func play(id: String, db := 0.0, pitch := 1.0) -> void:
 	_next = (_next + 1) % _voices.size()
 	v.stream = _streams[id]
 	v.pitch_scale = pitch * randf_range(0.94, 1.06)
-	v.volume_db = db
+	v.volume_db = db + Settings.LEVEL_DB[Settings.sound_level]
 	v.play()
 
 func refresh() -> void:
@@ -48,5 +47,6 @@ func refresh() -> void:
 
 func _loop(id: String, on: bool) -> void:
 	var p: AudioStreamPlayer = _loops[id]
+	p.volume_db = {"musica": -6.0, "noche": -10.0, "motor": -14.0}.get(id, -4.0) + Settings.LEVEL_DB[Settings.music_level if id == "musica" else Settings.sound_level]
 	if on and not p.playing: p.play()
 	elif not on and p.playing: p.stop()

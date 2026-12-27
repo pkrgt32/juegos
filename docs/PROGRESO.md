@@ -15,6 +15,15 @@
 | 11. Interfaz, sonido, animación | Hecha: animaciones, partículas, voces, ayuda y ambiente |
 | 12. Optimización y Android | Hecha en lo que se puede medir aquí. **Falta probar en teléfonos reales** |
 
+## 0.11.0: versión para PC
+- Programa para Windows y Linux, pensado para Steam ([guía](STEAM.md)). Android sigue igual.
+- Teclado y ratón: el cuadro sigue al ratón, clic trabaja, clic derecho camina, la rueda cambia de herramienta. Cada botón muestra su tecla.
+- Control de consola: caminar, herramientas, menús con una flecha en pantalla. Las ayudas cambian solas entre teclado y control.
+- Pausa: pantalla completa o ventana (F11), 30/60/144 y volumen por niveles. "Salir del juego" en la portada. Ayuda: pestañas Teclas y Control.
+- Voces de vaca y oveja cambiadas por grabaciones de uso libre ([créditos](CREDITOS.md)).
+- Arreglado: al ir de Pausa a Ayuda reaparecían los botones del juego detrás.
+- Sin probar: el `.exe` en un Windows real y controles reales (se probaron simulados).
+
 ## 0.10.0: la historia de don Francisco y mapa grande
 - **Mapa:** de 256 a 384 casillas por lado (2.25 veces más). Crece hacia el sur y el este sin mover nada, así las partidas viejas siguen igual. Cuatro regiones nuevas (Llanos del Sur, Valle Verde, San Isidro, Costa Serena con playa y mar), un segundo pueblo con dos compradores y cinco terrenos nuevos.
 - **Carreteras de asfalto** rectas, con raya amarilla y blanca, entre los pueblos y las regiones. Los senderos secundarios siguen siendo de tierra.

@@ -29,6 +29,8 @@ var _msg_cool := 0.0
 var _region := ""
 var _rig: TractorView
 var puffs: Puffs
+## Punto del mundo bajo el ratón (INF si se está usando el teclado o el control).
+var hover := Vector2.INF
 
 func _ready() -> void:
 	setup("player", Game.player_tile)
@@ -70,7 +72,9 @@ func _base_speed() -> float: return Game.machines.speed() if Game.machines.drivi
 
 ## Al empezar a apretar se decide si el trazo pone o quita.
 func _set_holding(v: bool) -> void:
-	if v and not holding: Game.tools.begin_stroke(target())
+	if v and not holding:
+		hover = Vector2.INF
+		Game.tools.begin_stroke(target())
 	holding = v
 
 func input_dir() -> Vector2:
@@ -78,7 +82,9 @@ func input_dir() -> Vector2:
 	if v == Vector2.ZERO:
 		v = Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)),
 			int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
-		if v == Vector2.ZERO: v = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+		if v == Vector2.ZERO: v = Vector2(int(Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_LEFT)),
+			int(Input.is_physical_key_pressed(KEY_DOWN)) - int(Input.is_physical_key_pressed(KEY_UP)))
+		if v == Vector2.ZERO: v = Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	return dir_vector(dir_index(v)) if v.length() > 0.25 else Vector2.ZERO
 
 func cancel() -> void:
@@ -109,6 +115,7 @@ func _process(delta: float) -> void:
 	else:
 		var d := input_dir()
 		if d != Vector2.ZERO:
+			hover = Vector2.INF
 			cancel()
 			steered.emit()
 			walk(d, speed(), delta, true)
@@ -120,6 +127,7 @@ func _process(delta: float) -> void:
 		if holding and queue.is_empty() and not Game.mounted(): use_tool()
 	if _busy <= 0.0: _hold_tool()
 	var t := Iso.cell(walk_goal) if walk_goal != Vector2.INF else target()
+	if hover != Vector2.INF and queue.is_empty() and walk_goal == Vector2.INF: t = Iso.cell(Iso.to_tile(hover))
 	view.show_cursor(t, _cursor_color(t))
 	view.cursor.visible = not Game.mounted()
 

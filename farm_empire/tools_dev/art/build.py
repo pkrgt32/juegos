@@ -93,6 +93,7 @@ if __name__ == '__main__':
     h = sprites['cottage_r'].image()
     ic.paste(Image.new('RGBA', (48, 22), R['water'][4]), (0, 0)); ic.paste(h.crop(h.getbbox()).resize((44, 38), Image.NEAREST), (2, 4), h.crop(h.getbbox()).resize((44, 38), Image.NEAREST))
     ic.resize((192, 192), Image.NEAREST).save(f'{OUT}/../icon.png')
+    pc = Image.new('RGBA', (256, 256)); pc.paste(ic.resize((240, 240), Image.NEAREST), (8, 8)); pc.save(f'{OUT}/../icon_pc.png')
     story.save(f'{OUT}/../story', sprites)
     ui.save(f'{OUT}/../ui')
     print('atlas', im.size, len(meta))

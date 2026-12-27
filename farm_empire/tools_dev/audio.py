@@ -58,7 +58,7 @@ def recorded(name, a, b):
     x = np.frombuffer(raw, '<i2')[int(a * SR):int(b * SR)] / 32768; f = np.fft.rfftfreq(len(x), 1 / SR)
     x = np.fft.irfft(np.fft.rfft(x) * f ** 4 / (f ** 4 + 140 ** 4), len(x)); k = int(.03 * SR); x[:k] *= np.linspace(0, 1, k); x[-2 * k:] *= np.linspace(1, 0, 2 * k); return x
 def animals():
-    save('vaca', recorded('vaca', .83, 1.95), .85); save('oveja', recorded('oveja', .1, 1.25), .8)
+    save('vaca', recorded('vaca', .02, 2.0), .85); save('oveja', recorded('oveja', .2, 1.24), .8)
     cluck = lambda f, d: voice(d, (f, f * 1.25, f * .9), (((900, 1250, 1000), 300, 1), ((2300, 2600, 2400), 450, .7)), (0, 0), .1, .02, .008, d * .6)
     save('gallina', seq((0, cluck(420, .09)), (.17, cluck(440, .09)), (.33, cluck(430, .08)), (.47, voice(.38, (470, 760, 700, 520), (((1000, 1500, 1200), 350, 1), ((2600, 3000, 2600), 500, .8)), (28, .25), .1, .02, .02, .2))), .8)
     save('cerdo', seq((0, grunt(.2, (62, 78, 55))), (.3, grunt(.17, (66, 80, 60))), (.56, grunt(.36, (58, 96, 84, 50), .35))), .8)

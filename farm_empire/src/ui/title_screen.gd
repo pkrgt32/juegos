@@ -32,6 +32,7 @@ func _main() -> void:
 	_menu.add_child(v)
 	if Game.has_save(): _menu.add_child(_wide("Continuar", func() -> void: start.emit(false), true))
 	_menu.add_child(_wide("Nueva partida", _ask_new if Game.has_save() else func() -> void: start.emit(true), not Game.has_save()))
+	if not Settings.touch: _menu.add_child(_wide("Salir del juego", func() -> void: get_tree().quit(), false))
 
 func _ask_new() -> void:
 	UiKit.clear(_menu)
