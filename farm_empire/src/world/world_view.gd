@@ -33,6 +33,9 @@ var lights: Array[Sprite2D] = []
 ## Comederos y bebederos a la vista.
 var troughs: Dictionary[Vector2i, Sprite2D] = {}
 var _ghost: Node2D
+## Contorno de la ampliación en venta que se está mirando.
+var _plot: Node2D
+var _plot_id := ""
 var _decor: Dictionary[Vector2i, String] = {}
 var _building := Vector2i(-1, -1)
 var _faded: Array[Vector2i] = []
@@ -357,7 +360,7 @@ func _rebuild_decor() -> void:
 				var ey := y == r.position.y or y == r.end.y - 1
 				if not (ex or ey): continue
 				var t := Vector2i(x, y)
-				if Game.world.feature(t) != WorldMap.F.NONE or Game.world.structure_at.has(t): continue
+				if Game.world.feature(t) != WorldMap.F.NONE or Game.world.structure_at.has(t) or Game.land.is_owned(t): continue
 				if (ex and ey) or (ex and (y - r.position.y) % 4 == 0) or (ey and (x - r.position.x) % 4 == 0):
 					_decor[t] = "post_sale"
 
@@ -510,3 +513,23 @@ func _ghost_floor(r: Rect2i, color: Color) -> void:
 	p.polygon = PackedVector2Array([Iso.to_world(a), Iso.to_world(Vector2(b.x, a.y)), Iso.to_world(b), Iso.to_world(Vector2(a.x, b.y))])
 	p.color = color
 	_ghost.add_child(p)
+
+## Marca en el suelo el terreno que se puede comprar. "" lo quita.
+func show_plot(id: String) -> void:
+	if id == _plot_id: return
+	_plot_id = id
+	if _plot != null: _plot.queue_free()
+	_plot = null
+	if id == "": return
+	var tiles := Game.land.plot_tiles(id)
+	_plot = Node2D.new()
+	add_child(_plot)
+	# Debajo de personajes y objetos, encima del suelo.
+	move_child(_plot, cursor.get_index())
+	_plot.draw.connect(func() -> void:
+		for t in tiles:
+			var o := Vector2(t)
+			var c: Array[Vector2] = [Iso.to_world(o), Iso.to_world(o + Vector2(1, 0)), Iso.to_world(o + Vector2(1, 1)), Iso.to_world(o + Vector2(0, 1))]
+			_plot.draw_colored_polygon(PackedVector2Array(c), Color(1.0, 0.9, 0.4, 0.14))
+			for i in 4:
+				if not t + NEIGHBORS[i] in tiles: _plot.draw_line(c[i], c[(i + 1) % 4], Color("f6d95a"), 1.5))

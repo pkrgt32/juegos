@@ -148,7 +148,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 				if obj != "": _drop(t, obj)
 				return _done("till", "azada")
 			if ft != null: return _res(false, "Aquí hay un cultivo. Si lo quieres quitar, usa la pala" if ft.crop != "" else "")
-			if not Game.land.is_owned(t): return _res(false, "Este terreno no es tuyo")
+			if not Game.land.is_owned(t): return _res(false, Game.land.why_not_mine(t))
 			if Game.herd.tile_at.has(t): return _res(false, "Aquí está el corral")
 			if Game.land.is_path(t): return _res(false, "Esto es camino. Para cultivar aquí, quítalo con la herramienta Camino")
 			return _res(false, _blocked(obj))
@@ -168,7 +168,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 			return _res(false, "Aquí no hay nada que cortar")
 		"camino":
 			if Game.land.set_path(t, adding): return _done("path", "azada")
-			if not Game.land.is_owned(t): return _res(false, "Este terreno no es tuyo")
+			if not Game.land.is_owned(t): return _res(false, Game.land.why_not_mine(t))
 			return _res(false, "Ahí hay tierra arada: quítala con la pala" if ft != null else "" if Game.land.can_edit_path(t) else "Ahí no se puede poner camino")
 		"pala":
 			if ft != null:

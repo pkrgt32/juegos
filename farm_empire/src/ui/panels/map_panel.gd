@@ -67,6 +67,7 @@ func _draw_map() -> void:
 	_canvas.draw_set_transform_matrix(m)
 	_canvas.draw_texture_rect(_texture, Rect2(0, 0, Game.world.size, Game.world.size), false)
 	for id: String in Data.parcels: _canvas.draw_rect(Rect2(Game.land.rect(id)), Color("6cab42") if Game.land.owned.has(id) else Color("f6d95a"), false, 2.0)
+	for id: String in Game.land.plots: _canvas.draw_rect(Rect2(Game.land.rect(id)), Color("6cab42"), false, 2.0)
 	_canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 	for id: String in Data.parcels:
 		var c := Game.land.rect(id).get_center()

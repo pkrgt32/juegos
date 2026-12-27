@@ -57,9 +57,25 @@ def animals():
     save('oveja', voice(.85, (300, 345, 335, 290), (((620, 850, 800), 220, 1), ((1650, 1800, 1700), 280, .9), ((2700, 2800, 2700), 350, .5)), (9.5, .75), .06, .02, .04, .2), .8)
     cluck = lambda f, d: voice(d, (f, f * 1.25, f * .9), (((900, 1250, 1000), 300, 1), ((2300, 2600, 2400), 450, .7)), (0, 0), .1, .02, .008, d * .6)
     save('gallina', seq((0, cluck(420, .09)), (.17, cluck(440, .09)), (.33, cluck(430, .08)), (.47, voice(.38, (470, 760, 700, 520), (((1000, 1500, 1200), 350, 1), ((2600, 3000, 2600), 500, .8)), (28, .25), .1, .02, .02, .2))), .8)
-    oink = lambda f, d: voice(d, (f, f * 1.35, f * .85), (((520, 800, 600), 200, 1), ((1300, 1600, 1300), 300, .9), ((2500, 2600), 450, .5)), (38, .8), .22, .05, .02, d * .4)
-    save('cerdo', seq((0, oink(110, .2)), (.27, oink(125, .17)), (.52, oink(150, .3))), .8)
-if __name__ == '__main__' and 'animales' in __import__('sys').argv: animals()
+    save('cerdo', seq((0, grunt(.2, (62, 78, 55))), (.3, grunt(.17, (66, 80, 60))), (.56, grunt(.36, (58, 96, 84, 50), .35))), .8)
+def grunt(d, rate, open_=.15):
+    """Gruñido: golpes de aire lentos e irregulares que hacen resonar la nariz (primero cerrada, luego abierta).
+    A diferencia de una nota, no tiene tono fijo: por eso suena a cerdo y no a motor."""
+    n = int(SR * d); tail = int(SR * .06); src = np.zeros(n + tail); u = np.linspace(0, 1, n); curve = lambda c: np.interp(u, np.linspace(0, 1, len(c)), c)
+    hz = curve(rate); at = 0.
+    while at < n - 1:
+        i = int(at); m = min(int(SR * .006), n - i); src[i:i + m] += (np.hanning(m) * .5 + rng.normal(0, .55, m) * np.linspace(1, 0, m)) * rng.uniform(.65, 1.1)
+        at += SR / hz[i] * rng.normal(1, .1)
+    src[:n] += rng.normal(0, .07, n)
+    def mouth(F):
+        k = t(.05); ir = sum(g * np.exp(-np.pi * bw * k) * np.sin(2 * np.pi * f * k) for f, bw, g in F); return np.convolve(src, ir)[:n]
+    shut = mouth(((430, 90, .8), (980, 130, 1), (2050, 260, .55))); wide = mouth(((680, 110, .8), (1450, 170, 1), (2600, 300, .6)))
+    mix = np.clip((u - open_) / .4, 0, 1); x = shut * (1 - mix) + wide * mix
+    # Lo más grave no sale por el altavoz de un teléfono: se quita para dar volumen a lo que sí se oye.
+    sp = np.fft.rfft(x); f = np.fft.rfftfreq(n, 1 / SR); x = np.fft.irfft(sp * (f ** 2 / (f ** 2 + 520 ** 2)) ** 2, n)
+    x *= np.minimum(1, u * d / .015) * (1 - u) ** .8; x /= np.abs(x).max(); return np.tanh(x * 1.6)
+if __name__ == '__main__' and 'cerdo' in __import__('sys').argv: animals_only = save; save = lambda n, *a, **k: animals_only(n, *a, **k) if n == 'cerdo' else None; animals()
+elif __name__ == '__main__' and 'animales' in __import__('sys').argv: animals()
 elif __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); e = lambda x, p=4: x * env(len(x), .003, p)
     save('paso', e(noise(.07, 9)), .25); save('azada', seq((0, e(noise(.16, 14))), (0, tone(110, .12, 'sin', 4, -.5)))); save('agua', seq(*[(i * .05, tone(500 + rng.uniform(0, 700), .09, 'sin', 3, .5) * .5) for i in range(7)], (0, e(noise(.4, 3), 2) * .3)), .5)

@@ -74,7 +74,7 @@ func _offer() -> bool:
 	var ct: Dictionary = k["contract"]
 	var long := t >= float(ct["trust"]) and Game.rng.randf() < float(ct["chance"]) and (crop.is_empty() or float(crop["days"]) <= 3.0)
 	var price := 0.5 * (float(Data.items[item]["price"]) + Game.market.price(item))
-	var value := (float(k["base_value"]) + float(k["value_per_land"]) * (Game.land.owned.size() - 1) + float(k["value_per_trust"]) * t) * Game.rng.randf_range(0.7, 1.4)
+	var value := (float(k["base_value"]) + float(k["value_per_land"]) * (Game.land.holdings() - 1.0) + float(k["value_per_trust"]) * t) * Game.rng.randf_range(0.7, 1.4)
 	var top := float(k["max_units"])
 	var makers := producers(item)
 	if makers > 0:

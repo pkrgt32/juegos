@@ -18,6 +18,7 @@ var _time: Label
 var _weather: TextureRect
 var _money: Label
 var _speed: TouchButton
+var _dev: TouchButton
 var _quest: Label
 var _quest_box: Control
 var _info: Label
@@ -94,6 +95,9 @@ func _build_controls() -> void:
 		b.pressed.connect(func() -> void: _open(d[1], ""))
 	_speed = _touch("", 60.0, "square")
 	_speed.pressed.connect(_cycle_speed)
+	_dev = _touch("", 60.0, "square")
+	_dev.caption = "DEV"
+	_dev.pressed.connect(func() -> void: _open("dev", ""))
 	_bar = UiKit.row(6)
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_bar)
@@ -262,6 +266,7 @@ func _arrange() -> void:
 	var date: Control = _root.get_node("date")
 	date.reset_size()
 	_speed.position = date.position + Vector2(date.size.x + 10, 6)
+	_dev.position = _speed.position + Vector2(68, 0)
 	var money: Control = _root.get_node("money")
 	money.reset_size()
 	money.position = Vector2(_root.get_node("btn_deals").position.x - money.size.x - 16, date.position.y)
@@ -291,18 +296,23 @@ func _process(_delta: float) -> void:
 		var b := talk_buttons[i]
 		b.visible = i < _near.size() and _build.is_empty()
 		if b.visible:
-			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral"}[_near[i]["kind"]]
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
+	var plot := ""
+	for n in _near:
+		if n["kind"] == "plot" and _build.is_empty(): plot = n["id"]
+	world.view.show_plot(plot)
 	_arrow.queue_redraw()
 	if _needs_dirty: _refresh_needs()
 	var text := Game.farm.describe(world.player.target())
-	if not _near.is_empty() and text == "": text = "\n".join(_near.map(func(n: Dictionary) -> String: return n["name"]))
+	if not _near.is_empty() and (text == "" or plot != ""): text = "\n".join(_near.map(func(n: Dictionary) -> String: return n["name"]))
 	_info.text = text
 	_info_box.visible = text != ""
 	_arrange()
 
 func _refresh() -> void:
-	_money.text = UiKit.money(Game.money)
+	_money.text = "Infinito" if Game.infinite() else UiKit.money(Game.money)
+	_dev.visible = Settings.dev
 	_weather.texture = Art.icon("luna" if Game.clock.is_night() and Game.weather.today == "sol" else Game.weather.today)
 	var id := Game.tools.equipped
 	use_button.icon_id = id

@@ -28,3 +28,4 @@ La simulación no conoce la pantalla. Los módulos de `Game` son objetos puros q
 - **Sistema nuevo:** clase que extiende `GameModule` y una línea en `Game._ready()`. Ya recibe horas, días, guardado y carga.
 - **Regenerar arte y audio:** `python3 tools_dev/art/build.py` y `python3 tools_dev/audio.py` (Pillow, numpy, ffmpeg).
 - **Mapa más grande:** `world_size` en `config.json`.
+- **Atajo de prueba:** una función en `src/core/dev_tools.gd` y su botón en `dev_panel.gd`.

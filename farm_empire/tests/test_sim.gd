@@ -736,6 +736,107 @@ func test_deals_save() -> void:
 	ok(Game.deals.offers.size() > 0 and Game.deals.offers.all(func(d: Dictionary) -> bool: return d["expires"] > 24), "partida vieja recibe pedidos de hoy")
 	hours(24)
 
+func test_plots() -> void:
+	Game.money = 1000000
+	var gap := Vector2i(138, 167)
+	ok(Game.land.parcel_at(gap) == "" and Game.land.plot_for_sale(gap) != "", "la franja junto a la finca se puede comprar")
+	ok(Game.land.plot_for_sale(Vector2i(128, 128)) == "" and Game.land.plot_for_sale(Vector2i(20, 20)) == "", "ni el pueblo ni lo lejano")
+	ok(Game.land.plot_for_sale(Vector2i(138, 172)) == "", "un terreno con nombre no se vende como ampliación")
+	ok(not Game.farm.can_till(gap) and Game.land.why_not_mine(gap) == LandSystem.NOT_YOURS, "antes no es mío")
+	var id := Game.land.plot_for_sale(gap)
+	var before := {}
+	for t in Game.land.plot_tiles(id): before[t] = Game.world.natural_object(t)
+	var cost := Game.land.price(id)
+	ok(Game.land.buy(id) and not Game.land.buy(id) and Game.money == 1000000 - cost, "comprar una vez")
+	ok(Game.land.is_owned(gap) and before.keys().all(func(t: Vector2i) -> bool: return Game.world.natural_object(t) == before[t]), "comprar no cambia los árboles")
+	var beds := 0
+	for t in Game.land.plot_tiles(id): beds += int(Game.farm.can_till(t))
+	ok(beds > 8, "se puede cultivar la franja: %d casillas" % beds)
+	ok(Game.farm.till(gap + Vector2i(1, 0)) and Game.farm.plant(gap + Vector2i(1, 0), "trigo"), "arar y sembrar en la ampliación")
+	hours(30)
+	# comprar en cadena: siempre pegado a lo propio, cada vez más caro por casilla
+	var last := 0.0
+	var paid := cost
+	for i in 25:
+		var next := ""
+		for y in range(100, 220, 3):
+			for x in range(90, 200, 3):
+				if next == "": next = Game.land.plot_for_sale(Vector2i(x, y))
+		ok(next != "", "siempre hay colindantes")
+		if next == "": break
+		var each := Game.land.price(next) / float(Game.land.plot_tiles(next).size())
+		if Game.land.price(next) > 60 and Game.land.info(next)["name"] == Game.land.info(id)["name"]:
+			ok(each > last * 0.98, "cada vez cuesta más: %.2f y %.2f" % [last, each])
+			last = each
+		paid += Game.land.price(next)
+		for t in Game.land.plot_tiles(next):
+			if Game.world.structure_at.has(t) or Game.world.feature(t) == WorldMap.F.PAVE: ok(false, "vende el pueblo")
+		ok(Game.land.buy(next), "comprar colindante")
+	print("  26 ampliaciones cuestan $%d; la última a $%.1f por casilla" % [paid, last])
+	# guardar y cargar
+	Game.running = true
+	Game.save_game()
+	var snap := _snapshot()
+	Game.new_game()
+	ok(Game.land.plots.is_empty() and not Game.land.is_owned(gap), "partida nueva sin ampliaciones")
+	ok(Game.load_game() and _snapshot() == snap and Game.land.is_owned(gap), "se guardan las ampliaciones")
+	Game.running = false
+	# vender: pierde dinero, limpia solo lo suyo
+	var home := free_tile()
+	Game.farm.till(home)
+	var got := 0
+	for p: String in Game.land.plots.keys():
+		got += Game.land.sale_value(p)
+		ok(Game.land.sell(p), "vender ampliación")
+	ok(got < paid and Game.farm.get_tile(gap + Vector2i(1, 0)) == null and Game.farm.get_tile(home) != null, "vender pierde dinero y no toca la finca")
+
+func test_corral_across_lands() -> void:
+	Game.money = 1000000
+	Game.land.buy("p_vecina")
+	for x in [138, 148]: Game.land.buy(Game.land.plot_for_sale(Vector2i(x, 167)))
+	var placed := false
+	for x in range(136, 146):
+		for y in [167, 168]:
+			var c := Vector2i(x, y)
+			for q in HerdSystem.SIZE * HerdSystem.SIZE:
+				var t := HerdSystem.footprint(c).position + Vector2i(q % HerdSystem.SIZE, q / HerdSystem.SIZE)
+				if Game.world.object_at(t) != "": Game.world.remove_object(t)
+			if not placed and Game.herd.why_not_place(c) == "": placed = Game.herd.place(c)
+	ok(placed, "un corral cabe entre dos terrenos propios")
+	ok(not Game.land.sell("p_vecina") and Game.land.owned.size() == 4, "no se vende el suelo bajo el corral")
+
+func test_dev() -> void:
+	Settings.dev = true
+	Settings.infinite = true
+	ok(Game.money == Game.PLENTY and Game.land.buy("p_dorada") and Game.pay(5000) and Game.money == Game.PLENTY, "dinero infinito no se gasta")
+	Game.running = true
+	ok(DevTools.keep_copy(), "copia de la partida")
+	Settings.infinite = false
+	ok(Game.money == 300, "al apagarlo vuelve el dinero de verdad")
+	pen()
+	for s: String in ["gallina"]: ok(DevTools.couple(s), "pareja de prueba")
+	DevTools.animals_ready()
+	ok(Game.herd.animals.values().any(func(a: Animal) -> bool: return a.ready), "animales listos")
+	var t := free_tile()
+	Game.farm.till(t)
+	Game.farm.plant(t, "trigo")
+	DevTools.tend()
+	ok(DevTools.ripen() == 1 and Game.farm.get_tile(t).is_ripe(), "madurar")
+	DevTools.next_season()
+	ok(Game.clock.season() == 1 and Game.clock.hour() == 8, "siguiente estación: %s %d:00" % [Game.clock.season_name(), Game.clock.hour()])
+	DevTools.to_auction()
+	ok(Game.auction.is_open(), "ir a la subasta")
+	for f: Callable in [DevTools.new_orders, DevTools.full_trust, DevTools.max_tools, DevTools.seeds, DevTools.all_land, DevTools.skip_quest, DevTools.weather.bind("lluvia")]: f.call()
+	ok(Game.deals.offers.size() == 5 and Game.tools.level("azadon") == 3 and Game.land.owned.size() == Data.parcels.size() and Game.quests.index >= 1, "atajos")
+	Game.deals.accept(Game.deals.offers[0])
+	DevTools.fill_orders()
+	ok(Game.deals.can_finish(Game.deals.active[0]), "dame lo que piden")
+	Game.save_game()
+	ok(DevTools.restore_copy() and Game.load_game() and Game.money == 300 and Game.clock.day() == 0, "volver a la partida de antes")
+	Game.running = false
+	Settings.dev = false
+	DirAccess.remove_absolute(Game.save_path + DevTools.COPY)
+
 func test_bar() -> void:
 	var bar := Game.tools.bar
 	ok(bar == (["azadon", "regadera", "hoz", "hacha", "pico", "semilla_trigo"] as Array[String]), "barra inicial %s" % [bar])

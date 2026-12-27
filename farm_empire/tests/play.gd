@@ -575,3 +575,75 @@ func negocios() -> void:
 	await press("Subasta")
 	await frames(3)
 	await shot("agenda")
+
+func pruebas() -> void:
+	# Una corrida interrumpida pudo dejar el modo encendido.
+	Settings.dev = false
+	Settings.infinite = false
+	# comprar el terreno de junto
+	await teleport(Vector2(139.5, 166.2))
+	main.world.player.facing = 0
+	await secs(0.5)
+	ok(main.world.view._plot_id != "", "se marca el terreno colindante")
+	await shot("colindante")
+	Game.earn(2000)
+	for i in main.hud._near.size():
+		if main.hud._near[i]["kind"] == "plot":
+			await tap(mid(main.hud.talk_buttons[i]))
+			break
+	await frames(5)
+	ok(main.panel() is LandPanel, "el botón amarillo abre la compra")
+	await shot("comprar")
+	await press("Comprar por")
+	await frames(3)
+	await press("Sí")
+	await frames(6)
+	ok(Game.land.plots.size() == 1 and main.panel() == null, "terreno comprado")
+	await teleport(Vector2(140.5, 169.0))
+	await secs(2.5)
+	await shot("comprado")
+	for t: Vector2i in main.world.view._decor: if Game.land.is_owned(t) and main.world.view._decor[t].begins_with("post"): ok(false, "poste en lo propio")
+	# modo desarrollador
+	main.open_panel("pause", "")
+	await frames(4)
+	var rows: Array = main.panel().content.get_children()
+	for r: Node in rows:
+		if r.get_child_count() > 1 and r.get_child(0) is Label and r.get_child(0).text == "Modo desarrollador":
+			await tap(mid(r.get_child(1)))
+			break
+	await frames(5)
+	ok(Settings.dev and DevTools.has_copy(), "encender el modo desarrollador guarda una copia")
+	await shot("pausa")
+	ok(main.panel().get_child(1).get_child(0).size.y <= 700.0, "la pausa cabe en la pantalla")
+	await press("Pruebas")
+	await frames(6)
+	ok(main.panel() is DevPanel, "abre las pruebas")
+	var m := Game.money
+	await press("Infinito")
+	await frames(4)
+	ok(Game.money == Game.PLENTY, "dinero infinito")
+	await shot("dev")
+	await press("+1 hora")
+	await frames(4)
+	var bar: VScrollBar = main.panel().content.get_child(0).get_v_scroll_bar()
+	bar.value = 9999
+	await frames(4)
+	await shot("dev_abajo")
+	await press("Fermín")
+	await secs(1.0)
+	ok(main.panel() == null and main.world.player.tpos.distance_to(Vector2(201, 127)) < 1.0, "viajar")
+	await shot("viaje")
+	await tap(mid(main.hud._dev))
+	await frames(5)
+	ok(main.panel() is DevPanel, "el botón DEV abre las pruebas")
+	main.panel().content.get_child(0).get_v_scroll_bar().value = 9999
+	await frames(4)
+	await press("Volver a como")
+	await frames(4)
+	await press("Sí")
+	await secs(1.0)
+	Settings.infinite = false
+	ok(Game.money == m and main.panel() == null and Game.pause_count == 0, "volver a la partida de antes: %d" % Game.money)
+	Settings.dev = false
+	Settings.save()
+	DirAccess.remove_absolute(Game.save_path + DevTools.COPY)

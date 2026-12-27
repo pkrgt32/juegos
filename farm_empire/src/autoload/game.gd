@@ -21,7 +21,12 @@ var modules: Dictionary[String, GameModule] = {}
 var rng := RandomNumberGenerator.new()
 var player_tile := Vector2.ZERO
 var player_facing := 0
-var money := 0
+## El dinero real está en _cash; con el infinito activo no se gasta y vuelve intacto al apagarlo.
+const PLENTY := 999999999
+var _cash := 0
+var money: int:
+	get: return PLENTY if infinite() else _cash
+	set(v): _cash = v
 var running := false
 ## Cada panel abierto suma un motivo de pausa.
 var pause_count := 0
@@ -80,20 +85,22 @@ func sleep_until_morning() -> void:
 	while clock.hour() != wake: run_hours(clock.skip_hour())
 	save_game()
 
+func infinite() -> bool: return Settings.dev and Settings.infinite
+
 func earn(amount: int) -> void:
-	money += amount
+	_cash += amount
 	Events.money_changed.emit(money)
 
 func pay(amount: int) -> bool:
 	if amount < 0 or money < amount: return false
-	money -= amount
+	if not infinite(): _cash -= amount
 	Events.money_changed.emit(money)
 	return true
 
 func save_game() -> bool:
 	if not running: return false
 	_autosave = 0.0
-	var d := {"rng_seed": rng.seed, "rng_state": rng.state, "money": money, "player": player_tile, "facing": player_facing}
+	var d := {"rng_seed": rng.seed, "rng_state": rng.state, "money": _cash, "player": player_tile, "facing": player_facing}
 	for k: String in modules: d[k] = modules[k].to_save()
 	var ok := SaveFile.write(save_path, d)
 	if ok: Events.saved.emit()

@@ -15,6 +15,12 @@
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
 
+## 0.3.1: ampliaciones y modo desarrollador
+- Se puede comprar el terreno que colinda con el propio, en cuadros de 12 x 10 que rellenan también las franjas entre terrenos. Cada compra sube 8% el precio de la siguiente. Se marca en amarillo al acercarse.
+- Un corral puede ocupar dos terrenos propios vecinos.
+- Modo desarrollador en Pausa: dinero infinito (no toca el dinero real), tiempo, clima, cultivos, animales, objetos, pedidos, viajes y sonidos. Al encenderlo guarda una copia de la partida para poder volver.
+- Voz del cerdo rehecha como gruñido.
+
 ## 0.3.0: Fase 6, pedidos, contratos y subastas
 - Libreta de pedidos desde cualquier lugar: los vecinos piden productos posibles según temporada, animales y mochila, con plazo y mejor paga que el mercado.
 - Entrega en persona, también por partes. Lo entregado de un pedido vencido se paga a menos.

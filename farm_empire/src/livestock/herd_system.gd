@@ -62,15 +62,14 @@ static func footprint(center: Vector2i) -> Rect2i: return Rect2i(center - Vector
 ## skip: corral que se está moviendo, que no se estorba a sí mismo.
 func why_not_place(center: Vector2i, gate: Array = GATE, skip := -1) -> String:
 	var r := footprint(center)
-	var parcel := Game.land.parcel_at(center)
-	if not Game.land.owned.has(parcel): return "Solo puedes ponerlo en tu terreno"
-	if not Game.land.rect(parcel).encloses(r): return "Muy cerca de la orilla del terreno"
+	if not Game.land.is_owned(center): return "Solo puedes ponerlo en tu terreno"
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			var t := Vector2i(x, y)
+			if not Game.land.is_owned(t): return "Se sale de tu terreno"
 			if Game.farm.tiles.has(t): return "Ahí hay tierra arada: quítala con la pala"
 			if tile_at.get(t, skip) != skip: return "Ahí ya hay un corral"
-			if not Game.world.is_arable(t) or t == Game.land.sign_tile(parcel): return "Ahí no cabe: estorba un edificio, camino o agua"
+			if not Game.world.is_arable(t) or t == Game.land.sign_tile(Game.land.parcel_at(t)): return "Ahí no cabe: estorba un edificio, camino o agua"
 			var o := Game.world.object_at(t)
 			if o != "" and not Data.objects[o].get("soft", false): return "Estorba: " + str(Data.objects[o]["name"]) + ". Quítalo primero"
 	for g: Vector2i in gate:
@@ -121,9 +120,10 @@ func _index_tiles() -> void:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x): tile_at[Vector2i(x, y)] = i
 
-func has_corral_in(r: Rect2i) -> bool:
-	for c: Variant in corrals:
-		if c != null and r.has_point(c["at"]): return true
+## Un corral puede ocupar dos terrenos vecinos: cuenta para los dos.
+func has_corral_on(parcel: String) -> bool:
+	for t: Vector2i in tile_at:
+		if Game.land.parcel_at(t) == parcel: return true
 	return false
 
 func members(i: int) -> Array[Animal]:

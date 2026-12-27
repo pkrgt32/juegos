@@ -29,6 +29,7 @@ Heredas una finca pequeña en un valle abierto y la conviertes en un negocio. Ca
 | Tierras Doradas | Fertilidad de hasta 95% | Zona avanzada, aún sin comerciante |
 
 Nueve parcelas con precio según tamaño, fertilidad, agua, acceso, suelo y un índice que cambia cada día.
+Además, el terreno pegado a lo propio se compra por ampliaciones; cada una cuesta 8% más que la anterior y revenderla deja 80% de lo pagado. El pueblo y los puestos no se venden.
 
 ## Agricultura
 - **Crecimiento por hora** = agua x fertilidad x malezas x temporada x salud.

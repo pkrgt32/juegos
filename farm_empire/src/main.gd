@@ -79,7 +79,12 @@ func open_panel(kind: String, id: String) -> void:
 		"help": p = HelpPanel.new()
 		"map": p = MapPanel.new()
 		"market": p = MarketPanel.new()
-		"parcel", "land": p = LandPanel.new(id)
+		"parcel", "land", "plot": p = LandPanel.new(id)
+		"dev":
+			p = DevPanel.new()
+			(p as DevPanel).travel.connect(world.teleport)
+			(p as DevPanel).reload.connect(func() -> void:
+				if DevTools.restore_copy(): start_game(false))
 		"deals": p = DealsPanel.new()
 		"npc": p = LandPanel.new() if Data.npcs[id].get("land", false) else AuctionPanel.new() if Data.npcs[id].get("auction", false) else ShopPanel.new(id)
 		"corral": p = HerdPanel.new(int(id))
@@ -92,6 +97,9 @@ func open_panel(kind: String, id: String) -> void:
 			(p as PausePanel).help.connect(func() -> void:
 				panel().close()
 				open_panel("help", ""))
+			(p as PausePanel).dev.connect(func() -> void:
+				panel().close()
+				open_panel("dev", ""))
 			(p as PausePanel).quit_to_title.connect(func() -> void:
 				Game.save_game()
 				show_title())

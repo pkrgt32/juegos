@@ -101,7 +101,8 @@ func natural_object(t: Vector2i) -> String:
 	if f != F.NONE: return ""
 	var density := 1.0
 	var parcel: String = Game.land.parcel_at(t)
-	if parcel != "":
+	# En una ampliación queda la naturaleza que ya había: el jugador la limpia.
+	if Data.parcels.has(parcel):
 		density = 0.25 if Data.parcels[parcel].get("clear", false) else 0.6
 		if t == Game.land.sign_tile(parcel): return ""
 	elif near_structure(t): return ""

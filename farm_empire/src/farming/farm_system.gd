@@ -35,7 +35,7 @@ func till(t: Vector2i) -> bool:
 	if not can_till(t): return false
 	if Game.world.object_at(t) != "": Game.world.remove_object(t)
 	var ft := FarmTile.new()
-	ft.fertility = float(fallow.get(t, Data.parcels[Game.land.parcel_at(t)]["fertility"]))
+	ft.fertility = float(fallow.get(t, Game.land.info(Game.land.parcel_at(t))["fertility"]))
 	fallow.erase(t)
 	if Game.weather.is_raining(): ft.water = 1.0
 	tiles[t] = ft
@@ -184,15 +184,12 @@ func summary() -> Dictionary[String, int]:
 
 static func weed_level(ft: FarmTile) -> int: return 0 if ft.weeds < 0.3 else 1 if ft.weeds < 0.65 else 2
 
-func tilled_in(r: Rect2i) -> int:
-	var n := 0
+func tiles_of(parcel: String) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
 	for t: Vector2i in tiles:
-		if r.has_point(t): n += 1
-	return n
-
-func clear_rect(r: Rect2i) -> void:
-	for t: Vector2i in tiles.keys():
-		if r.has_point(t): untill(t)
+		if Game.land.parcel_at(t) == parcel: out.append(t)
+	return out
+func tilled_in(parcel: String) -> int: return tiles_of(parcel).size()
 
 func describe(t: Vector2i) -> String:
 	var ft := get_tile(t)

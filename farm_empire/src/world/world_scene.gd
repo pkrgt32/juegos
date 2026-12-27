@@ -55,6 +55,17 @@ func _ready() -> void:
 	_update_light()
 	player._sync()
 
+## Lleva al jugador a otro lugar sin caminar (modo desarrollador).
+func teleport(at: Vector2) -> void:
+	_visit = {}
+	player.cancel()
+	player.tpos = at
+	player.position = Iso.to_world(at)
+	player._sync()
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+	view.load_visible_now()
+
 func set_zoom(z: float) -> void: camera.zoom = Vector2(z, z)
 
 func _process(delta: float) -> void:
@@ -167,6 +178,10 @@ func interactables() -> Array[Dictionary]:
 			else:
 				var p := Game.land.parcel_at(t)
 				if p != "" and Game.land.sign_tile(p) == t: _offer(found, "parcel", p, "Leer letrero", d)
+	# Terreno colindante en venta, donde está parado o en la casilla a la que mira.
+	var plot := Game.land.plot_for_sale(here)
+	if plot == "": plot = Game.land.plot_for_sale(player.target())
+	if plot != "": _offer(found, "plot", plot, "Comprar este terreno: " + UiKit.money(Game.land.price(plot)), 1.9)
 	var out: Array[Dictionary] = []
 	out.assign(found.values())
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["d"] < b["d"])
