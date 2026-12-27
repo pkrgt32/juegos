@@ -15,6 +15,7 @@ def plaster(ramp, d=0, base=6):
         return ramp[(3 if (int(a) * 5 + int(b) * 11) % 37 else 2) - d]
     return f
 def shingle(ramp, d=0):
+    if callable(ramp): return ramp(d)
     def f(a, b):
         row = int(b) // 4
         if int(b) % 4 == 0: return ramp[max(0, 1 - d)]
@@ -94,10 +95,46 @@ def sg_bag(c, x, y): c.ball(x, y, 4, 4, R['leaf'], .1); c.rect(x, y - 5, 1, 3, R
 def sg_coin(c, x, y): c.ball(x, y, 4, 4, R['yellow'], .15)
 def sg_map(c, x, y): c.rect(x - 4, y - 3, 9, 7, R['grass'][3]); c.line(x - 4, y + 2, x + 4, y - 2, R['blue'][2], 1); c.p(x, y - 2, R['red'][2])
 
+def ruin():
+    """La casa abandonada: tablas grises, techo con agujeros, ventanas tapadas y maleza."""
+    rng = random.Random(4); holes = [(rng.uniform(4, 70), rng.uniform(3, 26), rng.uniform(2.5, 6)) for _ in range(9)]
+    gray = [mix(a, b, .5) for a, b in zip(R['bark'], R['stone'])]; old = [mix(a, b, .55) for a, b in zip(R['roofr'], R['bark'])]
+    def roof(d):
+        base = shingle(old, d)
+        def f(a, b):
+            for x, y, q in holes:
+                k = math.hypot((a - x) * .8, b - y)
+                if k < q: return INK if int(a) % 5 else R['wood'][1]
+                if k < q + 1.2: return R['wood'][2]
+            return R['leaf'][2] if (int(a) * 13 + int(b) * 7) % 41 == 0 else base(a, b)
+        return f
+    def wall(d):
+        base = planks(gray, d)
+        return lambda a, b: INK if (int(a) // 5 * 7) % 11 == 3 and 16 < b < 27 else R['leaf'][2 - d] if b < 5 + (int(a) * 7 % 5) and int(a) % 3 else base(a, b)
+    c = house(4, 31, 28, wall, roof, R['bark'], chimney=False)
+    # tablas clavadas y maleza al pie
+    x, y = int(c.ax - 32), int(c.ay - 5)
+    for dx, dy in ((-18, -8), (14, 8)): c.line(x + dx, y + dy - 16, x + dx + 13, y + dy - 7, R['wood'][3], 2); c.line(x + dx, y + dy - 6, x + dx + 13, y + dy - 11, R['wood'][2], 2)
+    for i in range(46):
+        s = rng.choice((-1, 1)); k = rng.random(); px = c.ax + s * 64 * (1 - k); py = c.ay + 32 * k + rng.uniform(0, 3)
+        for h in range(rng.randrange(3, 9)): c.p(px + (h > 4) * s, py - h, R['leaf'][2 if h < 3 else 3])
+    return c
+
+def grand():
+    """La casa como la tenía don Francisco: blanca, teja roja y flores."""
+    c = house(4, 38, 32, lambda d: plaster(R['white'], d, 8), R['roofr'], R['blue'])
+    rng = random.Random(8)
+    for i in range(30):
+        s = -1 if i % 2 else 1; k = rng.random()
+        if s < 0 and .38 < k < .64: continue
+        px = c.ax + s * 62 * (1 - k); py = c.ay + 32 * k; c.rect(px - 1, py - 4, 4, 4, R['leaf'][1 + i % 3]); c.rect(px, py - 6, 2, 2, R[('red', 'yellow', 'pink')[i % 3]][3])
+    return c
+
 def buildings():
     W = R['wood']; cr = R['cream']
     out = {
         'farmhouse': house(4, 33, 30, lambda d: planks(R['cream'], d), R['roofr'], W),
+        'farmhouse_ruin': ruin(), 'farmhouse_grand': grand(),
         'store': house(4, 33, 28, lambda d: plaster(cr, d), R['roofg'], W, sign=sg_bag),
         'market': house(4, 33, 28, lambda d: plaster(cr, d), R['roofr'], W, sign=sg_coin, chimney=False),
         'office': house(4, 34, 28, lambda d: plaster(R['stone'], d), R['roofb'], W, sign=sg_map),

@@ -1,0 +1,121 @@
+{
+ "house": {
+  "money": 150,
+  "madera": 20
+ },
+ "start_with": "Bienvenido a lo que queda del rancho. La casa se está cayendo. Junta madera de los tablones y tocones del terreno y arréglala.",
+ "intro": [
+  [
+   "ciudad",
+   "Trabajabas de godín en la ciudad: tráfico, oficina, jefe... y la quincena que nunca alcanzaba. Ya no podías más."
+  ],
+  [
+   "anuncio",
+   "Una noche viste un anuncio: \"Vendo rancho barato, listo para trabajar\". Juntaste todos tus ahorros y lo compraste."
+  ],
+  [
+   "ruina",
+   "Pero al llegar viste la verdad: te estafaron. El rancho estaba olvidado, la casa se caía y no quedaba ni un animal."
+  ],
+  [
+   "vecina",
+   "Una vecina, doña Carmen, se acercó: \"¿Así te lo vendieron? Ay... si hubieras visto este lugar antes.\""
+  ],
+  [
+   "gloria",
+   "\"Cuando don Francisco vivía, este era el mejor rancho de toda la zona. Daba trabajo y comida a medio pueblo.\""
+  ],
+  [
+   "partes",
+   "\"Pero murió, y sus hijos vendieron el rancho por partes. A ti solo te tocó el pedazo de la casa.\""
+  ],
+  [
+   "meta",
+   "No te vas a rendir. Recuperarás cada tierra, harás que el rancho vuelva a producir... ¡y te harás multimillonario!"
+  ]
+ ],
+ "ending": [
+  [
+   "gloria_color",
+   "El rancho de don Francisco volvió a ser el mejor de toda la zona. Y esta vez, lo levantaste tú."
+  ],
+  [
+   "final",
+   "Doña Carmen sonríe: \"Don Francisco estaría orgulloso\". Llegaste estafado y sin nada. Hoy eres multimillonario. ¡Y el rancho sigue creciendo!"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "Un techo propio",
+   "goal": "Repara la casa",
+   "measure": "house",
+   "n": 1,
+   "money": 100,
+   "before": "La casa se está cayendo. Junta madera de los tablones y tocones del terreno y arréglala.",
+   "after": "¡Mírala! Ya parece casa otra vez. Ahora a despertar esa tierra."
+  },
+  {
+   "title": "La tierra despierta",
+   "goal": "Cosecha 40 cultivos",
+   "measure": "harvest",
+   "n": 40,
+   "money": 250,
+   "before": "Don Francisco decía: tierra que se trabaja, nunca traiciona. Siembra y cosecha.",
+   "after": "Hacía años que no veía crecer nada aquí."
+  },
+  {
+   "title": "El primer pedazo",
+   "goal": "Ten 2 tierras de don Francisco",
+   "measure": "lands",
+   "n": 2,
+   "money": 400,
+   "before": "El hijo mayor vendió La Milpa Vieja, la de aquí junto. Pregunta por ella y recupérala.",
+   "after": "¡Un pedazo del rancho volvió a casa! Faltan los demás."
+  },
+  {
+   "title": "Vuelven los animales",
+   "goal": "Ten 6 animales",
+   "measure": "animals",
+   "n": 6,
+   "money": 800,
+   "before": "Antes aquí se oían vacas y gallinas desde temprano. Qué falta hacen.",
+   "after": "Ya se oye como antes. Me dan ganas de llorar."
+  },
+  {
+   "title": "Medio rancho",
+   "goal": "Ten 5 tierras de don Francisco",
+   "measure": "lands",
+   "n": 5,
+   "money": 3000,
+   "before": "Busca en el mapa las tierras marcadas con un libro: todas fueron de don Francisco.",
+   "after": "La gente del pueblo ya habla de ti."
+  },
+  {
+   "title": "Rancho productivo",
+   "goal": "Fabrica 60 productos",
+   "measure": "make",
+   "n": 60,
+   "money": 5000,
+   "before": "Don Francisco hacía su propio queso y su harina. Construye fábricas y produce.",
+   "after": "¡Ese olor a pan! Como en los buenos tiempos."
+  },
+  {
+   "title": "El rancho completo",
+   "goal": "Recupera las 9 tierras de don Francisco",
+   "measure": "lands",
+   "n": 9,
+   "money": 20000,
+   "before": "Ya casi. Que no quede ni un pedazo del rancho en otras manos.",
+   "after": "Está completo. Los vecinos y yo te arreglamos la casa como la tenía él."
+  },
+  {
+   "title": "Multimillonario",
+   "goal": "Junta una fortuna de $2,000,000",
+   "measure": "wealth",
+   "n": 2000000,
+   "money": 0,
+   "before": "Tu dinero y tus tierras cuentan. Demuéstrale a quien te estafó de qué estás hecho.",
+   "after": "Lo lograste."
+  }
+ ]
+}

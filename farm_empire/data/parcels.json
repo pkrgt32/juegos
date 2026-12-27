@@ -1,11 +1,16 @@
 {
-  "p_hogar": {"name": "Finca del Abuelo", "rect": [132, 152, 18, 15], "soil": "franco", "fertility": 0.55, "water": 0.5, "access": 0.9, "clear": true, "owned": true},
-  "p_vecina": {"name": "Lote del Vecino", "rect": [132, 169, 18, 14], "soil": "franco", "fertility": 0.5, "water": 0.4, "access": 0.9},
-  "p_oeste": {"name": "Campo del Camino", "rect": [106, 154, 19, 18], "soil": "arenoso", "fertility": 0.4, "water": 0.3, "access": 0.9},
-  "p_vega": {"name": "Vega del Río", "rect": [96, 108, 18, 16], "soil": "limoso", "fertility": 0.7, "water": 0.95, "access": 0.7},
-  "p_bosque": {"name": "Claro del Bosque", "rect": [44, 199, 20, 16], "soil": "humifero", "fertility": 0.75, "water": 0.5, "access": 0.4},
-  "p_pradera": {"name": "Pradera Grande", "rect": [174, 102, 24, 22], "soil": "franco", "fertility": 0.5, "water": 0.45, "access": 0.6},
-  "p_sierra": {"name": "Terraza Alta", "rect": [132, 72, 16, 14], "soil": "arcilloso", "fertility": 0.35, "water": 0.4, "access": 0.4},
-  "p_dorada": {"name": "Tierra Dorada", "rect": [176, 177, 22, 22], "soil": "humifero", "fertility": 0.95, "water": 0.7, "access": 0.5},
-  "p_oasis": {"name": "Orilla Dorada", "rect": [206, 178, 20, 20], "soil": "limoso", "fertility": 0.9, "water": 0.95, "access": 0.4}
+  "p_hogar": {"name": "Casa de don Francisco", "rect": [132, 152, 18, 15], "soil": "franco", "fertility": 0.55, "water": 0.5, "access": 0.9, "clear": true, "owned": true, "francisco": true, "memory": "Aquí vivía don Francisco. En las tardes tocaba la guitarra en el portal."},
+  "p_vecina": {"name": "La Milpa Vieja", "rect": [132, 169, 18, 14], "soil": "franco", "fertility": 0.5, "water": 0.4, "access": 0.9, "francisco": true, "memory": "Aquí sembraba su maíz. Regalaba elotes a todo el que pasaba."},
+  "p_oeste": {"name": "El Potrero del Camino", "rect": [106, 154, 19, 18], "soil": "arenoso", "fertility": 0.4, "water": 0.3, "access": 0.9, "francisco": true, "memory": "Aquí descansaban sus caballos después del trabajo."},
+  "p_vega": {"name": "La Vega del Río", "rect": [96, 108, 18, 16], "soil": "limoso", "fertility": 0.7, "water": 0.95, "access": 0.7, "francisco": true, "memory": "Aquí daba el mejor arroz de la zona, con agua todo el año."},
+  "p_bosque": {"name": "El Claro del Bosque", "rect": [44, 199, 20, 16], "soil": "humifero", "fertility": 0.75, "water": 0.5, "access": 0.4, "francisco": true, "memory": "De aquí sacó la madera para levantar su casa con sus propias manos."},
+  "p_pradera": {"name": "La Pradera Grande", "rect": [174, 102, 24, 22], "soil": "franco", "fertility": 0.5, "water": 0.45, "access": 0.6, "francisco": true, "memory": "Aquí pastaban sus vacas. Decían que no se alcanzaban a contar."},
+  "p_sierra": {"name": "La Terraza Alta", "rect": [132, 72, 16, 14], "soil": "arcilloso", "fertility": 0.35, "water": 0.4, "access": 0.4, "francisco": true, "memory": "Aquí subía a ver todo su rancho cuando salía el sol."},
+  "p_dorada": {"name": "La Tierra Dorada", "rect": [176, 177, 22, 22], "soil": "humifero", "fertility": 0.95, "water": 0.7, "access": 0.5, "francisco": true, "memory": "La tierra más buena del rancho. Nunca quiso venderla."},
+  "p_oasis": {"name": "La Orilla Dorada", "rect": [206, 178, 20, 20], "soil": "limoso", "fertility": 0.9, "water": 0.95, "access": 0.4, "francisco": true, "memory": "Aquí le pidió matrimonio a su esposa, doña Lupe."},
+  "p_valle": {"name": "Hacienda del Valle", "rect": [264, 48, 26, 22], "soil": "humifero", "fertility": 0.8, "water": 0.65, "access": 0.5},
+  "p_costa": {"name": "Mirador del Mar", "rect": [318, 166, 22, 18], "soil": "arenoso", "fertility": 0.6, "water": 0.85, "access": 0.5},
+  "p_sanisidro": {"name": "Huerta de San Isidro", "rect": [306, 252, 22, 18], "soil": "franco", "fertility": 0.65, "water": 0.6, "access": 0.9},
+  "p_llanos": {"name": "Llano Grande", "rect": [174, 288, 30, 26], "soil": "arenoso", "fertility": 0.55, "water": 0.35, "access": 0.7},
+  "p_sur": {"name": "Hacienda del Sur", "rect": [96, 268, 26, 24], "soil": "franco", "fertility": 0.6, "water": 0.5, "access": 0.7}
 }

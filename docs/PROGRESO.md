@@ -15,6 +15,13 @@
 | 11. Interfaz, sonido, animación | Hecha: animaciones, partículas, voces, ayuda y ambiente |
 | 12. Optimización y Android | Hecha en lo que se puede medir aquí. **Falta probar en teléfonos reales** |
 
+## 0.10.0: la historia de don Francisco y mapa grande
+- **Mapa:** de 256 a 384 casillas por lado (2.25 veces más). Crece hacia el sur y el este sin mover nada, así las partidas viejas siguen igual. Cuatro regiones nuevas (Llanos del Sur, Valle Verde, San Isidro, Costa Serena con playa y mar), un segundo pueblo con dos compradores y cinco terrenos nuevos.
+- **Carreteras de asfalto** rectas, con raya amarilla y blanca, entre los pueblos y las regiones. Los senderos secundarios siguen siendo de tierra.
+- **Pisos:** la herramienta Camino ahora es Pisos: tierra, grava, madera, piedra, ladrillo, cemento y asfalto (`data/floors.json`). Se avanza 15% más rápido sobre piso firme.
+- **Historia** (`data/story.json`, `src/story/`): introducción en láminas, doña Carmen, casa en ruinas que se repara, nueve tierras de don Francisco por recuperar, ocho capítulos y final. Una partida vieja ve la introducción, pero conserva su casa en buen estado.
+- Probado además con una partida de la versión 0.4.1.
+
 ## 0.9.0: optimización y Android (fase 12)
 - La hora de los cultivos se reparte entre fotogramas: con 2000 plantas pasa de 22 ms de golpe a 1.4 ms por fotograma en el equipo de pruebas.
 - El guardado automático escribe en otro hilo. Al salir o minimizar sigue esperando a que termine.

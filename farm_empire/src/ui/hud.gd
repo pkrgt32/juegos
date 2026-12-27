@@ -12,6 +12,8 @@ var talk_buttons: Array[TouchButton] = []
 ## Barra siempre visible: 6 cuadros y uno más que abre el inventario.
 var _bar: HBoxContainer
 var bag_button: TouchButton
+## Pisos para elegir, a la vista solo con la herramienta Pisos en la mano.
+var _floors: HBoxContainer
 var _arrow: Control
 var _date: Label
 var _time: Label
@@ -66,6 +68,7 @@ func _ready() -> void:
 	Events.start_building.connect(func(type: String) -> void: _place_building(type, -1))
 	Events.edit_building.connect(func(i: int) -> void: _place_building(Game.builds.list[i]["type"], i))
 	Events.deals_changed.connect(_refresh)
+	Events.story_changed.connect(_refresh)
 	Events.inventory_changed.connect(_refresh)
 	Events.quest_changed.connect(_refresh)
 	Events.weather_changed.connect(func(_w: String) -> void:
@@ -83,6 +86,11 @@ func set_controls_visible(on: bool) -> void:
 	_root.visible = on
 	z_index = 0 if on else 1
 
+## Durante la historia nada tapa el dibujo.
+func hide_toasts() -> void:
+	UiKit.clear(_toasts)
+	z_index = 0
+
 func _build_controls() -> void:
 	stick = Joystick.new()
 	_root.add_child(stick)
@@ -95,7 +103,7 @@ func _build_controls() -> void:
 		b.visible = false
 		b.pressed.connect(interact.bind(i))
 		talk_buttons.append(b)
-	for d: Array in [["construir", "builder"], ["pedido", "deals"], ["mapa", "map"], ["grafica", "market"], ["engrane", "pause"]]:
+	for d: Array in [["construir", "builder"], ["pedido", "deals"], ["mapa", "map"], ["grafica", "market"], ["engrane", "pause"], ["libro", "story"]]:
 		var b := _touch(d[0], 84.0)
 		b.name = "btn_" + str(d[1])
 		b.pressed.connect(func() -> void: _open(d[1], ""))
@@ -121,6 +129,19 @@ func _build_controls() -> void:
 			b.icon_id = "bolsa"
 			b.pressed.connect(func() -> void: _open("inventory", ""))
 			bag_button = b
+	_floors = UiKit.row(6)
+	_floors.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_floors)
+	for id: String in Data.floors:
+		var f := TouchButton.new("piso_" + id, 72.0, "square")
+		var cost: Dictionary = Data.floors[id]
+		f.caption = "1 mad." if cost.has("madera") else "gratis" if int(cost["money"]) == 0 else "$%d" % int(cost["money"])
+		f.pressed.connect(func() -> void:
+			Game.tools.floor_id = id
+			Sfx.play("clic")
+			toast("%s: arrastra el dedo para ponerlo" % cost["name"], "piso_" + id)
+			_refresh())
+		_floors.add_child(f)
 	_arrow = Control.new()
 	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_arrow.draw.connect(_draw_arrow)
@@ -311,6 +332,7 @@ func _layout() -> void:
 	_root.get_node("btn_deals").position = Vector2(b.x - 366, a.y)
 	_root.get_node("btn_builder").position = Vector2(b.x - 460, a.y)
 	_level.position = Vector2(b.x - 84, a.y + 96)
+	_root.get_node("btn_story").position = Vector2(b.x - 178, a.y + 96)
 	_root.get_node("date").position = a
 	_quest_box.position = a + Vector2(0, 86)
 	_region.position = Vector2(0, 170)
@@ -333,6 +355,8 @@ func _arrange() -> void:
 	_info_box.position = Vector2(date.position.x, y)
 	_bar.reset_size()
 	_bar.position = Vector2((size.x - _bar.size.x) * 0.5, size.y - _bar.size.y - 12)
+	_floors.reset_size()
+	_floors.position = Vector2((size.x - _floors.size.x) * 0.5, _bar.position.y - _floors.size.y - 10)
 	_build_box.reset_size()
 	_build_box.position = Vector2((size.x - _build_box.size.x) * 0.5, size.y - _build_box.size.y - 12)
 	_toasts.reset_size()
@@ -350,12 +374,13 @@ func _process(_delta: float) -> void:
 	var driving := Game.machines.driving
 	_bar.visible = _build.is_empty() and Game.herd.mount() == null and (not driving or Game.machines.hitched == "sembradora")
 	use_button.visible = _build.is_empty() and Game.herd.mount() == null and not (driving and Game.machines.hitched in ["", "remolque"])
+	_floors.visible = _bar.visible and not driving and Game.tools.equipped == "camino"
 	use_button.highlighted = driving and Game.machines.working
 	for i in 3:
 		var b := talk_buttons[i]
 		b.visible = i < _near.size() and _build.is_empty()
 		if b.visible:
-			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave", "collect": "cosecha", "ride": "herradura", "dismount": "bajar"}[_near[i]["kind"]]
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave", "collect": "cosecha", "ride": "herradura", "dismount": "bajar", "repair": "martillo"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
 	var plot := ""
 	for n in _near:
@@ -384,8 +409,11 @@ func _refresh() -> void:
 	book.caption = str(Game.deals.active.size()) if not Game.deals.active.is_empty() else ""
 	book.highlighted = Game.deals.ready_for() > 0
 	var q := Game.quests.current()
-	_quest_box.visible = not q.is_empty()
+	if q.is_empty(): _quest.text = Game.story.short_goal()
+	_quest_box.visible = _quest.text != ""
 	if not q.is_empty(): _quest.text = "%s  (%d/%d)" % [q["text"], mini(Game.quests.progress, int(q["n"])), int(q["n"])]
+	for i in _floors.get_child_count(): (_floors.get_child(i) as TouchButton).highlighted = Data.floors.keys()[i] == Game.tools.floor_id
+	(_root.get_node("btn_story") as TouchButton).highlighted = Game.story.news
 	var bar := Game.tools.bar
 	for i in bar.size():
 		var b: TouchButton = _bar.get_child(i)

@@ -7,10 +7,12 @@ const NEEDS := [["agua", "Necesita agua", "Planta: usa la regadera. Animal: toca
 const SOILS := [[0, "Seca"], [4, "Húmeda"], [8, "Recién regada"]]
 
 const GUIDE := [
+	["libro", "La historia", "Don Francisco tuvo aquí el mejor rancho. Repara la casa, recupera sus 9 tierras (con un libro en el mapa) y hazte multimillonario. Doña Carmen te guía."],
 	["azadon", "Cultivar", "Ara, siembra, riega y cosecha. Mira la estación en la semilla. Dentro del invernadero siempre es temporada y el aspersor riega solo."],
 	["kit_corral", "Animales", "Un tipo y un macho por corral. Con cosechas, compañía, refugio y caricias están felices y producen más. Los caballos se montan."],
 	["moneda", "Vender", "Vende en el pueblo o cumple pedidos con la libreta. Vender mucho de lo mismo baja su precio por unos días."],
 	["construir", "Construir", "El botón de la casa. El granero guarda todo; molino, lechería, fábrica e hilandería convierten tus cosechas en productos más caros."],
+	["piso_asfalto", "Pisos y carreteras", "Con la herramienta Pisos pones tierra, grava, madera, piedra, ladrillo, cemento o asfalto. Toca el mismo piso para quitarlo. Ahí avanzas más rápido."],
 	["harina", "Fabricar", "Entra al edificio y elige qué hacer. Con Repetir sigue solo mientras haya ingredientes en el granero."],
 	["tractor", "Tractor", "Lo vende Ulises, en la Herrería. Súbete, engancha un implemento con la llave y toca el botón grande para bajarlo y trabajar."],
 	["estrella", "Experiencia", "Todo lo que haces da experiencia. Con cada nivel ganas un punto: gástalo en la estrella."],

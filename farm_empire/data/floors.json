@@ -1,0 +1,38 @@
+{
+ "tierra": {
+  "name": "Camino de tierra",
+  "terrain": "ROAD",
+  "money": 0
+ },
+ "grava": {
+  "name": "Grava",
+  "terrain": "GRAVEL",
+  "money": 4
+ },
+ "madera": {
+  "name": "Madera",
+  "terrain": "WOOD",
+  "money": 0,
+  "madera": 1
+ },
+ "piedra": {
+  "name": "Piedra",
+  "terrain": "STONE",
+  "money": 10
+ },
+ "ladrillo": {
+  "name": "Ladrillo",
+  "terrain": "BRICK",
+  "money": 12
+ },
+ "cemento": {
+  "name": "Cemento",
+  "terrain": "CEMENT",
+  "money": 14
+ },
+ "asfalto": {
+  "name": "Asfalto",
+  "terrain": "ASPHALT",
+  "money": 18
+ }
+}

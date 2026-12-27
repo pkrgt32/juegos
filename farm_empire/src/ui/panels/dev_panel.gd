@@ -28,9 +28,12 @@ func build() -> void:
 	_group(v, "Escuchar", Data.animals.keys().map(func(s: String) -> Array: return [str(Data.animals[s]["name"]), Sfx.play.bind(s)]))
 	_group(v, "Mochila", [["Materiales", DevTools.give.bind({"madera": 100, "hierba": 40, "pienso": 40, "medicina": 5, "fertilizante": 10, "remedio": 5})], ["Semillas de todo", DevTools.seeds], ["Llenar práctica", DevTools.full_practice], ["Tractor con todo", DevTools.machines], ["Subir experiencia", DevTools.level_up], ["Ingredientes", DevTools.ingredients], ["Terminar fábricas", DevTools.finish_work], ["Herramientas al máximo", DevTools.max_tools]])
 	_group(v, "Pedidos y misiones", [["Pedidos nuevos", DevTools.new_orders], ["Dame lo que piden", DevTools.fill_orders], ["Confianza al máximo", DevTools.full_trust], ["Saltar misión", DevTools.skip_quest]])
+	_group(v, "Historia: capítulo %d" % (Game.story.chapter + 1), [["Reparar la casa", Game.story.restore], ["Pasar capítulo", Game.story.advance], ["Ver el final", func() -> void:
+		close()
+		Events.story_ending.emit()]])
 	var places: Array = [["Mi casa", _go.bind(Vector2(138.5, 159.5))]]
 	for id: String in Data.npcs:
-		if not Data.npcs[id].has("role") or not (Data.npcs[id].has("buys") or Data.npcs[id].has("land") or Data.npcs[id].has("auction")): continue
+		if not Data.npcs[id].has("role") or not (Data.npcs[id].has("buys") or Data.npcs[id].has("land") or Data.npcs[id].has("auction") or Data.npcs[id].has("story")): continue
 		places.append([Data.npcs[id]["name"], _go.bind(Vector2(Data.npcs[id]["at"][0], Data.npcs[id]["at"][1]) + Vector2(0, 1))])
 	_group(v, "Viajar", places)
 	_group(v, "Tu partida", [["Volver a como estaba antes de las pruebas", func() -> void:

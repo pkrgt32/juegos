@@ -3,7 +3,7 @@ extends GamePanel
 ## Mapa del mundo con la misma orientación isométrica del juego. Lo no visitado queda en sombra.
 
 const STEP := 2
-const TERRAIN_COLORS := {WorldMap.T.ROAD: "c89a66", WorldMap.T.WATER: "3f8fc0", WorldMap.T.BRIDGE: "7f4f3c", WorldMap.T.PAVE: "cdd2ca", WorldMap.T.SAND: "dfc27c", WorldMap.T.ROCK: "a1aaae", WorldMap.T.SNOW: "eaf3f5"}
+const TERRAIN_COLORS := {WorldMap.T.ROAD: "c89a66", WorldMap.T.ASPHALT: "4a4e5b", WorldMap.T.WATER: "3f8fc0", WorldMap.T.BRIDGE: "7f4f3c", WorldMap.T.PAVE: "cdd2ca", WorldMap.T.SAND: "dfc27c", WorldMap.T.ROCK: "a1aaae", WorldMap.T.SNOW: "eaf3f5"}
 
 static var _image: Image
 static var _row := 0
@@ -42,10 +42,11 @@ func build() -> void:
 	var row := UiKit.row(16)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_canvas = Control.new()
-	_canvas.custom_minimum_size = Vector2(780, 480)
+	_canvas.custom_minimum_size = Vector2(850, 500)
 	_canvas.draw.connect(_draw_map)
 	row.add_child(_canvas)
 	var side := UiKit.column(8)
+	side.add_theme_constant_override("separation", 2)
 	side.add_child(UiKit.label("Regiones", 40))
 	for id: String in Data.regions:
 		var known := Game.world.visited_regions.has(id)
@@ -53,10 +54,10 @@ func build() -> void:
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(gap)
-	for d: Array in [["casa", "Tu terreno"], ["moneda", "En venta"]]:
+	for d: Array in [["casa", "Tu terreno", UiKit.BROWN], ["moneda", "En venta", UiKit.BROWN], ["libro", "Fue de don\nFrancisco", Color("b0501f")]]:
 		var r := UiKit.row(8)
 		r.add_child(UiKit.icon(d[0], 28))
-		r.add_child(UiKit.label(d[1], 27))
+		r.add_child(UiKit.label(d[1], 27, d[2]))
 		side.add_child(r)
 	row.add_child(UiKit.grow(side))
 	content.add_child(row)
@@ -66,12 +67,15 @@ func _draw_map() -> void:
 	var m := Transform2D(Vector2(k, k * 0.5), Vector2(-k, k * 0.5), Vector2(_canvas.size.x * 0.5, 0))
 	_canvas.draw_set_transform_matrix(m)
 	_canvas.draw_texture_rect(_texture, Rect2(0, 0, Game.world.size, Game.world.size), false)
-	for id: String in Data.parcels: _canvas.draw_rect(Rect2(Game.land.rect(id)), Color("6cab42") if Game.land.owned.has(id) else Color("f6d95a"), false, 2.0)
+	for id: String in Data.parcels:
+		var col := Color("6cab42") if Game.land.owned.has(id) else Color("f08a2c") if Data.parcels[id].has("francisco") else Color("f6d95a")
+		_canvas.draw_rect(Rect2(Game.land.rect(id)), Color(col, 0.75))
+		_canvas.draw_rect(Rect2(Game.land.rect(id)), UiKit.INK, false, 1.5)
 	for id: String in Game.land.plots: _canvas.draw_rect(Rect2(Game.land.rect(id)), Color("6cab42"), false, 2.0)
 	_canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 	for id: String in Data.parcels:
 		var c := Game.land.rect(id).get_center()
-		if Game.world.discovered.has(Game.world.chunk_of(c)): _mark(m * Vector2(c), "casa" if Game.land.owned.has(id) else "moneda", 26)
+		if Data.parcels[id].has("francisco") or Game.world.discovered.has(Game.world.chunk_of(c)): _mark(m * Vector2(c), "casa" if Game.land.owned.has(id) else "libro" if Data.parcels[id].has("francisco") else "moneda", 24)
 	for i in Game.builds.list.size():
 		if Game.builds.list[i] != null: _mark(m * Vector2(Game.builds.rect(i).get_center()), "construir", 18)
 	for id: String in Data.npcs:

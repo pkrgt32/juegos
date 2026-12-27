@@ -17,6 +17,8 @@
   "rock_3": {"sprites": ["rock_3"], "name": "Peñasco", "solid": true, "tall": true, "tool": "pala", "scenery": true, "hits": 8},
   "stump": {"sprites": ["stump"], "name": "Tocón", "solid": true, "tool": "pala", "hits": 3, "drops": {"madera": [1, 2]}},
   "tallgrass": {"soft": true, "sprites": ["tallgrass"], "name": "Hierba alta", "sway": true, "tool": "hoz", "hits": 1, "drops": {"hierba": [1, 2]}, "regrow": true},
+  "palm": {"sprites": ["palm_1", "palm_2"], "solid": true, "tall": true, "sway": true, "tool": "hacha", "hits": 3, "drops": {"madera": [2, 4]}, "regrow": true, "name": "Palmera"},
+  "debris": {"sprites": ["debris_1", "debris_2"], "name": "Tablas viejas", "tool": "hacha", "hits": 1, "drops": {"madera": [2, 3]}},
   "reeds": {"sprites": ["reeds"], "name": "Juncos", "sway": true},
   "lily": {"sprites": ["lily"], "name": "Nenúfar"},
   "mushroom": {"soft": true, "sprites": ["mushroom"], "name": "Hongos"},

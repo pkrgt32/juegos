@@ -235,6 +235,7 @@ func interactables() -> Array[Dictionary]:
 			elif Game.world.structure_at.has(t):
 				var w := structure_action(Game.world.structure_at[t])
 				if not w.is_empty(): _offer(found, w["kind"], w["id"], w["name"], d)
+				if w.get("kind", "") == "sleep" and Game.story.house == 0: _offer(found, "repair", "", "Reparar la casa", d + 0.01)
 			else:
 				var p := Game.land.parcel_at(t)
 				if p != "" and Game.land.sign_tile(p) == t: _offer(found, "parcel", p, "Leer letrero", d)
@@ -284,7 +285,7 @@ func visit(at: Vector2) -> bool:
 		var d := at.distance_to(n.position + Vector2(0, -15))
 		if not n.is_available() or d >= 17.0: continue
 		var info: Dictionary = Data.npcs[id]
-		if not (info.has("buys") or info.has("land") or info.has("auction")): d += 12.0
+		if not (info.has("buys") or info.has("land") or info.has("auction") or info.has("story")): d += 12.0
 		if d < best:
 			best = d
 			who = id

@@ -2,7 +2,7 @@
 # Pruebas en paralelo. Sin argumentos corre todo; con argumentos, solo esas partes (sim, granja, menus...).
 # Capturas en la carpeta user:// del proyecto (shots/). RES=ancho x alto cambia la pantalla.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; T=$(mktemp -d); F='^$|^Godot|^OpenGL|godot-cpu-note|leaked|still in use|^ +at: (~Util|cleanup|clear)|V-Sync|set_use_vsync'
-A=("$@"); [ $# = 0 ] && A=(sim granja menus mundo corral negocios pruebas recoger construir maquinas industria progreso animales)
+A=("$@"); [ $# = 0 ] && A=(sim granja menus mundo corral negocios pruebas recoger construir maquinas industria progreso animales historia)
 R=0; P=()
 for k in "${A[@]}"; do
   if [ $k = sim ]; then timeout 80 $G --headless res://tests/test_sim.tscn >$T/sim 2>&1 & P+=($!)

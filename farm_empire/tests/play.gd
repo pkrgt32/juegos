@@ -81,6 +81,9 @@ func _ready() -> void:
 	await shot("portada")
 	await press("Nueva partida")
 	await secs(1.0)
+	if part != "historia":
+		await press("Saltar")
+		await frames(4)
 	await call(part)
 	print("JUGADA %s: %d fallas" % [part, fails])
 	get_tree().quit(1 if fails > 0 else 0)
@@ -527,7 +530,10 @@ func negocios() -> void:
 	main.panel().close()
 	await frames(4)
 	# subasta
-	Game.herd.place(Vector2i(142, 161))
+	for y in range(155, 167):
+		for x in range(136, 149):
+			if Game.world.object_at(Vector2i(x, y)) != "": Game.world.remove_object(Vector2i(x, y))
+	ok(Game.herd.place(Vector2i(142, 161)), "corral en terreno limpio")
 	Game.earn(30000)
 	Game.clock.minutes = 1440.0 * 3 + 600
 	await teleport(Vector2(130.5, 129.0))
@@ -1053,4 +1059,102 @@ func animales() -> void:
 	await press("Animales")
 	await frames(3)
 	await shot("fermin")
+	main.panel().close()
+
+func historia() -> void:
+	for i in Data.story["intro"].size():
+		await tap(Vector2(640, 260))
+		await frames(3)
+		await shot("intro_%d" % i)
+		ok(Game.pause_count > 0, "en pausa durante la historia")
+		await tap(Vector2(640, 260))
+		await secs(0.2)
+	ok(Game.story.seen and Game.pause_count == 0, "termina la introducción")
+	await secs(1.0)
+	await shot("rancho")
+	await tap(mid(main.hud._root.get_node("btn_story")))
+	await frames(9)
+	ok(main.panel() is StoryPanel, "se abre el libro")
+	await shot("libro")
+	main.panel().close()
+	await frames(4)
+	# reparar la casa con madera recogida del terreno
+	var wood := 0
+	var r := Game.land.rect("p_hogar")
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var o := Game.world.object_at(Vector2i(x, y))
+			if o in ["debris", "stump"]:
+				Game.tools.equip(Data.objects[o]["tool"])
+				for k in 4:
+					if Game.world.object_at(Vector2i(x, y)) == o: Game.tools.use(Vector2i(x, y), Vector2i(1, 0))
+	wood = Game.inventory.count("madera")
+	ok(wood >= 20, "el terreno da madera para la casa: %d" % wood)
+	await teleport(Vector2(137.9, 157.8))
+	ok(main.hud._near.any(func(n: Dictionary) -> bool: return n["kind"] == "repair"), "la casa ofrece repararse")
+	main.open_panel("repair", "")
+	await frames(9)
+	await press("Reparar")
+	await frames(9)
+	ok(Game.story.house == 1 and Game.story.chapter == 1, "casa reparada")
+	await secs(0.5)
+	await shot("casa")
+	await teleport(Vector2(131.5, 157.5))
+	main.hud._do({"kind": "npc", "id": "carmen"})
+	await frames(9)
+	await shot("carmen")
+	main.panel().close()
+	await frames(4)
+	# pisos
+	Game.earn(5000)
+	Game.inventory.add("madera", 30)
+	await teleport(Vector2(143.5, 160.5))
+	Game.tools.equip("camino")
+	await frames(4)
+	var i := 0
+	for id: String in Data.floors:
+		Game.tools.floor_id = id
+		for y in range(157, 164):
+			for x in 3 if id == "asfalto" else 1:
+				var t := Vector2i(139 + i + x, y)
+				if Game.world.object_at(t) != "": Game.world.remove_object(t)
+				if Game.world.structure_at.has(t): continue
+				if Game.land.floor_at(t) != id:
+					Game.tools.begin_stroke(t)
+					Game.tools.use(t, Vector2i(1, 0))
+				ok(Game.land.floor_at(t) == id, "piso %s en %s" % [id, t])
+		i += 1
+	await frames(6)
+	await tap(mid(main.hud._floors.get_child(4)))
+	await secs(0.3)
+	ok(Game.tools.floor_id == "ladrillo", "elegir ladrillo")
+	await shot("pisos")
+	Game.tools.equip("azadon")
+	for p: Array in [["carretera", Vector2(128.5, 150.5)], ["cruce", Vector2(202.5, 128.5)], ["pueblo", Vector2(128.5, 137.5)], ["san_isidro", Vector2(300.5, 247)], ["playa", Vector2(350, 238)], ["valle", Vector2(280, 72)], ["llanos", Vector2(190, 300)]]:
+		await teleport(p[1])
+		await secs(0.6)
+		await shot(p[0])
+	for x in range(0, 24):
+		for y in range(0, 24): Game.world.discovered[Vector2i(x, y)] = true
+	main.open_panel("map", "")
+	await secs(1.0)
+	await shot("mapa")
+	main.panel().close()
+	await frames(4)
+	for id: String in Data.parcels:
+		if Data.parcels[id].has("francisco") and not Game.land.owned.has(id): Game.land.buy(id, 0)
+	while Game.story.chapter < 7: Game.story.advance()
+	await teleport(Vector2(139.5, 160.5))
+	await secs(0.6)
+	await shot("casa_grande")
+	Game.earn(2000000)
+	await secs(1.0)
+	ok(Game.story.ended, "multimillonario")
+	await shot("final")
+	await press("Saltar")
+	await secs(0.3)
+	ok(Game.pause_count == 0 and main.hud._root.visible, "sigue el juego tras el final")
+	main.open_panel("story", "")
+	await frames(9)
+	await shot("libro_final")
 	main.panel().close()

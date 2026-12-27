@@ -13,6 +13,11 @@ LOOKS = {
     'nadia': dict(skin='skin2', hair='hair', shirt='water', pants='cream', hatk='bun', long=True),
     'ulises': dict(skin='skin', hair='hair', shirt='stone', pants='bark', hatk=None, apron='bark', beard=True),
     'gaspar': dict(skin='skin', hair='white', shirt='purple', pants='stone', hat='red', hatk='cap', beard=True),
+    'carmen': dict(skin='skin2', hair='stone', shirt='purple', pants='blue', hatk='bun', skirt=True, long=True, apron='cream'),
+    'jacinto': dict(skin='skin2', hair='hair', shirt='white', pants='blue', hat='straw', hatk='wide', beard=True),
+    'olga': dict(skin='skin', hair='orange', shirt='water', pants='pink', hatk='bun', skirt=True, long=True, apron='white'),
+    'francisco': dict(skin='skin2', hair='white', shirt='cream', pants='bark', hat='straw', hatk='wide', beard=True),
+    'godin': dict(skin='skin', hair='hair', shirt='white', pants='stone', hatk=None),
     'vecino1': dict(skin='skin', hair='yellow', shirt='purple', pants='blue', hatk=None),
     'vecino2': dict(skin='skin2', hair='hair', shirt='yellow', pants='red', hatk=None, long=True, skirt=True),
 }

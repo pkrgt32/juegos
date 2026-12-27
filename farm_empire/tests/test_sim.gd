@@ -68,7 +68,7 @@ func test_world_layout() -> void:
 				var t := Vector2i(int(s[1]) + x, int(s[2]) + y)
 				ok(not seen.has(t), "edificios encimados %s %s" % [s[0], t])
 				seen[t] = true
-				ok(not Game.world.feature(t) in [WorldMap.F.WATER, WorldMap.F.ROAD, WorldMap.F.BRIDGE], "%s sobre camino o agua en %s" % [s[0], t])
+				ok(not Game.world.feature(t) in [WorldMap.F.WATER, WorldMap.F.ROAD, WorldMap.F.ASPHALT, WorldMap.F.BRIDGE], "%s sobre camino o agua en %s" % [s[0], t])
 	for id: String in Data.parcels:
 		var r := Game.land.rect(id)
 		var arable := 0
@@ -78,9 +78,9 @@ func test_world_layout() -> void:
 		ok(arable > r.get_area() * 0.75, "%s tiene poca tierra útil: %d de %d" % [id, arable, r.get_area()])
 		for other: String in Data.parcels: ok(other == id or not Game.land.rect(other).intersects(r), "parcelas encimadas %s %s" % [id, other])
 	var found := {}
-	for y in range(0, 256, 8):
-		for x in range(0, 256, 8): found[Game.world.region_at(Vector2i(x, y))] = true
-	ok(found.size() == 7, "las 7 regiones existen: %s" % [found.keys()])
+	for y in range(0, 384, 8):
+		for x in range(0, 384, 8): found[Game.world.region_at(Vector2i(x, y))] = true
+	ok(found.size() == 11, "las 11 regiones existen: %s" % [found.keys()])
 
 ## Todo lo importante debe ser alcanzable a pie desde el inicio.
 func test_reachable() -> void:
@@ -410,6 +410,7 @@ func test_trees() -> void:
 	ok(Game.tools.use(spot, Vector2i(1, 0))["ok"] and not w.planted.has(spot), "la pala quita el brote")
 	# frutales
 	var a := free_tile()
+	w.remove_object(a + Vector2i(1, 0))
 	Game.farm.till(a)
 	Game.farm.till(a + Vector2i(1, 0))
 	Game.inventory.add("semilla_naranjo", 2)
@@ -1633,3 +1634,50 @@ func test_background_save() -> void:
 	Game.money = 77
 	ok(Game.load_game() and Game.money == 1, "se lee el último guardado")
 	Game.running = false
+
+func test_story() -> void:
+	var s := Game.story
+	Game.running = true
+	ok(s.house == 0 and not s.repair(), "sin madera no se repara")
+	Game.inventory.add("madera", 20)
+	ok(s.repair() and s.house == 1 and s.chapter == 1 and Game.inventory.count("madera") == 0, "reparar cobra y avanza")
+	Events.deed.emit("harvest", 40)
+	ok(s.chapter == 2, "cosechar despierta la tierra")
+	var before := Game.land.recovered()
+	Game.land.buy("p_vecina", 0)
+	ok(Game.land.recovered() == before + 1 and s.chapter == 3, "recuperar una tierra")
+	Game.land.buy("p_llanos", 0)
+	ok(Game.land.recovered() == before + 1, "las tierras nuevas no eran de don Francisco")
+	Game.save_game()
+	ok(Game.load_game() and s.chapter == 3 and s.house == 1 and s.counts["harvest"] == 40, "guardar la historia")
+	s.from_save({})
+	ok(s.house == 1 and not s.seen and s.chapter == 0, "una partida vieja conserva la casa y ve la introducción")
+	Game.running = false
+
+func test_floors() -> void:
+	var t := free_tile()
+	Game.world.remove_object(t)
+	Game.money = 100
+	ok(Game.land.lay_floor(t, "asfalto") == "" and Game.money == 82 and Game.land.floor_at(t) == "asfalto", "asfalto se cobra")
+	ok(not Game.farm.can_till(t) and Game.world.is_firm(t), "en el piso no se ara y es firme")
+	ok(Game.land.lay_floor(t, "asfalto") != "" and Game.money == 82, "no se cobra dos veces")
+	ok(Game.land.lay_floor(t, "ladrillo") == "" and Game.land.floor_at(t) == "ladrillo", "cambiar de piso")
+	ok(Game.land.lay_floor(t, "madera") != "", "sin madera no hay piso de madera")
+	Game.money = 5
+	ok(Game.land.lay_floor(t, "cemento") != "" and Game.land.floor_at(t) == "ladrillo", "sin dinero no cambia")
+	ok(Game.land.lay_floor(Vector2i(128, 160), "tierra") != "", "fuera de lo tuyo no")
+	Game.running = true
+	Game.save_game()
+	ok(Game.load_game() and Game.land.floor_at(t) == "ladrillo", "guardar pisos")
+	Game.running = false
+	ok(Game.land.set_path(t, false) and Game.land.floor_at(t) == "" and not Game.land.floors.has(t), "quitar el piso")
+
+func test_highways() -> void:
+	for h: Array in Data.terrain["highways"]:
+		var a := Vector2i(h[0][0], h[0][1])
+		var b := Vector2i(h[1][0], h[1][1])
+		var step := (b - a).sign()
+		while a != b:
+			if not Game.world.feature(a) in [WorldMap.F.ASPHALT, WorldMap.F.PAVE, WorldMap.F.BRIDGE] or Game.world.is_solid(a) and not Game.world.structure_at.has(a): ok(false, "carretera cortada en %s" % a)
+			a += step
+	ok(Game.world.feature(Vector2i(375, 200)) == WorldMap.F.WATER, "hay mar")

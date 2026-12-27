@@ -56,6 +56,51 @@ def terrain(kind, v):
             return R['wood'][3 if (int(a * 4) + v) % 2 else 2] if (x * 3 + y * 5 + v) % 11 else R['wood'][4]
         return base(f)
 
+def asphalt(mask=0, line=''):
+    """mask: lados que dan al campo (raya blanca). line: 'x' o 'y' para la raya amarilla del centro."""
+    r = random.Random(mask * 7 + len(line)); A = [rgb(c) for c in ('3d404c', '4a4e5b', '565b68', '656a76')]
+    dots = {(r.randrange(32), r.randrange(16)): r.choice((1, 3)) for _ in range(34)}
+    def f(x, y):
+        a, b = tc(x, y); ds = (b, 1 - a, 1 - b, a)
+        for i in range(4):
+            if mask >> i & 1:
+                if ds[i] < .07: return R['stone'][1]
+                if .13 < ds[i] < .22: return R['white'][2 if (x * 5 + y * 3) % 9 else 1]
+        if line and abs((b if line == 'x' else a) - .5) < .07 and .14 < (a if line == 'x' else b) < .86: return R['yellow'][3 if (x + y) % 7 else 2]
+        return A[dots.get((x, y), 2)]
+    return base(f)
+
+def floor(kind, v):
+    S = R['stone']
+    if kind == 'grava': return speck([mix(a, b, .35) for a, b in zip(S, R['sand'])], 2, 900 + v, .34)
+    def f(x, y):
+        a, b = tc(x, y)
+        if kind == 'cemento':
+            if a < .05 or b < .05: return S[1]
+            return mix(S[3], S[4], .5) if (x * 7 + y * 13 + v * 5) % 31 else S[3]
+        if kind == 'ladrillo':
+            row = int(b * 4); u = (a * 2 + (row % 2) * .5) % 1
+            if (b * 4) % 1 < .16 or u < .09: return mix(R['sand'][2], S[2], .5)
+            return R['roofr'][3 if (int(a * 2 + (row % 2) * .5) * 3 + row * 5 + v) % 4 else 2]
+        if kind == 'madera':
+            if (b * 4) % 1 < .14: return R['wood'][1]
+            return R['wood'][3 if (int(b * 4) + v) % 2 else 4] if (x * 3 + y * 7 + v) % 13 else R['wood'][2]
+        # piedra: losas irregulares
+        pts = [((i + .5 + .32 * math.sin(i * 9 + j * 5)) / 3, (j + .5 + .32 * math.cos(i * 4 + j * 7)) / 3, i % 3 + 3 * (j % 3)) for i in range(-1, 4) for j in range(-1, 4)]
+        pts = [((i + .5 + .3 * math.sin((i % 3) * 9 + (j % 3) * 5)) / 3, (j + .5 + .3 * math.cos((i % 3) * 4 + (j % 3) * 7)) / 3, i % 3 + 3 * (j % 3)) for i in range(-1, 4) for j in range(-1, 4)]
+        d = sorted((math.hypot(a - p, b - q), n) for p, q, n in pts)
+        if d[1][0] - d[0][0] < .05: return mix(S[1], R['leaf'][1], .3)
+        return mix(S[3], [S[4], S[2], R['sand'][2]][(d[0][1] + v) % 3], .35)
+    return base(f)
+
+def swatch(c):
+    """Losa vista desde arriba, para el botón que la elige."""
+    o = C(16, 16)
+    for y in range(14):
+        for x in range(14):
+            a, b = (x + .5) / 14, (y + .5) / 14; o.p(x + 1, y + 1, c.get(int((a - b) * 16 + 16), min(15, int((a + b) * 8))))
+    return o.outline()
+
 def water(frame):
     r = random.Random(5); streaks = [(r.randrange(32), r.randrange(16), r.randrange(3, 7), r.randrange(4)) for _ in range(5)]
     m = {}

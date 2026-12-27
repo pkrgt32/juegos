@@ -24,6 +24,8 @@ var buildings: Dictionary
 var machines: Dictionary
 var recipes: Dictionary
 var skills: Dictionary
+var floors: Dictionary
+var story: Dictionary
 
 func _init() -> void:
 	config = _load("config")
@@ -48,6 +50,8 @@ func _init() -> void:
 	machines = _load("machines")
 	recipes = _load("recipes")
 	skills = _load("skills")
+	floors = _load("floors")
+	story = _load("story")
 	animals = _load("animals")
 	genes = animals["_genes"]
 	coats = animals["_coats"]

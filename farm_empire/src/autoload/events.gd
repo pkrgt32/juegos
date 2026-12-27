@@ -24,6 +24,9 @@ signal machine_changed
 ## Experiencia, nivel o habilidades.
 signal progress_changed
 signal level_up(level: int)
+## Historia: cambió la casa o el capítulo, y el final.
+signal story_changed
+signal story_ending
 ## Un edificio que produce avanzó, terminó algo o se vació.
 signal factory_changed(index: int)
 signal machine_worked(tile: Vector2i)

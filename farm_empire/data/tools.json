@@ -5,7 +5,7 @@
   "hoz": {"how": "Practica cosechando y quitando maleza.", "practice": [60, 300], "name": "Hoz", "levels": 3, "desc": "Cosecha, quita malezas y corta hierba."},
   "hacha": {"how": "Practica talando.", "practice": [60, 250], "name": "Hacha", "levels": 3, "desc": "Tala árboles: da madera."},
   "pala": {"how": "Practica sacando tocones y piedras.", "practice": [15, 50], "name": "Pala", "levels": 3, "desc": "Saca tocones, piedras y cultivos."},
-  "camino": {"name": "Camino", "levels": 1, "desc": "Pone o quita camino en tu terreno."},
+  "camino": {"name": "Pisos", "levels": 1, "desc": "Pone o quita caminos y pisos en tu terreno."},
   "cerca": {"name": "Cerca", "levels": 1, "desc": "Pone o quita cerca. Gasta 1 de madera por tramo."},
   "carretilla": {"how": "Practica cargando tus cosechas.", "practice": [150, 800], "name": "Carretilla", "levels": 3, "passive": true, "capacity": [0, 12, 24], "desc": "Más espacio para cargar."},
   "_upgrades": [{"money": 400, "madera": 20}, {"money": 1500, "madera": 50}]

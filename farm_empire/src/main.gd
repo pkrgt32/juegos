@@ -23,6 +23,7 @@ func _ready() -> void:
 	fader.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fader.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(fader)
+	Events.story_ending.connect(_on_ending)
 	show_title()
 
 func show_title() -> void:
@@ -48,6 +49,27 @@ func start_game(fresh: bool) -> void:
 	hud.open_panel.connect(open_panel)
 	ui_layer.add_child(hud)
 	_fade_in()
+	if not Game.story.seen: tell(Data.story["intro"])
+
+## Láminas de la historia sobre el juego en pausa.
+func tell(slides: Array) -> void:
+	var s := StorySlides.new(slides)
+	s.finished.connect(func() -> void:
+		if hud != null: hud.set_controls_visible(true)
+		if not Game.story.seen:
+			Game.story.seen = true
+			Events.toast.emit("Doña Carmen te espera junto al rancho", "libro"))
+	hud.set_controls_visible(false)
+	hud.hide_toasts()
+	ui_layer.add_child(s)
+
+func _on_ending() -> void:
+	var p := panel()
+	if p != null: p.close()
+	# El panel que se cierra vuelve a mostrar los controles al salir: se cuenta el final después.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if hud != null: tell(Data.story["ending"])
 
 func _clear() -> void:
 	for n: Node in [world, hud, title]:
@@ -72,7 +94,7 @@ func panel() -> GamePanel:
 	return null
 
 func open_panel(kind: String, id: String) -> void:
-	if panel() != null: return
+	if panel() != null or ui_layer.get_children().any(func(c: Node) -> bool: return c is StorySlides): return
 	var p: GamePanel
 	match kind:
 		"inventory": p = InventoryPanel.new()
@@ -87,9 +109,19 @@ func open_panel(kind: String, id: String) -> void:
 				if DevTools.restore_copy(): start_game(false))
 		"deals": p = DealsPanel.new()
 		"skills": p = ProgressPanel.new()
+		"story", "repair":
+			p = StoryPanel.new()
+			(p as StoryPanel).replay.connect(func() -> void:
+				panel().close()
+				await get_tree().process_frame
+				await get_tree().process_frame
+				tell(Data.story["intro"]))
 		"machine": p = MachinePanel.new()
 		"builder": p = BuildPanel.new()
 		"build": p = BuildingPanel.new(int(id))
+		"npc" when Data.npcs[id].has("story"):
+			open_panel("story", "")
+			return
 		"npc": p = LandPanel.new() if Data.npcs[id].get("land", false) else AuctionPanel.new() if Data.npcs[id].get("auction", false) else ShopPanel.new(id)
 		"corral": p = HerdPanel.new(int(id))
 		"animal": p = HerdPanel.new(-1, int(id))
@@ -143,6 +175,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 ## Botón Atrás de Android: cierra el panel, abre la pausa o sale desde la portada.
 func _back() -> void:
 	var p := panel()
-	if p != null: p.close()
+	var slides := ui_layer.get_children().filter(func(c: Node) -> bool: return c is StorySlides)
+	if not slides.is_empty(): slides[0].skip()
+	elif p != null: p.close()
 	elif hud != null: open_panel("pause", "")
 	else: get_tree().quit()

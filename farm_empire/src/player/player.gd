@@ -64,7 +64,9 @@ func pose(frame: int) -> void:
 		if _shown.begins_with("monta") or _shown == "": Art.apply(body, "player_s_0")
 		super(frame)
 
-func speed() -> float: return Game.machines.speed() if Game.machines.driving else Game.herd.mount().ride_speed() if Game.herd.mount() != null else SPEED
+## Sobre asfalto y pisos se avanza más rápido.
+func speed() -> float: return _base_speed() * (1.15 if Game.world.is_firm(Iso.cell(tpos)) else 1.0)
+func _base_speed() -> float: return Game.machines.speed() if Game.machines.driving else Game.herd.mount().ride_speed() if Game.herd.mount() != null else SPEED
 
 ## Al empezar a apretar se decide si el trazo pone o quita.
 func _set_holding(v: bool) -> void:
@@ -299,7 +301,7 @@ func _cursor_color(t: Vector2i) -> int:
 	var dead := ft != null and ft.is_dead()
 	if dead and id in ["azadon", "hoz", "mano"]: return 2
 	match id:
-		"camino": return 2 if Game.land.can_edit_path(t) and Game.land.is_path(t) != Game.tools.adding else 0
+		"camino": return 2 if Game.land.can_edit_path(t) and (Game.land.floor_at(t) != Game.tools.floor_id if Game.tools.adding else Game.land.is_path(t)) else 0
 		"cerca": return 2 if (Game.builds.why_not_fence(t) == "" if Game.tools.adding else Game.builds.fences.has(t)) else 0
 		"azadon": return 2 if (Game.farm.can_till(t) if Game.tools.adding else ft != null and ft.crop == "") else 0
 		"regadera":

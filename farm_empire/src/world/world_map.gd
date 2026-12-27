@@ -3,12 +3,12 @@ extends GameModule
 ## Consulta del mundo: qué hay en cada casilla. El terreno sale de los datos y la semilla,
 ## así que no se guarda ni se carga entero; solo se guardan los cambios del jugador.
 
-enum T { GRASS, MEADOW, FOREST, HIGHLAND, FERTILE, ROAD, SAND, ROCK, SNOW, PAVE, BRIDGE, WATER }
-enum F { NONE, ROAD, WATER, BRIDGE, PAVE }
+enum T { GRASS, MEADOW, FOREST, HIGHLAND, FERTILE, ROAD, SAND, ROCK, SNOW, PAVE, BRIDGE, WATER, ASPHALT, GRAVEL, STONE, BRICK, WOOD, CEMENT }
+enum F { NONE, ROAD, WATER, BRIDGE, PAVE, ASPHALT }
 const GROUND_IDS := {"grass": T.GRASS, "meadow": T.MEADOW, "forest": T.FOREST, "highland": T.HIGHLAND, "fertile": T.FERTILE}
 const NATURAL: Array[int] = [T.GRASS, T.MEADOW, T.FOREST, T.HIGHLAND, T.FERTILE]
 
-var size := 256
+var size := 384
 var chunk_size := 16
 var seed_value := 1
 ## Casilla -> hora absoluta en la que se quitó el objeto natural.
@@ -17,6 +17,8 @@ var removed: Dictionary[Vector2i, int] = {}
 var planted: Dictionary[Vector2i, Dictionary] = {}
 var discovered: Dictionary[Vector2i, bool] = {}
 var visited_regions: Dictionary[String, bool] = {}
+## Rancho recién comprado: el terreno de la casa está lleno de maleza y tablas. Solo en partidas nuevas.
+var ruined := false
 ## Casilla -> índice en Data.structures.
 var structure_at: Dictionary[Vector2i, int] = {}
 
@@ -51,6 +53,7 @@ func new_game() -> void:
 	planted.clear()
 	discovered.clear()
 	visited_regions.clear()
+	ruined = true
 
 # --- consultas ---
 
@@ -80,6 +83,8 @@ func terrain(t: Vector2i) -> int:
 		F.WATER: return T.WATER
 		F.BRIDGE: return T.BRIDGE
 		F.PAVE: return T.PAVE
+		F.ASPHALT: return T.ASPHALT
+	if t.x > coast(t.y) - BEACH: return T.SAND
 	var n := _detail.get_noise_2d(t.x, t.y)
 	if n > -0.15:
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -89,6 +94,14 @@ func terrain(t: Vector2i) -> int:
 		if n > 0.28: return T.ROCK
 		if t.x + t.y < 105 + n * 40.0: return T.SNOW
 	return GROUND_IDS[Data.regions[id]["ground"]]
+
+## Donde empieza el mar en esa fila, y el ancho de la playa.
+const BEACH := 6.0
+func coast(y: int) -> float: return float(Data.terrain["sea"]) + _detail.get_noise_1d(y * 0.8) * 14.0
+
+## Suelo firme: se camina más rápido.
+func is_firm(t: Vector2i) -> bool:
+	return feature(t) in [F.ASPHALT, F.PAVE] or Game.land.floors.has(t) and Game.land.is_path(t)
 
 ## Tipo de objeto natural en la casilla, o "" si está libre.
 func object_at(t: Vector2i) -> String:
@@ -113,7 +126,7 @@ func tree_near(t: Vector2i) -> bool:
 			if q == t: continue
 			if planted.has(q): return true
 			var o := object_at(q)
-			if o != "" and Data.objects[o].get("tool", "") == "hacha": return true
+			if o != "" and Data.objects[o].get("tool", "") == "hacha" and Data.objects[o].get("solid", false): return true
 			var ft := Game.farm.get_tile(q)
 			if ft != null and ft.crop != "" and Data.crops[ft.crop].get("tree", false): return true
 	return false
@@ -153,6 +166,7 @@ func natural_object(t: Vector2i) -> String:
 	var r := roll(t, 1)
 	if f == F.WATER: return "lily" if r < 0.015 else ""
 	if f != F.NONE: return ""
+	if t.x > coast(t.y) - BEACH: return "palm" if r < 0.05 and t.x < coast(t.y) - 2.0 else ""
 	var density := 1.0
 	var parcel: String = Game.land.parcel_at(t)
 	# En una ampliación queda la naturaleza que ya había: el jugador la limpia.
@@ -160,6 +174,7 @@ func natural_object(t: Vector2i) -> String:
 		density = 0.25 if Data.parcels[parcel].get("clear", false) else 0.6
 		if t == Game.land.sign_tile(parcel): return ""
 	elif near_structure(t): return ""
+	if ruined and parcel == "p_hogar": return _ruin_object(t, r)
 	# Los bosques crecen en manchas: hay claros por los que caminar.
 	var clump := 0.55 + _detail.get_noise_2d(t.x * 1.7, t.y * 1.7) * 1.6
 	var table: Dictionary = Data.regions[region_at(t)]["objects"]
@@ -168,6 +183,14 @@ func natural_object(t: Vector2i) -> String:
 		r -= float(table[id]) * density * (clampf(clump, 0.05, 1.5) if solid else 1.0)
 		# Las piedras son paisaje de la Sierra: nunca estorban en un terreno propio ni en venta.
 		if r < 0.0: return "" if Data.objects[id].get("scenery", false) and (parcel != "" or not Data.regions[region_at(t)].get("wild", false)) else id
+	return ""
+
+const RUIN := {"debris": 0.05, "stump": 0.035, "bush": 0.035, "tallgrass": 0.2}
+func _ruin_object(t: Vector2i, r: float) -> String:
+	if near_structure(t) or Vector2(t).distance_to(Vector2(Data.config["player_start"][0], Data.config["player_start"][1])) < 3.0: return ""
+	for id: String in RUIN:
+		r -= RUIN[id]
+		if r < 0.0: return id
 	return ""
 
 func near_structure(t: Vector2i) -> bool:
@@ -227,6 +250,14 @@ func _stamp_features() -> void:
 			for x in range(int(c.x - rad.x * 1.4), int(c.x + rad.x * 1.4) + 1):
 				if ((Vector2(x, y) - c) / rad).length() < 1.0 + _detail.get_noise_2d(x, y) * 0.5: _put(Vector2i(x, y), F.WATER)
 	for r: Dictionary in d["roads"]: _stamp_line(r["points"], r["width"], F.ROAD, 1.0)
+	# Las carreteras son rectas y de tres casillas: así la raya del centro queda limpia.
+	for h: Array in d["highways"]:
+		var a := Vector2i(int(h[0][0]), int(h[0][1]))
+		var b := Vector2i(int(h[1][0]), int(h[1][1]))
+		for y in range(a.y - 1, b.y + 2):
+			for x in range(a.x - 1, b.x + 2): _put(Vector2i(x, y), F.ASPHALT)
+	for y in size:
+		for x in range(ceili(coast(y)), size): _put(Vector2i(x, y), F.WATER)
 	for p: Dictionary in d["plazas"]:
 		var c := Vector2(p["at"][0], p["at"][1])
 		for y in range(c.y - p["r"], c.y + p["r"] + 1):
@@ -250,14 +281,15 @@ func _stamp_line(points: Array, width: float, kind: int, wobble: float) -> void:
 func _put(t: Vector2i, kind: int) -> void:
 	if not in_bounds(t): return
 	var i := t.y * size + t.x
-	if kind == F.ROAD and _features[i] in [F.WATER, F.BRIDGE]: kind = F.BRIDGE
+	if kind in [F.ROAD, F.ASPHALT] and _features[i] in [F.WATER, F.BRIDGE]: kind = F.BRIDGE
 	_features[i] = kind
 
 func to_save() -> Dictionary:
-	return {"removed": removed, "planted": planted, "discovered": discovered, "visited": visited_regions}
+	return {"removed": removed, "planted": planted, "discovered": discovered, "visited": visited_regions, "ruined": ruined}
 
 func from_save(d: Dictionary) -> void:
 	removed.assign(d.get("removed", {}))
 	planted.assign(d.get("planted", {}))
 	discovered.assign(d.get("discovered", {}))
 	visited_regions.assign(d.get("visited", {}))
+	ruined = d.get("ruined", false)

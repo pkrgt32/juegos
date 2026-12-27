@@ -42,6 +42,7 @@ func _detail() -> void:
 	var r := Game.land.rect(parcel)
 	var mine := Game.land.owned.has(parcel)
 	content.add_child(UiKit.label(p["name"], 40))
+	if p.has("memory"): content.add_child(UiKit.label("Fue de don Francisco. " + str(p["memory"]), 27, Color("b0501f")))
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 26)

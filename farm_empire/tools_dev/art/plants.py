@@ -76,6 +76,26 @@ def rock(size):
         c.rect(6, h - 9, 6, 2, R['grass'][2]); c.rect(w - 16, h - 8, 7, 2, R['grass'][1])
     return c.outline(ramp[0]).shadow(w * .46, 4 + size)
 
+def palm(v):
+    c = C(56, 66, 28, 60); lean = 5 if v == 1 else -6
+    for k in range(38):
+        x = 27 + lean * (k / 38) ** 2; y = 59 - k; w = 5 if k < 5 else 4 if k < 22 else 3
+        for i in range(w): c.p(x - w // 2 + i, y, R['wood'][1 if k % 5 == 0 else 4 - i if i < 3 else 1])
+    tx, ty = 27 + lean, 21
+    for n, a in enumerate((3.5, 2.75, 4.2, 5.2, .4, -.35, 1.2, 2.0)):
+        for s in range(20):
+            px = tx + math.cos(a) * s; py = ty + math.sin(a) * s * .55 + (s / 9) ** 2 * 1.6 - 2
+            for h in range(3 if s < 15 else 2): c.p(px, py + h, R['leaf'][3 if h == 0 else 2 if n % 2 else 1])
+            if s % 2 and s > 3: c.p(px, py + 3, R['leaf'][1]); c.p(px, py + 4, R['leaf'][2])
+    c.ball(tx - 2, ty + 2, 2, 2, R['bark'], .1); c.ball(tx + 3, ty + 2, 2, 2, R['bark'], .1)
+    return c.outline(R['leaf'][0]).shadow(13, 5)
+
+def debris(v):
+    c = C(30, 22, 15, 15); W = [mix(a, b, .35) for a, b in zip(R['wood'], R['stone'])]
+    for x0, y0, x1, y1 in (((4, 12, 24, 17), (6, 18, 22, 10), (10, 8, 20, 19)) if v == 1 else ((5, 9, 23, 13), (4, 16, 20, 14), (17, 6, 24, 18))):
+        c.line(x0, y0, x1, y1, W[3], 3); c.line(x0, y0 + 2, x1, y1 + 2, W[1]); c.p(x0 + 2, y0 + 1, INK)
+    return c.outline().shadow(12, 5)
+
 def small(kind):
     r = random.Random(sum(map(ord, kind))); c = C(28, 24, 14, 18)
     G = R['leaf']

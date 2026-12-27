@@ -1,7 +1,7 @@
 # Farm Empire: documento de diseño
 
 ## Visión
-Heredas una finca pequeña en un valle abierto y la conviertes en un negocio. Cada decisión (qué sembrar, dónde, a quién vender y qué terreno comprar) ocurre en el mundo y tiene consecuencias.
+Cansado de la vida de oficina, compras barato un rancho y al llegar descubres que te estafaron: está abandonado. Era el mejor de la zona cuando vivía don Francisco; sus hijos lo vendieron por partes. Hay que levantar la casa, recuperar sus nueve tierras, volver a producir y juntar una fortuna de $2,000,000. Cada decisión (qué sembrar, dónde, a quién vender y qué terreno comprar) ocurre en el mundo y tiene consecuencias.
 
 **Pilares**
 1. *Se hace en el terreno, no en el menú.* Arar, regar, talar y cosechar se ven y cambian el mundo.
@@ -16,7 +16,7 @@ Heredas una finca pequeña en un valle abierto y la conviertes en un negocio. Ca
 - **Largo plazo:** comprar tierras, mejorar herramientas, ganado, máquinas, industria y especialidades.
 
 ## Mundo
-256 x 256 casillas continuas, alrededor de 1 minuto de lado a lado en línea recta.
+384 x 384 casillas continuas, alrededor de minuto y medio de lado a lado en línea recta.
 
 | Región | Atractivo | Vecino |
 |---|---|---|
@@ -27,8 +27,12 @@ Heredas una finca pequeña en un valle abierto y la conviertes en un negocio. Ca
 | Sierra Alta | Madera de pino | Ulises mejora herramientas |
 | Lagos Azules | Agua, vega fértil | Nadia vende arroz y sandía |
 | Tierras Doradas | Fertilidad de hasta 95% | Zona avanzada, aún sin comerciante |
+| Valle Verde | Suelo humífero al noreste | |
+| Llanos del Sur | Terrenos enormes y planos | |
+| San Isidro | Segundo pueblo | Jacinto paga +25% lo procesado; Olga paga +30% la fruta |
+| Costa Serena | Playa, palmeras y mar | |
 
-Nueve parcelas con precio según tamaño, fertilidad, agua, acceso, suelo y un índice que cambia cada día.
+Nueve parcelas que fueron de don Francisco y cinco más, con precio según tamaño, fertilidad, agua, acceso, suelo y un índice que cambia cada día.
 Además, el terreno pegado a lo propio se compra por ampliaciones; cada una cuesta 8% más que la anterior y revenderla deja 80% de lo pagado. El pueblo y los puestos no se venden.
 
 ## Cultivos y ganado

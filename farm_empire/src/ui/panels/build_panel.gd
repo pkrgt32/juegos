@@ -16,11 +16,14 @@ func build() -> void:
 			Events.start_building.emit(type))
 	_line(v, Art.icon("cerca"), "Cerca", "Arrastra el dedo para ponerla. Con la cerca en la mano, acércate a un tramo para hacerle una puerta.", "1 de madera por tramo", "", func() -> void:
 		Game.tools.equip("cerca")
-		close())
+		close(), "Poner")
+	_line(v, Art.icon("piso_ladrillo"), "Pisos y caminos", "Tierra, grava, madera, piedra, ladrillo, cemento o asfalto. Elige abajo y arrastra el dedo por tu terreno. Sobre un piso caminas más rápido.", "Gratis a $18 por casilla", "", func() -> void:
+		Game.tools.equip("camino")
+		close(), "Poner")
 
 static func cost_text(c: Dictionary) -> String: return "%s y %d de madera" % [UiKit.money(int(c["money"])), Game.builds.wood(c)]
 
-func _line(v: Control, picture: Texture2D, name_: String, desc: String, cost: String, no: String, action: Callable) -> void:
+func _line(v: Control, picture: Texture2D, name_: String, desc: String, cost: String, no: String, action: Callable, verb := "Construir") -> void:
 	var r := UiKit.row(16)
 	var p := TextureRect.new()
 	p.texture = picture
@@ -37,7 +40,7 @@ func _line(v: Control, picture: Texture2D, name_: String, desc: String, cost: St
 	c.add_child(UiKit.label(cost, 27, Color("8a5b40")))
 	if no != "": c.add_child(UiKit.label(no, 27, UiKit.RED))
 	r.add_child(UiKit.grow(c))
-	var b := UiKit.button("Construir" if picture != Art.icon("cerca") else "Poner", action, true)
+	var b := UiKit.button(verb, action, true)
 	b.custom_minimum_size.x = 170
 	b.disabled = no != ""
 	r.add_child(b)

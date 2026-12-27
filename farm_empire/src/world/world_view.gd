@@ -8,6 +8,9 @@ const ATLAS_H := 20
 const ROW_WATER := 11
 const ROW_EDGE := {"grass": 12, "forest": 13, "snow": 14, "bank": 15}
 const ROW_SOIL := 16
+## Asfalto: una fila con la raya blanca según los lados que dan al campo y otra con la raya amarilla. Luego los pisos.
+const ROW_ASPHALT := 18
+const ROW_FLOOR := 20
 const NEIGHBORS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const LOAD_MARGIN := 90.0
 const UNLOAD_MARGIN := 420.0
@@ -68,6 +71,7 @@ func _ready() -> void:
 	Events.fence_changed.connect(_on_fence_changed)
 	Events.herd_changed.connect(_refresh_troughs)
 	Events.path_changed.connect(_on_path_changed)
+	Events.story_changed.connect(_refresh_house)
 
 func _layer(set_: TileSet) -> TileMapLayer:
 	var l := TileMapLayer.new()
@@ -101,6 +105,10 @@ func _make_tileset() -> TileSet:
 	for kind: String in ROW_EDGE:
 		for m in range(1, 16): add.call(Vector2i(m, ROW_EDGE[kind]))
 	for v in 12: add.call(Vector2i(v, ROW_SOIL))
+	for v in 16: add.call(Vector2i(v, ROW_ASPHALT))
+	for v in 2: add.call(Vector2i(v, ROW_ASPHALT + 1))
+	for row in 5:
+		for v in 4: add.call(Vector2i(v, ROW_FLOOR + row))
 	return ts
 
 # --- sectores ---
@@ -209,17 +217,33 @@ func _unload_chunk(c: Vector2i) -> void:
 func _draw_ground(t: Vector2i, winter: bool) -> void:
 	var k := _shown_terrain(t, winter)
 	ground.set_cell(t, 0, Vector2i(0, ROW_WATER) if k == WorldMap.T.WATER else Vector2i(int(Game.world.roll(t, 2) * 4), k))
+	if k == WorldMap.T.ASPHALT: ground.set_cell(t, 0, _asphalt_tile(t))
+	elif k > WorldMap.T.ASPHALT: ground.set_cell(t, 0, Vector2i(int(Game.world.roll(t, 2) * 4), ROW_FLOOR + k - WorldMap.T.GRAVEL))
 	_set_edge(t, k, winter)
 
+func _is_asphalt(t: Vector2i) -> bool: return Game.world.feature(t) == WorldMap.F.ASPHALT or Game.land.floors.get(t, "") == "asfalto" and Game.land.is_path(t)
+
+func _asphalt_tile(t: Vector2i) -> Vector2i:
+	var mask := 0
+	for i in 4:
+		var o := t + NEIGHBORS[i]
+		if not _is_asphalt(o) and not Game.world.feature(o) in [WorldMap.F.PAVE, WorldMap.F.BRIDGE]: mask |= 1 << i
+	if mask != 0: return Vector2i(mask, ROW_ASPHALT)
+	# Raya del centro: solo en medio de una carretera de tres casillas, no en los cruces.
+	for i in 2:
+		var side := NEIGHBORS[i]
+		if not _is_asphalt(t + side * 2) and not _is_asphalt(t - side * 2) and _is_asphalt(t + side) and _is_asphalt(t - side): return Vector2i(i, ROW_ASPHALT + 1)
+	return Vector2i(0, ROW_ASPHALT)
+
 func _shown_terrain(t: Vector2i, winter: bool) -> int:
-	if Game.land.is_path(t): return WorldMap.T.ROAD
+	if Game.land.is_path(t): return WorldMap.T[Data.floors[Game.land.floor_at(t)]["terrain"]]
 	if Game.herd.tile_at.has(t): return WorldMap.T.SAND
 	var k := Game.world.terrain(t)
 	return WorldMap.T.SNOW if winter and k in WorldMap.NATURAL else k
 
 ## La hierba (o la nieve) invade un poco los caminos y la orilla cae sobre el agua.
 func _set_edge(t: Vector2i, k: int, winter: bool) -> void:
-	if k in WorldMap.NATURAL or k == WorldMap.T.SNOW or k == WorldMap.T.BRIDGE:
+	if k in WorldMap.NATURAL or k == WorldMap.T.SNOW or k == WorldMap.T.BRIDGE or k >= WorldMap.T.ASPHALT:
 		edges.erase_cell(t)
 		return
 	var mask := 0
@@ -264,7 +288,7 @@ func _make_structure(ch: Chunk, t: Vector2i) -> void:
 	var n := int(type["size"])
 	# Huella cuadrada + orden por el centro = profundidad correcta por los cuatro lados.
 	var at := Iso.to_world(Vector2(t) + Vector2(n, n) * 0.5)
-	var sp := Art.sprite(s[0])
+	var sp := Art.sprite(Game.story.house_sprite() if s[0] == "farmhouse" else str(s[0]))
 	_place(ch, sp, at)
 	ch.buildings[Game.world.structure_at[t]] = sp
 	if s.size() > 4: _name_tag(sp, s[4], n)
@@ -449,10 +473,17 @@ func _on_land_changed(id: String) -> void:
 	_rebuild_decor()
 	_reload_area(Game.land.rect(id).grow(1))
 
+## Cambia el dibujo de la casa cuando se repara.
+func _refresh_house() -> void:
+	for ch: Chunk in chunks.values():
+		for i: int in ch.buildings:
+			if Data.structures[i][0] == "farmhouse": Art.apply(ch.buildings[i], Game.story.house_sprite())
+
 func _on_path_changed(t: Vector2i) -> void:
 	var winter := Game.clock.season() == 3
-	for q: Vector2i in [t] + NEIGHBORS.map(func(d: Vector2i) -> Vector2i: return t + d):
-		if chunks.has(Game.world.chunk_of(q)): _draw_ground(q, winter)
+	for q: Vector2i in [t] + NEIGHBORS.map(func(d: Vector2i) -> Vector2i: return t + d) + NEIGHBORS.map(func(d: Vector2i) -> Vector2i: return t + d * 2):
+		var ch: Chunk = chunks.get(Game.world.chunk_of(q))
+		if ch != null and posmod(q.y, Game.world.chunk_size) < ch.rows: _draw_ground(q, winter)
 	_on_object_changed(t)
 
 func _reload_area(r: Rect2i) -> void:

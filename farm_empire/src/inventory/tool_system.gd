@@ -19,11 +19,14 @@ var can_water := 0
 var last_used := "azadon"
 ## Camino y azadón ponen o quitan según la primera casilla del trazo.
 var adding := true
+## Piso elegido en la barra de pisos.
+var floor_id := "tierra"
 var _hits: Dictionary[Vector2i, int] = {}
 
 func _init() -> void: Events.inventory_changed.connect(sync_bar)
 
 func new_game() -> void:
+	floor_id = "tierra"
 	bar.assign(["azadon", "regadera", "hoz", "hacha", "", ""])
 	_recent.clear()
 	equipped = "azadon"
@@ -95,7 +98,7 @@ func sync_bar() -> void:
 
 func begin_stroke(t: Vector2i) -> void:
 	var ft := Game.farm.get_tile(t)
-	adding = not Game.builds.fences.has(t) if equipped == "cerca" else not Game.land.is_path(t) if equipped == "camino" else ft == null or ft.crop != ""
+	adding = not Game.builds.fences.has(t) if equipped == "cerca" else Game.land.floor_at(t) != floor_id if equipped == "camino" else ft == null or ft.crop != ""
 
 func refill() -> bool:
 	if can_water >= can_capacity(): return false
@@ -169,7 +172,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 			if not Game.land.is_owned(t): return _res(false, Game.land.why_not_mine(t))
 			if Game.herd.tile_at.has(t): return _res(false, "Aquí está el corral")
 			if Game.builds.has(t): return _res(false, "Aquí hay una cerca" if Game.builds.fences.has(t) else "Aquí hay un edificio")
-			if Game.land.is_path(t): return _res(false, "Esto es camino. Para cultivar aquí, quítalo con la herramienta Camino")
+			if Game.land.is_path(t): return _res(false, "Esto es camino. Para cultivar aquí, quítalo con la herramienta Pisos")
 			return _res(false, _blocked(obj))
 		"regadera":
 			if is_water_source(t): return _res(refill(), "La regadera está llena")
@@ -188,8 +191,11 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 				return _done("weed", "cosecha")
 			return _res(false, "Aquí no hay nada que cortar")
 		"camino":
-			if Game.land.set_path(t, adding): return _done("path", "azada")
 			if not Game.land.is_owned(t): return _res(false, Game.land.why_not_mine(t))
+			if not adding and Game.land.set_path(t, false): return _done("path", "azada")
+			if adding and Game.land.can_edit_path(t) and Game.land.floor_at(t) != floor_id:
+				var no := Game.land.lay_floor(t, floor_id)
+				return _done("path", "azada" if floor_id in ["tierra", "grava"] else "golpe") if no == "" else _res(false, no)
 			return _res(false, "Ahí hay tierra arada: quítala con la pala" if ft != null else "" if Game.land.can_edit_path(t) else "Ahí no se puede poner camino")
 		"cerca":
 			if Game.builds.set_fence(t, adding): return _done("fence", "golpe")

@@ -14,6 +14,8 @@ var owned: Dictionary[String, bool] = {}
 var price_index := 1.0
 ## Casillas donde el jugador puso (true) o quitó (false) camino.
 var path_edits: Dictionary[Vector2i, bool] = {}
+## Piso puesto sobre un camino: casilla -> clave de Data.floors. Sin entrada es camino de tierra.
+var floors: Dictionary[Vector2i, String] = {}
 ## Ampliaciones compradas junto a lo propio: id -> lo que costó. El mundo se reparte en cuadros de PLOT
 ## casillas; una ampliación es lo que queda libre de su cuadro, así que rellena también las franjas entre terrenos.
 var plots: Dictionary[String, int] = {}
@@ -22,15 +24,20 @@ var _cells: Dictionary[Vector2i, String] = {}
 var _free: Dictionary[Vector2i, Array] = {}
 var _last := ""
 var _rects: Dictionary[String, Rect2i] = {}
+## Cuadro de 16 -> terrenos con nombre que lo tocan, para no revisar todos en cada consulta.
+var _near: Dictionary[Vector2i, Array] = {}
 
 func _init() -> void:
 	for id: String in Data.parcels:
 		var r: Array = Data.parcels[id]["rect"]
 		_rects[id] = Rect2i(r[0], r[1], r[2], r[3])
+		for y in range(int(r[1]) >> 4, (int(r[1]) + int(r[3]) - 1 >> 4) + 1):
+			for x in range(int(r[0]) >> 4, (int(r[0]) + int(r[2]) - 1 >> 4) + 1): _near.get_or_add(Vector2i(x, y), []).append(id)
 
 func new_game() -> void:
 	owned.clear()
 	path_edits.clear()
+	floors.clear()
 	plots.clear()
 	_index()
 	price_index = 1.0
@@ -83,7 +90,7 @@ func _for_sale(cell: Vector2i) -> Array:
 			useful += int(Game.world.is_arable(t))
 			for d: Vector2i in WorldView.NEIGHBORS: touches = touches or is_owned(t + d)
 		for n: Dictionary in Data.npcs.values():
-			if plot_cell(Vector2i(int(n["at"][0]), int(n["at"][1]))) == cell: useful = -999
+			if not n.has("story") and plot_cell(Vector2i(int(n["at"][0]), int(n["at"][1]))) == cell: useful = -999
 		if useful < 8 or not touches: tiles = []
 	_free[cell] = tiles
 	return tiles
@@ -102,7 +109,7 @@ func parcel_at(t: Vector2i) -> String:
 func _named_at(t: Vector2i) -> String:
 	# Las consultas vienen agrupadas: casi siempre es la misma parcela que la anterior.
 	if _last != "" and _rects[_last].has_point(t): return _last
-	for id: String in _rects:
+	for id: String in _near.get(Vector2i(t.x >> 4, t.y >> 4), []):
 		if _rects[id].has_point(t):
 			_last = id
 			return id
@@ -130,8 +137,29 @@ func can_edit_path(t: Vector2i) -> bool:
 func set_path(t: Vector2i, on: bool) -> bool:
 	if not can_edit_path(t) or is_path(t) == on: return false
 	path_edits[t] = on
+	floors.erase(t)
 	Events.path_changed.emit(t)
 	return true
+
+## Piso de un camino, o "" si ahí no hay camino.
+func floor_at(t: Vector2i) -> String: return floors.get(t, "tierra") if is_path(t) else ""
+
+## Pone un piso y lo cobra. Devuelve por qué no se pudo, o "".
+func lay_floor(t: Vector2i, id: String) -> String:
+	if not can_edit_path(t) or floor_at(t) == id: return "Ahí no se puede poner piso"
+	var f: Dictionary = Data.floors[id]
+	var wood := int(f.get("madera", 0))
+	if Game.builds.material("madera") < wood: return "Te falta madera"
+	if not Game.pay(int(f["money"])): return "No te alcanza: cuesta $%d por casilla" % int(f["money"])
+	if wood > 0: Game.builds.spend("madera", wood)
+	path_edits[t] = true
+	if id == "tierra": floors.erase(t)
+	else: floors[t] = id
+	Events.path_changed.emit(t)
+	return ""
+
+## Tierras que fueron de don Francisco y ya son del jugador.
+func recovered() -> int: return Data.parcels.keys().filter(func(id: String) -> bool: return Data.parcels[id].has("francisco") and owned.has(id)).size()
 
 ## Talar, segar o picar: solo en lo propio o en zona silvestre (bosque y sierra) que nadie vende.
 func can_clear(t: Vector2i) -> bool:
@@ -147,7 +175,7 @@ func why_not_clear(t: Vector2i) -> String:
 func sign_tile(id: String) -> Vector2i:
 	if is_plot(id): return Vector2i(-1, -1)
 	var r := _rects[id]
-	var c := Vector2i(Data.config["world_size"] / 2, Data.config["world_size"] / 2)
+	var c := Vector2i(128, 128) if r.position.x < 230 and r.position.y < 230 else Vector2i(300, 240)
 	return Vector2i(clampi(c.x, r.position.x, r.end.x - 1), clampi(c.y, r.position.y, r.end.y - 1))
 
 func soil(id: String) -> Dictionary: return Data.soils[info(id)["soil"]]
@@ -181,6 +209,7 @@ func buy(id: String, cost := -1) -> bool:
 	_index()
 	Events.land_changed.emit(id)
 	Events.deed.emit("buy_land", 1)
+	if Data.parcels.has(id) and Data.parcels[id].has("memory"): Events.toast.emit("Recuperaste %s. %s" % [Data.parcels[id]["name"], Data.parcels[id]["memory"]], "casa")
 	return true
 
 func sell(id: String) -> bool:
@@ -199,10 +228,11 @@ func sell(id: String) -> bool:
 func on_day(_day: int) -> void:
 	price_index = clampf(price_index + Game.rng.randf_range(-0.03, 0.034), 0.75, 1.6)
 
-func to_save() -> Dictionary: return {"owned": owned, "index": price_index, "paths": path_edits, "plots": plots}
+func to_save() -> Dictionary: return {"owned": owned, "index": price_index, "paths": path_edits, "floors": floors, "plots": plots}
 func from_save(d: Dictionary) -> void:
 	owned.assign(d.get("owned", owned))
 	price_index = d.get("index", 1.0)
 	path_edits.assign(d.get("paths", {}))
+	floors.assign(d.get("floors", {}))
 	plots.assign(d.get("plots", {}))
 	_index()
