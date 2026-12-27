@@ -15,6 +15,9 @@
 | 11. Interfaz, sonido, animación | Hecha: animaciones, partículas, voces, ayuda y ambiente |
 | 12. Optimización y Android | Hecha en lo que se puede medir aquí. **Falta probar en teléfonos reales** |
 
+## 0.14.1: área del espantapájaros
+- Lo que cuida se ve en el suelo, en naranja, al llevar azadón o semillas, al colocar uno o al estar junto a él. Varias áreas juntas forman una sola.
+
 ## 0.14.0: pájaros, espantapájaros, diario y carretera a la casa
 - La carretera de asfalto llega hasta la casa: por ahí vino el protagonista de la ciudad.
 - Se fue doña Carmen. La historia la cuenta el diario de don Francisco, en un atril junto a la casa.

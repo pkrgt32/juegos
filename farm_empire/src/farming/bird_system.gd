@@ -35,13 +35,15 @@ func is_seed(t: Vector2i) -> bool:
 	var ft := Game.farm.get_tile(t)
 	return ft != null and ft.crop != "" and ft.growth < TENDER and not ft.is_dead() and not Data.crops[ft.crop].get("tree", false)
 
-func _guards() -> Array[Rect2i]:
+## Lo que cuida cada espantapájaros terminado, menos el que se está moviendo.
+func guards(skip := -1) -> Array[Rect2i]:
 	var out: Array[Rect2i] = []
-	for i in Game.builds.of_kind("scare"): out.append(Game.builds.rect(i).grow(int(Game.builds.stats(i)["range"])))
+	for i in Game.builds.of_kind("scare"):
+		if i != skip: out.append(Game.builds.rect(i).grow(int(Game.builds.stats(i)["range"])))
 	return out
 
-func guarded(t: Vector2i, guards := _guards()) -> bool:
-	return Game.builds.under_glass(t) or guards.any(func(r: Rect2i) -> bool: return r.has_point(t))
+func guarded(t: Vector2i, areas := guards()) -> bool:
+	return Game.builds.under_glass(t) or areas.any(func(r: Rect2i) -> bool: return r.has_point(t))
 
 func _seeds() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
@@ -50,7 +52,7 @@ func _seeds() -> Array[Vector2i]:
 	return out
 
 func _open(seeds: Array[Vector2i]) -> Array[Vector2i]:
-	var g := _guards()
+	var g := guards()
 	return seeds.filter(func(t: Vector2i) -> bool: return not guarded(t, g))
 
 func can_fly() -> bool: return Game.clock.hour() >= 7 and Game.clock.hour() < 18 and not Game.weather.is_raining()
@@ -85,7 +87,7 @@ func come() -> bool:
 
 func _eat() -> void:
 	var eaten := 0
-	var g := _guards()
+	var g := guards()
 	for t: Vector2i in flock.values():
 		if is_seed(t) and not guarded(t, g):
 			Game.farm.remove_crop(t)
@@ -124,7 +126,7 @@ func scare(at: Vector2) -> void:
 
 func _flee_guarded() -> void:
 	if flock.is_empty(): return
-	var g := _guards()
+	var g := guards()
 	for id: int in flock.keys():
 		if guarded(flock[id], g): flock.erase(id)
 	Events.birds_changed.emit()

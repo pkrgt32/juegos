@@ -679,7 +679,7 @@ func show_build_ghost(type: String, r: Rect2i, fits: bool, reach := 0) -> void:
 	add_child(_ghost)
 	_ghost_floor(r, Color(0.6, 0.95, 0.4, 0.6) if fits else Color(0.9, 0.25, 0.2, 0.6))
 	var kind: String = Data.buildings[type]["kind"]
-	if kind in ["sprinkler", "scare"]: _ghost_floor(r.grow(reach), Color(0.4, 0.7, 1.0, 0.35) if kind == "sprinkler" else Color(1.0, 0.85, 0.3, 0.35))
+	if kind in ["sprinkler", "scare"]: _ghost_floor(r.grow(reach), Color(0.4, 0.7, 1.0, 0.35) if kind == "sprinkler" else Color(1.0, 0.5, 0.1, 0.4))
 	var s := Art.sprite("b_" + type)
 	s.position = Iso.to_world(Vector2(r.position) + Vector2(r.size) * 0.5)
 	s.modulate.a = 0.7
@@ -696,6 +696,37 @@ func _ghost_floor(r: Rect2i, color: Color) -> void:
 	p.polygon = PackedVector2Array([Iso.to_world(a), Iso.to_world(Vector2(b.x, a.y)), Iso.to_world(b), Iso.to_world(Vector2(a.x, b.y))])
 	p.color = color
 	_ghost.add_child(p)
+
+var _guard: Node2D
+var _guard_areas: Array[Rect2i] = []
+
+## Marca en el suelo lo que cuidan los espantapájaros. Las zonas que se tocan forman una sola.
+func show_guard(areas: Array[Rect2i]) -> void:
+	if areas == _guard_areas: return
+	_guard_areas = areas
+	if _guard == null:
+		_guard = Node2D.new()
+		add_child(_guard)
+		# Debajo de personajes y objetos, encima del suelo.
+		move_child(_guard, cursor.get_index())
+		_guard.draw.connect(_draw_guard)
+	_guard.queue_redraw()
+
+func _draw_guard() -> void:
+	var inside := {}
+	for r in _guard_areas:
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x): inside[Vector2i(x, y)] = true
+	var edge := PackedVector2Array()
+	for t: Vector2i in inside:
+		var c: Array[Vector2] = []
+		for o: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2.ONE, Vector2(0, 1)]: c.append(Iso.to_world(Vector2(t) + o))
+		_guard.draw_colored_polygon(PackedVector2Array(c), Color(1.0, 0.5, 0.1, 0.2))
+		for k in 4:
+			if not inside.has(t + [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][k]): edge.append_array([c[k], c[(k + 1) % 4]])
+	if edge.is_empty(): return
+	_guard.draw_multiline(edge, Color(0.3, 0.12, 0.05, 0.6), 4.0)
+	_guard.draw_multiline(edge, Color(1.0, 0.56, 0.16), 2.0)
 
 ## Marca en el suelo el terreno que se puede comprar. "" lo quita.
 func show_plot(id: String) -> void:

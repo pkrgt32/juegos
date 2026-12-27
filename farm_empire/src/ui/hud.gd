@@ -271,7 +271,7 @@ func _show_building() -> void:
 		var r := _build_rect().grow(far)
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x): n += int(Game.farm.tiles.has(Vector2i(x, y)))
-		text = ("Regará lo azul: %d casillas aradas." if kind == "sprinkler" else "Cuidará lo amarillo: %d casillas aradas.") % n
+		text = ("Regará lo azul: %d casillas aradas." if kind == "sprinkler" else "Cuidará lo naranja: %d casillas aradas.") % n
 	elif kind == "glass": text = "Ponlo sobre tu tierra de cultivo, o ara dentro después."
 	elif kind != "workshop" and far > 0:
 		var n := Game.builds.reach(type, Game.builds.list[i]["level"] if i >= 0 else 1, _build_rect()).size()
@@ -390,6 +390,7 @@ func _process(_delta: float) -> void:
 	for n in _near:
 		if n["kind"] == "plot" and _build.is_empty(): plot = n["id"]
 	world.view.show_plot(plot)
+	world.view.show_guard(_guard_areas())
 	_arrow.queue_redraw()
 	if _needs_dirty: _refresh_needs()
 	var text := _machine_text() if driving else Game.farm.describe(world.player.target())
@@ -398,6 +399,16 @@ func _process(_delta: float) -> void:
 	_hints()
 	_info_box.visible = text != ""
 	_arrange()
+
+## Lo que cuidan los espantapájaros se ve al arar, al sembrar, al colocar uno o al estar junto a uno.
+func _guard_areas() -> Array[Rect2i]:
+	if not _build.is_empty():
+		if _build["type"] == "espantapajaros": return Game.birds.guards(_build["index"])
+		return []
+	var held := Game.tools.equipped
+	var farming: bool = held == "azadon" or Data.items.get(held, {}).has("crop")
+	if farming or _near.any(func(n: Dictionary) -> bool: return n["kind"] == "build" and Game.builds.info(int(n["id"]))["kind"] == "scare"): return Game.birds.guards()
+	return []
 
 func _refresh() -> void:
 	_money.text = "Infinito" if Game.infinite() else UiKit.money(Game.money)
