@@ -28,6 +28,7 @@ var _last_msg := ""
 var _msg_cool := 0.0
 var _region := ""
 var _rig: TractorView
+var puffs: Puffs
 
 func _ready() -> void:
 	setup("player", Game.player_tile)
@@ -52,9 +53,18 @@ func _board() -> void:
 
 func pose(frame: int) -> void:
 	if _rig != null and Game.machines.driving: _rig.show_state(facing, true, frame)
-	else: super(frame)
+	elif Game.herd.mount() != null:
+		var id := "monta_%d_%s_%d" % [Game.herd.mount().coat(), DIR_SPRITE[facing], frame % 3]
+		var flip := facing >= 5
+		if _shown == id + str(flip): return
+		_shown = id + str(flip)
+		Art.apply(body, id)
+		body.scale.x = -1.0 if flip else 1.0
+	else:
+		if _shown.begins_with("monta") or _shown == "": Art.apply(body, "player_s_0")
+		super(frame)
 
-func speed() -> float: return Game.machines.speed() if Game.machines.driving else SPEED
+func speed() -> float: return Game.machines.speed() if Game.machines.driving else Game.herd.mount().ride_speed() if Game.herd.mount() != null else SPEED
 
 ## Al empezar a apretar se decide si el trazo pone o quita.
 func _set_holding(v: bool) -> void:
@@ -86,7 +96,7 @@ func target() -> Vector2i:
 		if can_work(t) and Game.tools.tool_for(t) == Game.tools.equipped: return t
 	return front
 
-func can_work(t: Vector2i) -> bool: return not Game.machines.driving and _cursor_color(t) >= 2
+func can_work(t: Vector2i) -> bool: return not Game.mounted() and _cursor_color(t) >= 2
 
 func _process(delta: float) -> void:
 	_msg_cool -= delta
@@ -105,11 +115,11 @@ func _process(delta: float) -> void:
 		elif walk_goal != Vector2.INF:
 			if walk_goal.distance_to(tpos) < goal_reach or not _walk_to(walk_goal, goal_reach, delta): cancel()
 		else: pose(0)
-		if holding and queue.is_empty() and not Game.machines.driving: use_tool()
+		if holding and queue.is_empty() and not Game.mounted(): use_tool()
 	if _busy <= 0.0: _hold_tool()
 	var t := Iso.cell(walk_goal) if walk_goal != Vector2.INF else target()
 	view.show_cursor(t, _cursor_color(t))
-	view.cursor.visible = not Game.machines.driving
+	view.cursor.visible = not Game.mounted()
 
 func _work_queue(delta: float) -> void:
 	var t := queue[0]
@@ -162,12 +172,16 @@ func _sync() -> void:
 		Events.region_entered.emit(id)
 
 func stepped() -> void:
-	if not Game.machines.driving: Sfx.play("paso")
+	if Game.machines.driving: puffs.burst(position + Vector2(0, -34), "humo", 2)
+	elif Game.herd.mount() != null:
+		Sfx.play("galope", -7.0)
+		puffs.burst(position, "polvo", 3)
+	else: Sfx.play("paso")
 
 ## Tocar una casilla la trabaja, caminando hasta ella si hace falta. Tocar otro lugar camina hacia allá.
 func tap(world_pos: Vector2) -> void:
 	var tp := Iso.to_tile(world_pos)
-	if Game.machines.driving:
+	if Game.mounted():
 		go_to(tp, 0.4)
 		return
 	_painted = tp
@@ -197,7 +211,7 @@ func paint(world_pos: Vector2) -> void:
 	var to := Iso.to_tile(world_pos)
 	var from := _painted if _painted != Vector2.INF else to
 	_painted = to
-	if Game.machines.driving: return
+	if Game.mounted(): return
 	for i in range(1, ceili(from.distance_to(to) * 3.0) + 1): _paint_tile(Iso.cell(from.move_toward(to, i / 3.0)))
 
 static func _is_tree(id: String) -> bool:
@@ -234,6 +248,7 @@ func use_tool() -> bool:
 	var r := Game.tools.use(t, DIR_TILE[facing])
 	if r["ok"]:
 		_busy = SWING
+		puffs.burst(Iso.center(t), Game.tools.tool_for(t) if not Puffs.KINDS.has(Game.tools.equipped) else Game.tools.equipped)
 		_start_swing()
 		if obj_before != "": view.shake_object(t)
 		view.pop_crop(t)
@@ -251,7 +266,7 @@ func _say(msg: String) -> void:
 func _hold_tool() -> void:
 	var side := -1.0 if facing >= 5 else 1.0
 	_tool.texture = Art.icon(Game.tools.equipped)
-	_tool.visible = Game.tools.equipped != "mano" and not Game.machines.driving
+	_tool.visible = Game.tools.equipped != "mano" and not Game.mounted()
 	_tool.flip_h = side < 0
 	_tool.position = Vector2(8 * side, -12)
 	_tool.rotation = side * 0.15

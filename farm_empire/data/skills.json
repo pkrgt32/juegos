@@ -4,7 +4,7 @@
     "humedad": {"name": "Tierra fresca", "step": 0.12, "level": 2, "desc": "El agua dura %d%% más"},
     "semillas": {"name": "Semillero", "step": 0.12, "level": 4, "desc": "%d%% de recuperar la semilla al cosechar"},
     "crecimiento": {"name": "Pulgar verde", "step": 0.06, "level": 7, "desc": "Las plantas crecen %d%% más rápido"}}},
-  "ganaderia": {"name": "Ganadería", "icon": "huevo", "deeds": {"collect_animal": 7, "birth": 40, "buy_animal": 15, "feed_crop": 0.5, "corral": 20}, "how": "Recoge de tus animales, aliméntalos y cría.", "skills": {
+  "ganaderia": {"name": "Ganadería", "icon": "huevo", "deeds": {"collect_animal": 7, "birth": 40, "buy_animal": 15, "feed_crop": 0.5, "corral": 20, "pet": 4}, "how": "Recoge de tus animales, aliméntalos y cría.", "skills": {
     "produccion": {"name": "Buen pastor", "step": 0.08, "level": 1, "desc": "Producen %d%% más rápido"},
     "salud": {"name": "Veterinaria", "step": 0.2, "level": 2, "desc": "Se enferman %d%% menos"},
     "cria": {"name": "Partera", "step": 0.12, "level": 4, "desc": "Las crías nacen %d%% antes"},

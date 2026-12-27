@@ -114,7 +114,7 @@ func _output(list: Array[Animal]) -> void:
 	for a in list:
 		if a.info().has("product"): info = a.info()
 	if not info.has("product"):
-		content.add_child(UiKit.label("Los %s no dan producto: se venden por su peso. Con cosechas engordan más." % str(info["name"]).to_lower(), 27))
+		content.add_child(UiKit.label("Los %s no dan producto: %s" % [str(info["name"]).to_lower(), "se montan para recorrer el valle más rápido, y se venden bien." if info.has("ride") else "se venden por su peso. Con cosechas engordan más."], 27))
 		return
 	var ready := list.filter(func(a: Animal) -> bool: return a.ready).size()
 	var wait := Game.herd.next_output(corral)
@@ -158,7 +158,7 @@ func _animal() -> void:
 	left.custom_minimum_size.x = 440
 	left.add_child(portrait(a, 130))
 	left.add_child(UiKit.label(a.title(), 40))
-	for t: String in ["Estado: " + Game.herd.detail(a), "Salud %d%%   Comida %d%%   Agua %d%%" % [int(a.health * 100), int(a.fed * 100), int(a.watered * 100)],
+	for t: String in ["Estado: " + Game.herd.detail(a), "Salud %d%%   Comida %d%%   Agua %d%%" % [int(a.health * 100), int(a.fed * 100), int(a.watered * 100)], "Ánimo %d%%: %s" % [int(a.mood * 100), a.mood_text()],
 			"Edad: %d días   Peso: %.1f kg" % [a.age / 24, a.weight], "Generación %d   Vale %s" % [a.generation, UiKit.money(Game.herd.sale_value(a))]]:
 		left.add_child(UiKit.label(t, 27))
 	body.add_child(left)
@@ -173,7 +173,7 @@ func _animal() -> void:
 		r.add_child(UiKit.label("%d" % int(a.gene(k) * 100), 27))
 		right.add_child(r)
 	var hidden: int = maxi(int(a.color[0]), int(a.color[1]))
-	right.add_child(UiKit.label("Color: %s%s" % [Data.coats[a.coat()]["name"], "" if hidden == a.coat() else " · lleva oculto el gen " + str(Data.coats[hidden]["name"])], 27))
+	right.add_child(UiKit.label("Raza: %s%s" % [a.info()["breeds"][a.coat()], "" if hidden == a.coat() else " · lleva oculto el gen " + str(a.info()["breeds"][hidden])], 27))
 	if a.sire > 0: right.add_child(UiKit.label("Padre: %s   Madre: %s" % [_name(a.sire), _name(a.dam)], 27))
 	body.add_child(UiKit.grow(UiKit.inset(right)))
 	if a.sex == "m" and a.is_adult(): right.add_child(UiKit.label(mating_text(a), 27))
@@ -181,6 +181,14 @@ func _animal() -> void:
 	row.add_child(UiKit.button("Ver corral", func() -> void:
 		animal = null
 		rebuild()))
+	var love := UiKit.button("Acariciar", func() -> void:
+		if Game.herd.pet(a): Sfx.play(a.species)
+		rebuild(), true, "corazon")
+	love.disabled = a.petted > 0
+	row.add_child(love)
+	if a.can_ride(): row.add_child(UiKit.button("Montar", func() -> void:
+		if Game.herd.ride(a): Sfx.play("caballo")
+		close(), true, "herradura"))
 	if a.ready: row.add_child(UiKit.button("Recoger", func() -> void:
 		take(a)
 		rebuild(), true, a.info()["product"]))

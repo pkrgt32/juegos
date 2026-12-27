@@ -5,11 +5,18 @@ extends RefCounted
 
 const VERSION := 1
 
-static func write(path: String, data: Dictionary) -> bool:
+static func write(path: String, data: Dictionary) -> bool: return write_bytes(path, pack(data))
+
+## Copia inmutable de la partida: se puede escribir desde otro hilo mientras el juego sigue.
+static func pack(data: Dictionary) -> PackedByteArray: return var_to_bytes({"version": VERSION, "data": data})
+
+static func write_bytes(path: String, bytes: PackedByteArray) -> bool:
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null: return false
-	f.store_var({"version": VERSION, "data": data})
+	# Mismo formato que store_var.
+	f.store_32(bytes.size())
+	f.store_buffer(bytes)
 	f.close()
 	if _read_one(tmp).is_empty(): return false
 	var dir := DirAccess.open(path.get_base_dir())

@@ -78,6 +78,16 @@ def grunt(d, rate, open_=.15):
     # Lo más grave no sale por el altavoz de un teléfono: se quita para dar volumen a lo que sí se oye.
     sp = np.fft.rfft(x); f = np.fft.rfftfreq(n, 1 / SR); x = np.fft.irfft(sp * (f ** 2 / (f ** 2 + 520 ** 2)) ** 2, n)
     x *= np.minimum(1, u * d / .015) * (1 - u) ** .8; x /= np.abs(x).max(); return np.tanh(x * 1.6)
+def extra():
+    """Pato, cabra, conejo, caballo y cascos. Usa su propio azar para no cambiar los demás sonidos."""
+    global rng; keep = rng; rng = np.random.default_rng(11)
+    quack = lambda f, d: voice(d, (f, f * 1.12, f * .82), (((1100, 1350, 1000), 260, 1), ((2300, 2500, 2100), 380, .8), ((3300, 3300, 3000), 400, .3)), (70, .35), .16, .015, .008, d * .4)
+    save('pato', seq((0, quack(250, .2)), (.26, quack(240, .17)), (.48, quack(228, .15)), (.68, quack(215, .13)) ), .75)
+    save('cabra', voice(.95, (330, 400, 385, 340), (((700, 900, 850), 260, 1), ((1700, 1900, 1750), 320, .8), ((2800, 2900, 2700), 420, .35)), (9.5, .75), .12, .03, .05, .22), .75)
+    save('conejo', seq((0, voice(.07, (1500, 1900, 1600), (((1700, 2000, 1700), 500, 1),), (0, 0), .25, .02, .01, .04)), (.12, voice(.06, (1600, 2000, 1500), (((1800, 2100, 1700), 500, 1),), (0, 0), .25, .02, .01, .04))), .35)
+    save('caballo', voice(1.35, (620, 1080, 980, 800, 560, 330), (((1100, 1600, 1500, 1200, 900), 420, 1), ((2500, 2900, 2600, 2200), 520, .7)), (13, .6), .14, .03, .07, .35), .7)
+    k = lambda f: (lambda x: np.sin(2 * np.pi * f * x) * np.exp(-x * 55) + rng.normal(0, .25, len(x)) * np.exp(-x * 160))(t(.09))
+    save('galope', seq((0, k(310)), (.09, k(260) * .8)), .4); rng = keep
 def engine():
     """Motor diésel en ralentí: golpes de cilindro regulares con cuerpo y traqueteo."""
     L = 2.; n = int(SR * L); out = np.zeros(n + SR); r = np.random.default_rng(3)
@@ -85,7 +95,8 @@ def engine():
         i = int(k / 22 * SR); m = int(SR * .09); x = np.arange(m) / SR; v = 1 if k % 4 else 1.25
         out[i:i + m] += v * (np.sin(2 * np.pi * 92 * x) * np.exp(-x * 34) + .55 * np.sin(2 * np.pi * 240 * x) * np.exp(-x * 60) + r.normal(0, .22, m) * np.exp(-x * 90))
     out[:SR] += out[n:]; return np.tanh(out[:n] * 1.1)
-if __name__ == '__main__' and 'motor' in __import__('sys').argv: save('motor', engine(), .5, True)
+if __name__ == '__main__' and 'extra' in __import__('sys').argv: extra()
+elif __name__ == '__main__' and 'motor' in __import__('sys').argv: save('motor', engine(), .5, True)
 elif __name__ == '__main__' and 'cerdo' in __import__('sys').argv: animals_only = save; save = lambda n, *a, **k: animals_only(n, *a, **k) if n == 'cerdo' else None; animals()
 elif __name__ == '__main__' and 'animales' in __import__('sys').argv: animals()
 elif __name__ == '__main__':
@@ -98,4 +109,4 @@ elif __name__ == '__main__':
     x = np.zeros(int(SR * 6)); 
     for k in range(9): s = int(rng.uniform(0, 5.2) * SR); c = seq(*[(i * .09, tone(rng.uniform(2400, 3600), .08, 'sin', 2, rng.uniform(-.2, .3))) for i in range(rng.integers(2, 5))]); x[s:s + len(c)] += c[:len(x) - s] * rng.uniform(.3, 1)
     save('dia', x, .16, True); save('noche', night(), .3, True); save('musica', music(), .5, True)
-    animals(); save('motor', engine(), .5, True)
+    animals(); save('motor', engine(), .5, True); extra()

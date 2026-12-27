@@ -348,14 +348,14 @@ func _process(_delta: float) -> void:
 	_speed.caption = "x%d" % Game.clock.speed
 	_near = world.interactables()
 	var driving := Game.machines.driving
-	_bar.visible = _build.is_empty() and (not driving or Game.machines.hitched == "sembradora")
-	use_button.visible = _build.is_empty() and not (driving and Game.machines.hitched in ["", "remolque"])
+	_bar.visible = _build.is_empty() and Game.herd.mount() == null and (not driving or Game.machines.hitched == "sembradora")
+	use_button.visible = _build.is_empty() and Game.herd.mount() == null and not (driving and Game.machines.hitched in ["", "remolque"])
 	use_button.highlighted = driving and Game.machines.working
 	for i in 3:
 		var b := talk_buttons[i]
 		b.visible = i < _near.size() and _build.is_empty()
 		if b.visible:
-			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave", "collect": "cosecha"}[_near[i]["kind"]]
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave", "collect": "cosecha", "ride": "herradura", "dismount": "bajar"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
 	var plot := ""
 	for n in _near:
@@ -480,6 +480,9 @@ func _do(what: Dictionary) -> void:
 	elif what["kind"] == "collect":
 		if Factory.collect(int(what["id"])) > 0: Sfx.play("cosecha")
 		else: toast("Mochila llena", "bolsa")
+	elif what["kind"] == "ride":
+		if Game.herd.ride(Game.herd.animals[int(what["id"])]): Sfx.play("caballo")
+	elif what["kind"] == "dismount": Game.herd.dismount()
 	elif what["kind"] == "gate":
 		Game.builds.toggle_gate(str_to_var(what["id"]))
 		Sfx.play("golpe")

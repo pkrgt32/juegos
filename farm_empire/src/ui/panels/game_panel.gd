@@ -34,6 +34,10 @@ func _ready() -> void:
 	content = UiKit.column(12)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(content)
+	# Entrada breve; el juego ya está en pausa.
+	p.pivot_offset = panel_size * 0.5
+	p.scale = Vector2(0.95, 0.95)
+	p.create_tween().tween_property(p, "scale", Vector2.ONE, 0.1).set_ease(Tween.EASE_OUT)
 	Game.pause_count += 1
 	build()
 

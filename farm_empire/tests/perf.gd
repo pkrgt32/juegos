@@ -26,6 +26,24 @@ func _ready() -> void:
 		Game.herd.on_hour(i)
 		Game.builds.on_hour(i)
 	print("hora con 120 animales y 25 edificios: %.2f ms" % ((Time.get_ticks_usec() - t) / 20000.0))
+	for i in 12: Game.builds.list.append({"type": ["molino", "lecheria", "fabrica", "hilanderia", "aspersor", "invernadero"][i % 6], "at": Vector2i(134 + i * 7, 200), "level": 1, "left": 0, "feed": 0.0, "auto": ""})
+	Game.builds._index()
+	for r: Dictionary in Data.recipes.values():
+		for use: Array in r["use"]: Game.builds.store.add(Factory.options(use)[0], 900)
+	for i in Game.builds.of_kind("factory"): Game.builds.list[i]["auto"] = Factory.recipes(Game.builds.list[i]["type"])[0]
+	t = Time.get_ticks_usec()
+	for i in 20: Game.builds.on_hour(i)
+	print("hora con 37 edificios y fábricas en marcha: %.2f ms" % ((Time.get_ticks_usec() - t) / 20000.0))
+	for i in 2000:
+		var ft := FarmTile.new()
+		ft.plant("trigo")
+		Game.farm.tiles[Vector2i(i % 50 + 130, i / 50 + 150)] = ft
+	Game.farm.lazy = true
+	Game.farm.on_hour(1)
+	t = Time.get_ticks_usec()
+	Game.farm.work(FarmSystem.PER_FRAME)
+	print("cultivos por fotograma: %.2f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	Game.farm.lazy = false
 	var w := WorldScene.new()
 	add_child(w)
 	var total := 0

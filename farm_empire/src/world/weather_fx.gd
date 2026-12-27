@@ -38,3 +38,10 @@ func _draw() -> void:
 		for p in _pos:
 			var q := Vector2(fposmod(p.x + sin(_t * 0.7 + p.y * 9.0) * 0.02, 1.0), fposmod(p.y + _t * (0.08 + p.x * 0.07), 1.0)) * size
 			draw_rect(Rect2(q.snappedf(3.0), Vector2(6, 6)), Color(1, 1, 1, 0.85))
+	elif Game.clock.season() in [0, 2]:
+		# Pétalos en primavera y hojas en otoño: pocos y lentos.
+		var tint := Color("f2b8cc") if Game.clock.season() == 0 else Color("d9822e")
+		for i in 10:
+			var p := _pos[i]
+			var q := Vector2(fposmod(p.x + _t * 0.03 + sin(_t * 0.9 + i) * 0.02, 1.0), fposmod(p.y + _t * (0.05 + p.x * 0.03), 1.0)) * size
+			draw_rect(Rect2(q.snappedf(3.0), Vector2(9, 6) if sin(_t * 3.0 + i) > 0.0 else Vector2(6, 6)), Color(tint, 0.8))

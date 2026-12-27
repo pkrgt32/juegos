@@ -999,3 +999,58 @@ func progreso() -> void:
 	await frames(4)
 	await shot("industria")
 	main.panel().close()
+
+func animales() -> void:
+	Game.land.buy("p_vecina", 0)
+	Game.earn(30000)
+	for y in range(168, 184):
+		for x in range(131, 151):
+			var t := Vector2i(x, y)
+			if Game.world.object_at(t) != "": Game.world.remove_object(t)
+	for near: Vector2i in [Vector2i(134, 171), Vector2i(142, 170), Vector2i(142, 178)]:
+		var best := Vector2i(-99, -99)
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				var c := near + Vector2i(x, y)
+				if Game.herd.why_not_place(c) == "" and (best.x < 0 or (c - near).length() < (best - near).length()): best = c
+		ok(best.x > 0 and Game.herd.place(best), "corral en %s %s" % [near, Game.herd.why_not_place(near)])
+	for i in 2:
+		for s: String in ["h", "m"]: Game.herd._join(Game.herd.random_animal("caballo", s), 0)
+		Game.herd._join(Game.herd.random_animal("cabra", "h"), 1)
+		Game.herd._join(Game.herd.random_animal("pato", "h"), 2)
+	for i in 3: Game.herd.corrals[i]["food"] = 50.0; Game.herd.corrals[i]["water"] = 50.0
+	await teleport(Vector2(140.8, 176.2))
+	await secs(1.0)
+	await shot("corrales")
+	var horse: Animal = Game.herd.members(0)[0]
+	main.open_panel("animal", str(horse.id))
+	await frames(9)
+	await shot("ficha")
+	await press("Acariciar")
+	ok(horse.petted > 0, "acariciar")
+	await press("Montar")
+	await frames(4)
+	ok(Game.herd.mount() == horse and main.panel() == null, "montar desde la ficha")
+	main.world.player.go_to(Vector2(140.5, 185.5), 0.3)
+	await secs(0.6)
+	await shot("galope")
+	await secs(2.5)
+	ok(main.world.player.tpos.distance_to(Vector2(140.5, 185.5)) < 1.0, "galopa hasta el lugar")
+	ok(main.hud._near[0]["kind"] == "dismount", "ofrece bajar")
+	main.hud._do(main.hud._near[0])
+	await frames(4)
+	ok(Game.herd.mount() == null, "bajar")
+	await tap(at_screen(Vector2(141.5, 186.5)))
+	await secs(1.0)
+	await shot("a_pie")
+	while Game.clock.hour() != 21: Game.run_hours(Game.clock.skip_hour())
+	await teleport(Vector2(140.8, 176.2))
+	for i in 6: main.world._spawn_critter()
+	await secs(2.0)
+	await shot("noche")
+	main.open_panel("npc", "fermin")
+	await frames(9)
+	await press("Animales")
+	await frames(3)
+	await shot("fermin")
+	main.panel().close()

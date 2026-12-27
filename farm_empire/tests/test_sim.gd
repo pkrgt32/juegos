@@ -1555,3 +1555,81 @@ func test_progress() -> void:
 	ok(p.level() == 1, "partida vieja empieza en 1")
 	p.from_save(d)
 	ok(p.level() == ProgressSystem.MAX_LEVEL and p.rank("cosecha") == 3, "guardar progreso")
+
+func test_mood_and_horse() -> void:
+	pen()
+	var c := couple("caballo")
+	var h := c[0]
+	h.mood = 0.2
+	var slow := h.ride_speed()
+	feed_all()
+	ok(Game.herd.pet(h) and not Game.herd.pet(h) and h.mood > 0.3, "una caricia al día")
+	for k in 4:
+		feed_all()
+		hours(12)
+	ok(h.mood > 0.45 and h.ride_speed() > slow, "bien cuidado se alegra: %.2f" % h.mood)
+	Game.herd.corrals[0]["food"] = 0.0
+	Game.herd.corrals[0]["water"] = 0.0
+	var glad := h.mood
+	h.fed = 0.0
+	hours(10)
+	ok(h.mood < glad, "con hambre se entristece")
+	h.health = 1.0; h.sick = false; h.fed = 1.0
+	ok(Game.herd.ride(h) and Game.mounted() and Game.herd.mount() == h, "montar")
+	ok(not Game.herd.ride(c[1]), "uno a la vez")
+	Game.herd.animals.erase(h.id)
+	ok(not Game.mounted(), "si el caballo ya no está, va a pie")
+	Game.herd.dismount()
+	h.age = 5
+	ok(not h.can_ride(), "un potro no se monta")
+	var d := h.to_dict()
+	d.erase("mood"); d.erase("petted")
+	ok(Animal.from_dict(d).mood == 0.6, "animal de partida vieja")
+
+func test_new_species() -> void:
+	for id: String in Data.animals:
+		var a: Dictionary = Data.animals[id]
+		ok(a["breeds"].size() == 3 and Sfx._streams.has(id), "raza y voz de " + id)
+		for l: String in a["likes"]: ok(Feed.is_crop(l), "favorito " + l)
+		if a.has("product"): ok(Data.items.has(a["product"]) and Game.market.goods().has(a["product"]), "producto de " + id)
+		var housed := false
+		for b: Dictionary in Data.buildings.values(): housed = housed or id in b.get("species", [])
+		ok(housed, "refugio para " + id)
+	pen()
+	var c := couple("cabra")
+	for k: String in c[0].genes: c[0].genes[k] = [0.5, 0.5]
+	for d in 3:
+		feed_all()
+		hours(24)
+		c[0].sick = false
+	ok(c[0].ready and Game.herd.collect(c[0])["item"] == "leche_cabra", "la cabra da leche")
+	for i in 3: for coat: String in ["s", "se", "e", "ne", "n"]: for f in 3: ok(Art.has("monta_%d_%s_%d" % [i, coat, f]), "sprite de monta")
+
+func test_lazy_hours_match() -> void:
+	var f := field(8)
+	for y in 8:
+		for x in 8:
+			Game.farm.till(f + Vector2i(x, y))
+			Game.farm.plant(f + Vector2i(x, y), "trigo")
+			Game.farm.water(f + Vector2i(x, y))
+	Game.farm.lazy = true
+	Game.farm.on_hour(1)
+	var t := f + Vector2i(3, 3)
+	ok(Game.farm.tiles[t].growth == 0.0, "la hora queda pendiente")
+	Game.farm.work(10)
+	Game.farm.on_hour(2)
+	Game.farm.to_save()
+	Game.farm.lazy = false
+	var done := 0
+	for q: Vector2i in Game.farm.tiles: done += int(Game.farm.tiles[q].hours == 2)
+	ok(done == 64, "nadie pierde ni repite horas: %d" % done)
+
+func test_background_save() -> void:
+	Game.running = true
+	Game.money = 4321
+	ok(Game.save_game(true), "guardar en segundo plano")
+	Game.money = 1
+	ok(Game.save_game(true), "dos seguidos no chocan")
+	Game.money = 77
+	ok(Game.load_game() and Game.money == 1, "se lee el último guardado")
+	Game.running = false

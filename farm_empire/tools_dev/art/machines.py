@@ -71,6 +71,15 @@ def tractor(driver, spin):
     m.box(-.05, 0, .92, .05, .3, .28, S)
     return m
 
+def rider(ramp, mane, f):
+    """Jugador a caballo. f: 0 quieto, 1 y 2 galope."""
+    m = M(); r = ramp; dz = .06 if f == 1 else 0; st = (0, .2, -.2)[f]
+    for x, y, q in ((.42, .16, 1), (.42, -.16, -1), (-.42, .16, -1), (-.42, -.16, 1)): m.box(x + st * q, y, .0, .13, .13, .1, DARK); m.box(x + st * q * .6, y, .08, .14, .14, .72, r)
+    m.tube(0, 0, .95 + dz, 1.1, .3, r); m.box(.56, 0, 1.1 + dz, .3, .22, .5, r); m.box(.7, 0, 1.45 + dz, .28, .2, .32, r); m.box(.94, 0, 1.42 + dz, .34, .2, .22, r)
+    m.box(.52, 0, 1.3 + dz, .1, .1, .52, mane); m.box(-.62, 0, .5 + dz, .1, .12, .6, mane); m.box(-.02, 0, 1.2 + dz, .5, .5, .1, R['wood'])
+    m.box(-.05, 0, 1.28 + dz, .28, .34, .4, R['blue']); m.box(-.05, 0, 1.55 + dz, .3, .4, .26, R['red']); m.box(-.03, 0, 1.84 + dz, .28, .28, .26, R['skin']); m.box(-.03, 0, 2.1 + dz, .56, .56, .05, R['straw']); m.box(-.03, 0, 2.14 + dz, .3, .3, .16, R['straw'])
+    for s in (-1, 1): m.box(.02, s * .3, .78 + dz, .16, .12, .5, R['blue']); m.box(.06, s * .3, .7 + dz, .22, .13, .12, R['bark']); m.box(.16, s * .18, 1.6 + dz, .36, .08, .08, R['red'])
+    return m
 def hitch(m): m.box(.62, 0, .3, .7, .07, .07, R['steel'])
 def arado():
     m = M(); hitch(m); S = R['steel']; m.box(0, 0, .42, .16, 1.5, .1, R['blue']); m.box(-.25, 0, .42, .1, 1.2, .08, R['blue'])
@@ -113,6 +122,9 @@ def sprites():
     for d in DIRS:
         for k, a in (('0', (True, 0)), ('1', (True, math.pi / 10)), ('p', (False, 0))): o[f'tractor_{d}_{k}'] = tractor(*a).draw(d)
         for k, f in IMPL.items(): o[f'{k}_{d}'] = f().draw(d, shadow=(15, 7))
+    for i, (a, b) in enumerate((('stone', R['white']), ('wood', DARK), ('straw', R['cream']))):
+        for d in DIRS:
+            for f in range(3): o[f'monta_{i}_{d}_{f}'] = rider(R[a], b, f).draw(d, shadow=(15, 7))
     return o
 
 def icons_():

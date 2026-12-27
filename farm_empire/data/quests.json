@@ -192,5 +192,21 @@
   "deed": "learn",
   "n": 1,
   "money": 300
+ },
+ {
+  "text": "Acaricia a 3 animales",
+  "deed": "pet",
+  "n": 3,
+  "money": 100
+ },
+ {
+  "text": "Compra un caballo con Fermín y móntalo",
+  "at": [
+   201,
+   126
+  ],
+  "deed": "ride",
+  "n": 1,
+  "money": 400
  }
 ]

@@ -19,6 +19,7 @@ var tiles: Dictionary[Vector2i, FarmTile] = {}
 var fallow: Dictionary[Vector2i, float] = {}
 
 func new_game() -> void:
+	_pending.clear()
 	tiles.clear()
 	fallow.clear()
 
@@ -112,7 +113,27 @@ func harvest(t: Vector2i) -> Dictionary:
 func on_hour(_hour: int) -> void:
 	var raining := Game.weather.is_raining()
 	var heat: float = SEASON_HEAT[Game.clock.season()]
-	for t: Vector2i in tiles: _tick(t, tiles[t], raining, heat)
+	finish()
+	if not lazy:
+		for t: Vector2i in tiles: _tick(t, tiles[t], raining, heat)
+		return
+	_pending = tiles.keys()
+	_rain = raining
+	_heat = heat
+
+## Jugando, la hora se reparte en varios fotogramas para que un campo enorme no trabe el teléfono.
+const PER_FRAME := 120
+var lazy := false
+var _pending: Array[Vector2i] = []
+var _rain := false
+var _heat := 1.0
+
+func work(count: int) -> void:
+	for i in mini(count, _pending.size()):
+		var t: Vector2i = _pending.pop_back()
+		if tiles.has(t): _tick(t, tiles[t], _rain, _heat)
+
+func finish() -> void: work(_pending.size())
 
 func _tick(t: Vector2i, ft: FarmTile, raining: bool, heat: float) -> void:
 	var look := _look(ft)
@@ -213,6 +234,7 @@ func describe(t: Vector2i) -> String:
 func _changed(t: Vector2i) -> void: Events.tile_changed.emit(t)
 
 func to_save() -> Dictionary:
+	finish()
 	var d := {}
 	for t: Vector2i in tiles: d[t] = tiles[t].to_dict()
 	return {"tiles": d, "weeds_v": 2, "fallow": fallow}

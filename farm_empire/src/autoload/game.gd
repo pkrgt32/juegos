@@ -65,10 +65,13 @@ func _reset() -> void:
 
 func _process(delta: float) -> void:
 	if not running or pause_count > 0: return
+	farm.lazy = true
 	run_hours(clock.advance(delta))
+	farm.lazy = false
+	farm.work(FarmSystem.PER_FRAME)
 	_autosave += delta
 	if _autosave >= float(Data.config["autosave_seconds"]):
-		save_game()
+		save_game(true)
 
 func run_hours(hours: Array[int]) -> void:
 	for h in hours:
@@ -88,6 +91,9 @@ func sleep_until_morning() -> void:
 	while clock.hour() != wake: run_hours(clock.skip_hour())
 	save_game()
 
+## Va en tractor o a caballo: se mueve pero no usa herramientas.
+func mounted() -> bool: return machines.driving or herd.mount() != null
+
 func infinite() -> bool: return Settings.dev and Settings.infinite
 
 func earn(amount: int) -> void:
@@ -100,19 +106,37 @@ func pay(amount: int) -> bool:
 	Events.money_changed.emit(money)
 	return true
 
-func save_game() -> bool:
+## Guardado automático en curso, o -1.
+var _task := -1
+func _wait_save() -> void:
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+
+## background: el disco se escribe en otro hilo para no trabar el juego. Al salir siempre se espera.
+func save_game(background := false) -> bool:
 	if not running: return false
 	_autosave = 0.0
 	var d := {"rng_seed": rng.seed, "rng_state": rng.state, "money": _cash, "player": player_tile, "facing": player_facing}
 	for k: String in modules: d[k] = modules[k].to_save()
+	_wait_save()
+	if background:
+		_task = WorkerThreadPool.add_task(_write.bind(save_path, SaveFile.pack(d)))
+		Events.saved.emit()
+		return true
 	var ok := SaveFile.write(save_path, d)
 	if ok: Events.saved.emit()
 	else: Events.toast.emit("No se pudo guardar la partida", "cerrar")
 	return ok
 
-func has_save() -> bool: return SaveFile.exists(save_path)
+func _write(path: String, bytes: PackedByteArray) -> void:
+	if not SaveFile.write_bytes(path, bytes): Events.toast.emit.call_deferred("No se pudo guardar la partida", "cerrar")
+
+func has_save() -> bool:
+	_wait_save()
+	return SaveFile.exists(save_path)
 
 func load_game() -> bool:
+	_wait_save()
 	var d := SaveFile.read(save_path)
 	if d.is_empty(): return false
 	_reset()

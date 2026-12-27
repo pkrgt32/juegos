@@ -28,6 +28,7 @@ var next_id := 1
 var tile_at: Dictionary[Vector2i, int] = {}
 
 func new_game() -> void:
+	riding = 0
 	corrals.clear()
 	animals.clear()
 	tile_at.clear()
@@ -233,7 +234,7 @@ func collect(a: Animal) -> Dictionary:
 	if not a.ready: return {}
 	var item: String = a.info()["product"]
 	var amount := maxi(1, roundi(lerpf(a.info()["yield"][0], a.info()["yield"][1], a.gene("produccion")) + Game.rng.randf_range(-0.4, 0.4)))
-	var score := 0.5 * a.health + 0.5 * a.gene("produccion")
+	var score := 0.4 * a.health + 0.5 * a.gene("produccion") + 0.1 * (0.4 + a.mood)
 	var q := 2 if score > 0.82 else 1 if score > 0.68 else 0
 	if Game.inventory.room_for(item, q) < amount: return {}
 	Game.inventory.add(item, amount, q)
@@ -387,12 +388,14 @@ func on_hour(_hour: int) -> void:
 	var rain := Game.weather.is_raining()
 	for c: Variant in corrals:
 		if c != null and rain: c["water"] = WATER_MAX
+	_heads.clear()
+	for a: Animal in animals.values(): _heads[a.corral] = _heads.get(a.corral, 0) + 1
 	for a: Animal in animals.values(): _tick(a)
 	if not animals.is_empty(): Events.herd_changed.emit()
 
 ## Avance del producto por hora.
 func output_rate(a: Animal) -> float:
-	return (0.7 + 0.6 * a.gene("produccion")) * (1.0 + Game.progress.bonus("produccion")) * (1.0 if a.fed > 0.3 and a.watered > 0.3 else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0) * (1.0 + float(Game.builds.help(a.corral, a.species)["boost"]) + diet(a.corral, a.species))
+	return (0.7 + 0.6 * a.gene("produccion")) * (0.76 + 0.4 * a.mood) * (1.0 + Game.progress.bonus("produccion")) * (1.0 if a.fed > 0.3 and a.watered > 0.3 else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0) * (1.0 + float(Game.builds.help(a.corral, a.species)["boost"]) + diet(a.corral, a.species))
 
 ## Horas para el próximo producto del corral, o -1 si nadie está produciendo.
 func next_output(i: int) -> int:
@@ -402,6 +405,44 @@ func next_output(i: int) -> int:
 		var h := maxi(1, ceili((float(a.info()["every"]) - a.timer) / output_rate(a)))
 		if best < 0 or h < best: best = h
 	return best
+
+## Animales por corral en esta hora.
+var _heads: Dictionary[int, int] = {}
+
+func _mood_goal(a: Animal) -> float:
+	if a.sick: return 0.1
+	var g := 0.4 if a.fed > 0.4 and a.watered > 0.4 else 0.05
+	if _heads.get(a.corral, 1) > 1: g += 0.15
+	if diet(a.corral, a.species) > 0.05: g += 0.15
+	if int(Game.builds.help(a.corral, a.species)["room"]) > 0: g += 0.1
+	return g + (0.2 if a.petted > 0 else 0.0)
+
+## Una caricia al día alegra al animal.
+func pet(a: Animal) -> bool:
+	if a.petted > 0: return false
+	a.petted = 24
+	a.mood = minf(1.0, a.mood + 0.15)
+	Events.deed.emit("pet", 1)
+	Events.herd_changed.emit()
+	return true
+
+# --- montar ---
+
+## Animal que monta el jugador, o 0. No se guarda: al cargar está en su corral.
+var riding := 0
+func mount() -> Animal: return animals.get(riding)
+
+func ride(a: Animal) -> bool:
+	if not a.can_ride() or Game.machines.driving or mount() != null: return false
+	riding = a.id
+	Events.machine_changed.emit()
+	Events.deed.emit("ride", 1)
+	return true
+
+## Al bajar, el caballo vuelve solo a su corral.
+func dismount() -> void:
+	riding = 0
+	Events.machine_changed.emit()
 
 func _tick(a: Animal) -> void:
 	var c: Dictionary = corrals[a.corral]
@@ -415,6 +456,8 @@ func _tick(a: Animal) -> void:
 			a.set(k[1], minf(1.0, level + 0.12))
 		else: a.set(k[1], maxf(0.0, level - 1.0 / 36.0))
 	a.age += 1
+	a.petted = maxi(0, a.petted - 1)
+	a.mood = clampf(move_toward(a.mood, _mood_goal(a), 0.02), 0.0, 1.0)
 	a.rest = maxi(0, a.rest - 1)
 	if a.used > 0 and a.rest == 0:
 		a.used -= 1
@@ -433,6 +476,7 @@ func _tick(a: Animal) -> void:
 		a.preg -= 1
 		if a.preg == 0: _birth(a)
 	if a.health <= 0.0:
+		if riding == a.id: dismount()
 		animals.erase(a.id)
 		Events.toast.emit("%s murió por falta de cuidados" % a.name, "corazon")
 		return

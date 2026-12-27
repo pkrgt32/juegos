@@ -3,7 +3,7 @@ from pixel import *
 from icons import handle
 
 DARK = [rgb(h) for h in ('1c1722', '2b2431', '3b3342', '51485a', '6d6377')]
-COATS = {'gallina': ('white', 'autumn', 'yellow'), 'oveja': ('white', 'bark', 'straw'), 'cerdo': ('pink', 'bark', 'orange'), 'vaca': ('white', 'wood', 'yellow')}
+COATS = {'gallina': ('white', 'autumn', 'yellow'), 'oveja': ('white', 'bark', 'straw'), 'cerdo': ('pink', 'bark', 'orange'), 'vaca': ('white', 'wood', 'yellow'), 'pato': ('white', 'wood', 'yellow'), 'conejo': ('white', 'bark', 'orange'), 'cabra': ('white', 'bark', 'straw'), 'caballo': ('stone', 'wood', 'straw')}
 
 def legs(c, xs, top, bottom, ramp, frame, w=2, foot=None):
     """Patas: en los pasos se alternan de dos en dos."""
@@ -53,13 +53,47 @@ def vaca(r, male, f, spots):
     else: c.ball(24, 24, 3.4, 2.4, R['pink'], .1)
     return c.outline().shadow(15, 5)
 
+def pato(r, male, f):
+    c = C(24, 22, 11, 19); o = R['orange']
+    for i, x in enumerate((9, 13)):
+        up = 1 if f and (i + f) % 2 else 0; c.rect(x, 16, 1, 3 - up, o[2]); c.rect(x, 18 - up, 3, 1, o[2])
+    c.poly([(1, 9), (7, 11), (5, 15)], r[2]); c.ball(10, 13, 7, 4, r, .1); c.ball(9, 12.5, 4, 2.2, r, -.14); h = R['leaf'] if male else r
+    c.rect(14, 7, 3, 6, h[2]); c.ball(16, 5.6, 3, 2.8, h, .12); c.rect(18, 5, 4, 2, o[3]); c.rect(18, 6, 4, 1, o[2]); c.p(17, 5, INK)
+    if male: c.rect(14, 10, 3, 1, R['white'][4]); c.p(1, 8, r[1])
+    return c.outline().shadow(7, 3)
+
+def conejo(r, male, f):
+    c = C(24, 22, 11, 19); y = -2 if f == 1 else 0
+    c.ball(5, 14 + y, 2, 2, R['white'], .3); c.ball(10, 14 + y, 6, 4.4, r, .1); c.ball(8, 16 + y, 3.4, 2.6, r, .02); c.rect(5, 18 + y, 5, 1, r[1]); c.rect(13, 17 + y, 2, 2, r[1])
+    c.ball(16.5, 11 + y, 3.4, 3, r, .14)
+    for x, k in ((14, 2), (17, 3)): c.rect(x, 2 + y, 2, 7, r[k]); c.rect(x, 3 + y, 1, 5, R['pink'][3])
+    c.p(18, 10 + y, INK); c.p(20, 11 + y, R['pink'][2]); c.rect(18, 13 + y, 2, 1, r[1])
+    if male: c.rect(13, 13 + y, 3, 1, r[0])
+    return c.outline().shadow(7, 3)
+
+def cabra(r, male, f):
+    c = C(34, 30, 15, 27); legs(c, (8, 11, 18, 21), 18, 27, r, f); h = R['cream']
+    c.ball(14, 15, 9, 5.4, r, .1); c.poly([(5, 10), (8, 12), (6, 15)], r[1]); c.poly([(19, 17), (24, 8), (27, 11), (23, 18)], r[3]); c.ball(26, 9, 4, 3.2, r, .14); c.rect(28, 9, 3, 3, r[2])
+    c.p(27, 8, INK); c.p(30, 10, INK); c.rect(22, 8, 3, 2, r[1]); n = 6 if male else 3
+    c.line(24, 6, 22, 6 - n, h[2], 2); c.line(26, 6, 24, 6 - n, h[3], 1); c.rect(28, 12, 1, 3 if male else 2, r[1])
+    if not male: c.ball(17, 20, 2.4, 1.8, R['pink'], .1)
+    return c.outline().shadow(11, 4)
+
+def caballo(r, male, f):
+    c = C(50, 42, 21, 38); legs(c, (9, 13, 27, 31), 24, 38, r, f, 3, DARK[1]); mane = {id(R['stone']): R['white'], id(R['wood']): DARK, id(R['straw']): R['cream']}[id(r)]
+    c.ball(20, 19, 13.5, 7, r, .1); c.ball(11, 18, 6, 6.6, r, .06); c.ball(30, 18, 5.6, 6.6, r, .1); c.poly([(27, 14), (34, 3), (40, 7), (35, 20)], r[3]); c.poly([(34, 12), (39, 7), (36, 19)], r[2])
+    c.ball(38, 7, 4, 3.6, r, .14); c.poly([(38, 5), (46, 10), (45, 13), (37, 11)], r[2]); c.rect(43, 10, 3, 3, r[1]); c.p(45, 11, INK); c.p(39, 6, INK); c.rect(35, 1, 2, 4, r[2])
+    c.line(34, 3, 27, 14, mane[2], 3); c.line(33, 4, 27, 13, mane[3], 1); c.rect(36, 2, 3, 2, mane[2]); c.line(7, 14, 3, 27, mane[2], 3); c.line(6, 15, 3, 26, mane[3], 1)
+    if male: c.rect(41, 7, 1, 3, R['white'][4])
+    return c.outline().shadow(15, 5)
+
 def sprites():
     o = {}
     for k, coats in COATS.items():
         for i, ramp in enumerate(coats):
             for s in 'hm':
                 for f in range(3):
-                    a = (R[ramp], s == 'm', f); o[f'{k}_{s}_{i}_{f}'] = {'gallina': gallina, 'oveja': oveja, 'cerdo': cerdo}[k](*a) if k != 'vaca' else vaca(*a, i == 0)
+                    a = (R[ramp], s == 'm', f); o[f'{k}_{s}_{i}_{f}'] = {'gallina': gallina, 'oveja': oveja, 'cerdo': cerdo, 'pato': pato, 'conejo': conejo, 'cabra': cabra, 'caballo': caballo}[k](*a) if k != 'vaca' else vaca(*a, i == 0)
     W = R['wood']
     # esquina de cerca: medio tramo hacia ±x y medio hacia ±y desde el centro de la casilla
     for n, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
@@ -78,6 +112,11 @@ def sprites():
             o[f'{kind}_{full}'] = c.outline().shadow(13, 6)
     return o
 
+def clear(c, x, y, a, b):
+    for j in range(c.h):
+        for i in range(c.w):
+            if ((i + .5 - x) / a) ** 2 + ((j + .5 - y) / b) ** 2 <= 1: c.a[j, i] = 0
+
 def icons_():
     o = {}
     def new(n): o['icon_' + n] = C(16, 16); return o['icon_' + n]
@@ -90,6 +129,10 @@ def icons_():
     for y in (6, 10): c.rect(1, y, 14, 2, W[3]); c.rect(1, y + 1, 14, 1, W[1])
     for x in (2, 7, 12): c.rect(x, 3, 2, 11, W[4]); c.rect(x + 1, 3, 1, 11, W[2])
     c = new('camino'); c.poly([(6, 1), (10, 1), (14, 15), (2, 15)], R['dirt'][3]); [c.rect(x, y, 2, 1, R['dirt'][4]) for x, y in ((7, 3), (6, 7), (9, 9), (5, 12), (10, 13))]; [c.rect(x, y, 2, 1, R['dirt'][1]) for x, y in ((8, 5), (8, 12))]
+    c = new('huevo_pato'); c.ball(8, 9, 5, 6.2, R['water'], .3); c.p(6, 6, R['white'][4]); c.rect(9, 11, 2, 1, R['water'][1])
+    c = new('angora'); [c.ball(x, y, 3.4, 3.2, R['cream'], .2) for x, y in ((5, 6), (10, 7), (7, 10), (12, 11), (4, 12))]; c.rect(2, 13, 12, 2, R['purple'][2])
+    c = new('leche_cabra'); c.poly([(4, 6), (12, 6), (14, 15), (2, 15)], R['sand'][3]); c.poly([(4, 6), (6, 6), (5, 15), (2, 15)], R['sand'][4]); c.rect(5, 2, 6, 4, R['sand'][2]); c.ball(8, 2.5, 3, 1.4, R['white'], .2); c.rect(4, 9, 8, 3, R['leaf'][2])
+    c = new('herradura'); c.ball(8, 7, 6.6, 6.6, R['steel'], .05); clear(c, 8, 7, 3.4, 3.6); c.a[8:16, 5:12] = 0; c.rect(2, 8, 3, 6, R['steel'][3]); c.rect(12, 8, 3, 6, R['steel'][1]); [c.p(x, y, INK) for x, y in ((3, 6), (13, 6), (3, 11), (13, 11), (8, 2))]
     c = new('harina'); c.poly([(3, 5), (13, 5), (14, 15), (2, 15)], R['white'][3]); c.rect(3, 5, 3, 9, R['white'][4]); c.rect(4, 2, 8, 3, R['white'][2]); c.rect(4, 4, 8, 1, R['blue'][2]); c.line(8, 13, 8, 8, R['straw'][1]); [c.p(x, y, R['straw'][2]) for x, y in ((7, 9), (9, 9), (7, 11), (9, 11), (8, 7))]
     c = new('aceite'); c.rect(4, 6, 8, 9, R['yellow'][3]); c.rect(4, 6, 2, 9, R['yellow'][4]); c.rect(10, 6, 2, 9, R['yellow'][1]); c.rect(6, 3, 4, 3, R['yellow'][2]); c.rect(6, 1, 4, 2, R['wood'][2]); c.rect(5, 9, 6, 4, R['cream'][4]); c.rect(7, 10, 2, 2, R['orange'][2])
     c = new('mantequilla'); c.poly([(2, 8), (10, 5), (14, 7), (14, 11), (6, 14), (2, 12)], R['yellow'][3]); c.poly([(2, 8), (10, 5), (14, 7), (6, 10)], R['yellow'][4]); c.line(6, 10, 6, 13, R['yellow'][2])

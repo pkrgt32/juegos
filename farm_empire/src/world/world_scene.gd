@@ -17,6 +17,7 @@ var npcs: Dictionary[String, Npc] = {}
 var herd: Dictionary[int, AnimalNode] = {}
 var _tint: CanvasModulate
 var tractor: TractorView
+var puffs: Puffs
 ## Lugar o vecino tocado hacia el que camina el jugador.
 var _visit := {}
 var _critter_wait := 2.0
@@ -40,6 +41,11 @@ func _ready() -> void:
 	set_zoom(Settings.zoom)
 	_tint = CanvasModulate.new()
 	add_child(_tint)
+	puffs = Puffs.new()
+	puffs.z_index = 3
+	view.add_child(puffs)
+	player.puffs = puffs
+	Events.machine_worked.connect(func(t: Vector2i) -> void: puffs.burst(Iso.center(t), Game.machines.hitched, 10))
 	tractor = TractorView.new()
 	view.entities.add_child(tractor)
 	Events.machine_changed.connect(_update_tractor)
@@ -175,9 +181,14 @@ func _animal_voice() -> float:
 	return wait * (3.0 if Game.clock.is_night() else 1.0)
 
 func _spawn_critter() -> void:
-	if Game.clock.is_night() or Game.weather.is_raining() or get_tree().get_node_count_in_group("critter") > 6: return
+	if Game.weather.is_raining() or get_tree().get_node_count_in_group("critter") > 6: return
 	var c := Critter.new()
-	c.kind = "bird" if randf() < 0.55 else "butterfly"
+	if Game.clock.is_night():
+		if Game.clock.season() == 3:
+			c.free()
+			return
+		c.kind = "firefly"
+	else: c.kind = "bird" if randf() < 0.55 else "butterfly"
 	c.player = player
 	c.position = player.position + Vector2.from_angle(randf() * TAU) * Vector2(180, 110)
 	if Game.world.is_solid(Iso.cell(Iso.to_tile(c.position))):
@@ -194,7 +205,9 @@ func interactables() -> Array[Dictionary]:
 	var m := Game.machines
 	if m.driving: return [{"kind": "drive_off", "id": "", "name": "Bajar del tractor", "d": 0.0}, {"kind": "machine", "id": "", "name": "Ver el tractor", "d": 1.0}]
 	var found := {}
-	if m.level > 0:
+	var horse := Game.herd.mount()
+	if horse != null: _offer(found, "dismount", "", "Bajar de " + horse.name, 0.0)
+	elif m.level > 0:
 		var far := m.at.distance_to(player.tpos)
 		_offer(found, "drive", "", "Subir al tractor", far)
 		_offer(found, "machine", "", "Ver el tractor", far + 0.01)
@@ -206,7 +219,13 @@ func interactables() -> Array[Dictionary]:
 		for x in range(-2, 3):
 			var t := here + Vector2i(x, y)
 			var d := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(player.tpos)
-			if Game.herd.tile_at.has(t): _offer(found, "corral", str(Game.herd.tile_at[t]), Game.herd.corral_name(Game.herd.tile_at[t]), d)
+			if Game.herd.tile_at.has(t):
+				if horse == null:
+					for a in Game.herd.members(Game.herd.tile_at[t]):
+						if a.can_ride():
+							_offer(found, "ride", str(a.id), "Montar a " + a.name, d + 0.01)
+							break
+				_offer(found, "corral", str(Game.herd.tile_at[t]), Game.herd.corral_name(Game.herd.tile_at[t]), d)
 			elif Game.builds.tile_at.has(t):
 				var bi := Game.builds.tile_at[t]
 				var ready := Factory.ready_count(Game.builds.list[bi])
@@ -242,7 +261,7 @@ func structure_action(index: int) -> Dictionary:
 
 ## Tocar un vecino o un edificio con uso camina hasta él y lo abre. Devuelve false si ahí no hay ninguno.
 func visit(at: Vector2) -> bool:
-	if Game.machines.driving: return false
+	if Game.mounted(): return false
 	if tractor.visible and at.distance_to(tractor.position - Vector2(0, 12)) < 20.0:
 		_start_visit({"kind": "drive", "id": ""}, Game.machines.at, 1.7)
 		return true

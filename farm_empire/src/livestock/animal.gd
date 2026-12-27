@@ -3,7 +3,7 @@ extends RefCounted
 ## Un individuo: dos copias de cada gen, salud, peso y estado.
 
 const FIELDS: Array[String] = ["id", "species", "sex", "name", "age", "genes", "color", "weight", "health", "fed", "watered",
-	"sick", "timer", "ready", "preg", "mate", "rest", "sire", "dam", "generation", "corral", "born", "used"]
+	"sick", "timer", "ready", "preg", "mate", "rest", "sire", "dam", "generation", "corral", "born", "used", "mood", "petted"]
 
 var id := 0
 var species := "gallina"
@@ -34,6 +34,10 @@ var sire := 0
 var dam := 0
 var generation := 1
 var corral := -1
+## Ánimo de 0 a 1: comida, compañía, buena dieta, refugio y cariño. Contento produce más y mejor.
+var mood := 0.6
+## Horas que dura el efecto de una caricia.
+var petted := 0
 ## Corral donde nació (-2 = vino de fuera).
 var born := -2
 
@@ -59,7 +63,11 @@ func needs() -> Array[String]:
 	if preg > 0: out.append("corazon")
 	return out
 
-func title() -> String: return "%s · %s, color %s" % [name, kind_name(), Data.coats[coat()]["name"]]
+func title() -> String: return "%s · %s %s" % [name, kind_name(), info()["breeds"][coat()]]
+
+func mood_text() -> String: return "feliz" if mood > 0.75 else "contento" if mood > 0.5 else "aburrido" if mood > 0.3 else "triste"
+func can_ride() -> bool: return info().has("ride") and is_adult() and not sick
+func ride_speed() -> float: return float(info()["ride"]) * (0.8 + 0.2 * gene("resistencia") + 0.2 * mood)
 
 func status() -> String:
 	var out: Array[String] = []

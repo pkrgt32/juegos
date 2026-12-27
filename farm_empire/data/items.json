@@ -50,5 +50,8 @@
   "jugo": {"name": "Jugo de uva", "price": 60, "cat": "procesado", "volume": 40, "traded": true},
   "pastel": {"name": "Pastel", "price": 330, "cat": "procesado", "volume": 12, "traded": true},
   "hilo": {"name": "Hilo", "price": 66, "cat": "procesado", "volume": 40, "traded": true},
-  "tela": {"name": "Tela", "price": 310, "cat": "procesado", "volume": 12, "traded": true}
+  "tela": {"name": "Tela", "price": 310, "cat": "procesado", "volume": 12, "traded": true},
+  "huevo_pato": {"name": "Huevo de pata", "price": 24, "cat": "animal", "volume": 45, "traded": true},
+  "angora": {"name": "Pelo de angora", "price": 48, "cat": "animal", "volume": 35, "traded": true},
+  "leche_cabra": {"name": "Leche de cabra", "price": 42, "cat": "animal", "volume": 45, "traded": true}
 }

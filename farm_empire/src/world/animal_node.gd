@@ -14,6 +14,8 @@ var _t := 0.0
 var _shown := ""
 var _need := ""
 var _hop := 0.0
+var _k := 1.0
+var _asleep := false
 
 func setup(a: Animal) -> void:
 	animal = a
@@ -34,6 +36,7 @@ func _spot() -> Vector2:
 func refresh() -> void:
 	var k := 1.0 if animal.is_adult() else 0.6 if animal.growth() < 0.5 else 0.8
 	_body.scale = Vector2(k * signf(_body.scale.x), k)
+	_k = k
 	var ask := animal.needs()
 	var need := ask[0] if not ask.is_empty() else ""
 	if need != _need:
@@ -52,6 +55,16 @@ func height() -> float: return _body.texture.get_height() * _body.scale.y
 
 func _process(delta: float) -> void:
 	if Game.pause_count > 0: return
+	visible = Game.herd.riding != animal.id
+	# De noche duermen, salvo que pidan algo.
+	var sleep := Game.clock.is_night() and _need in ["", "corazon", "listo"] and not called
+	if sleep != _asleep:
+		_asleep = sleep
+		queue_redraw()
+	if _asleep:
+		_t += delta
+		_wait = maxf(_wait, randf_range(0.5, 3.0))
+		queue_redraw()
 	_hop = maxf(0.0, _hop - delta * 2.5)
 	_body.position.y = -roundf(sin(_hop * PI) * 3.0)
 	var frame := 0
@@ -68,7 +81,22 @@ func _process(delta: float) -> void:
 			if absf(dx) > 0.05: _body.scale.x = absf(_body.scale.x) * signf(dx)
 			position = Iso.to_world(tpos)
 	_wait -= delta
+	# Respira cuando está quieto.
+	_body.scale.y = _k * (0.95 if frame == 0 and sin((Time.get_ticks_msec() * 0.001 + animal.id) * (1.6 if _asleep else 2.6)) > 0.3 else 1.0)
 	var id := animal.sprite(frame)
 	if id != _shown:
 		_shown = id
 		Art.apply(_body, id)
+
+## Tres letras z que suben mientras duerme.
+func _draw() -> void:
+	if not _asleep: return
+	for i in 2:
+		var a := fposmod(_t * 0.35 + i * 0.5, 1.0)
+		var at := Vector2(8 + a * 6.0 + i * 2, -height() * 0.8 - a * 14.0).round()
+		var c := Color(1.6, 1.6, 2.0, 1.0 - a)
+		draw_rect(Rect2(at, Vector2(5, 1)), c)
+		draw_rect(Rect2(at + Vector2(3, 1), Vector2(1, 1)), c)
+		draw_rect(Rect2(at + Vector2(2, 2), Vector2(1, 1)), c)
+		draw_rect(Rect2(at + Vector2(1, 3), Vector2(1, 1)), c)
+		draw_rect(Rect2(at + Vector2(0, 4), Vector2(5, 1)), c)

@@ -11,11 +11,11 @@
     {"money": 400, "madera": 20, "range": 4},
     {"money": 750, "madera": 35, "range": 8},
     {"money": 1550, "madera": 65, "range": 14}]},
-  "gallinero": {"name": "Gallinero", "size": 3, "hours": 12, "kind": "shelter", "species": ["gallina"], "desc": "Junto a un corral de gallinas: caben más, ponen más y se enferman menos.", "levels": [
+  "gallinero": {"name": "Gallinero", "size": 3, "hours": 12, "kind": "shelter", "species": ["gallina", "pato", "conejo"], "desc": "Junto a un corral de gallinas, patos o conejos: caben más, producen más y se enferman menos.", "levels": [
     {"money": 350, "madera": 45, "room": 6, "boost": 0.1, "range": 3},
     {"money": 850, "madera": 75, "room": 10, "boost": 0.2, "range": 3},
     {"money": 1800, "madera": 150, "room": 16, "boost": 0.35, "range": 3}]},
-  "establo": {"name": "Establo", "size": 4, "hours": 24, "kind": "shelter", "species": ["oveja", "cerdo", "vaca"], "desc": "Junto a un corral de ovejas, cerdos o vacas: caben más, producen más y se enferman menos.", "levels": [
+  "establo": {"name": "Establo", "size": 4, "hours": 24, "kind": "shelter", "species": ["oveja", "cerdo", "vaca", "cabra", "caballo"], "desc": "Junto a un corral de ovejas, cabras, cerdos, vacas o caballos: caben más, producen más y se enferman menos.", "levels": [
     {"money": 1000, "madera": 80, "room": 4, "boost": 0.1, "range": 3},
     {"money": 1900, "madera": 140, "room": 8, "boost": 0.2, "range": 3},
     {"money": 3950, "madera": 255, "room": 14, "boost": 0.35, "range": 3}]},

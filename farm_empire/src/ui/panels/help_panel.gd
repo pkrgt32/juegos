@@ -6,9 +6,41 @@ const NEEDS := [["agua", "Necesita agua", "Planta: usa la regadera. Animal: toca
 	["enfermo", "Enfermedad", "Planta: remedio vegetal, de la Tienda. Animal: tócalo y dale medicina, del Rancho."], ["hambre", "Animal con hambre", "Toca el comedero y elige qué darles. Con cosechas dan más."], ["corazon", "Espera cría", "Cuídala bien hasta que nazca."], ["listo", "Listo", "Toca la planta para cosechar o el animal para recoger lo que da."], ["marchito", "Se marchitó", "Siembra encima o quítala con el azadón."]]
 const SOILS := [[0, "Seca"], [4, "Húmeda"], [8, "Recién regada"]]
 
-func _init() -> void: super("¿Qué necesitan?")
+const GUIDE := [
+	["azadon", "Cultivar", "Ara, siembra, riega y cosecha. Mira la estación en la semilla. Dentro del invernadero siempre es temporada y el aspersor riega solo."],
+	["kit_corral", "Animales", "Un tipo y un macho por corral. Con cosechas, compañía, refugio y caricias están felices y producen más. Los caballos se montan."],
+	["moneda", "Vender", "Vende en el pueblo o cumple pedidos con la libreta. Vender mucho de lo mismo baja su precio por unos días."],
+	["construir", "Construir", "El botón de la casa. El granero guarda todo; molino, lechería, fábrica e hilandería convierten tus cosechas en productos más caros."],
+	["harina", "Fabricar", "Entra al edificio y elige qué hacer. Con Repetir sigue solo mientras haya ingredientes en el granero."],
+	["tractor", "Tractor", "Lo vende Ulises, en la Herrería. Súbete, engancha un implemento con la llave y toca el botón grande para bajarlo y trabajar."],
+	["estrella", "Experiencia", "Todo lo que haces da experiencia. Con cada nivel ganas un punto: gástalo en la estrella."],
+	["sube", "Herramientas", "Se mejoran con Ulises cuando las usas mucho."]]
+var tab := 0
+
+func _init() -> void: super("Ayuda")
 
 func build() -> void:
+	tabs(["Marcas", "Cómo se juega"], tab, func(i: int) -> void:
+		tab = i
+		rebuild())
+	if tab == 0: _marks()
+	else: _guide()
+
+func _guide() -> void:
+	var list := UiKit.column(8)
+	content.add_child(UiKit.scroll(list))
+	for g: Array in GUIDE:
+		var r := UiKit.row(16)
+		r.add_child(UiKit.icon(g[0], 48))
+		var c := UiKit.column(0)
+		c.add_child(UiKit.label(g[1], 40))
+		var t := UiKit.label(g[2], 27)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		c.add_child(t)
+		r.add_child(UiKit.grow(c))
+		list.add_child(UiKit.inset(r))
+
+func _marks() -> void:
 	var list := UiKit.column(8)
 	content.add_child(UiKit.scroll(list))
 	for n: Array in NEEDS:

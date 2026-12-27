@@ -15,6 +15,7 @@ func build() -> void:
 	_choice("Duración del día", Settings.DAY_LENGTHS.map(func(s: int) -> String: return "%d min" % (s / 60)), Settings.DAY_LENGTHS.find(Settings.day_seconds), func(i: int) -> void: Settings.day_seconds = Settings.DAY_LENGTHS[i])
 	_choice("Música", ["Sí", "No"], 0 if Settings.music else 1, func(i: int) -> void: Settings.music = i == 0)
 	_choice("Sonidos", ["Sí", "No"], 0 if Settings.sounds else 1, func(i: int) -> void: Settings.sounds = i == 0)
+	_choice("Fluidez", ["Ahorra batería", "Normal"], 0 if Settings.fps == 30 else 1, func(i: int) -> void: Settings.fps = [30, 60][i])
 	_choice("Modo desarrollador", ["Sí", "No"], 0 if Settings.dev else 1, func(i: int) -> void:
 		if i == 0 and not Settings.dev:
 			# Se guarda una copia para poder volver a la partida de antes de las pruebas.

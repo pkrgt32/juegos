@@ -58,7 +58,7 @@ def g_animals(): return {**animals.sprites(), **animals.icons_()}
 def g_machines(): return {**machines.sprites(), **machines.icons_()}
 def run(f): return f()
 
-def pack(sprites, width=1024, pad=4):
+def pack(sprites, width=2048, pad=4):
     order = sorted(sprites.items(), key=lambda kv: (-kv[1].h, kv[0])); x = y = pad; row = 0; meta = {}; pos = []
     for n, c in order:
         if x + c.w + pad > width: x = pad; y += row + pad; row = 0

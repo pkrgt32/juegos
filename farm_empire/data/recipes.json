@@ -2,13 +2,13 @@
   "harina": {"in": "molino", "name": "Moler trigo", "use": [["trigo", 3]], "out": ["harina", 2], "hours": 1},
   "pienso_maiz": {"in": "molino", "name": "Hacer pienso", "use": [["maiz", 2]], "out": ["pienso", 5], "hours": 1},
   "aceite": {"in": "molino", "name": "Prensar girasol", "level": 2, "use": [["girasol", 3]], "out": ["aceite", 2], "hours": 2},
-  "mantequilla": {"in": "lecheria", "name": "Batir mantequilla", "use": [["leche", 2]], "out": ["mantequilla", 2], "hours": 2},
-  "queso": {"in": "lecheria", "name": "Hacer queso", "use": [["leche", 3]], "out": ["queso", 2], "hours": 4},
-  "pan": {"in": "fabrica", "name": "Hornear pan", "use": [["harina", 2], ["huevo", 1]], "out": ["pan", 4], "hours": 2},
+  "mantequilla": {"in": "lecheria", "name": "Batir mantequilla", "use": [[["leche", "leche_cabra"], 2]], "out": ["mantequilla", 2], "hours": 2},
+  "queso": {"in": "lecheria", "name": "Hacer queso", "use": [[["leche", "leche_cabra"], 3]], "out": ["queso", 2], "hours": 4},
+  "pan": {"in": "fabrica", "name": "Hornear pan", "use": [["harina", 2], [["huevo", "huevo_pato"], 1]], "out": ["pan", 4], "hours": 2},
   "mermelada": {"in": "fabrica", "name": "Cocer mermelada", "use": [[["fresa", "manzana", "naranja", "durazno"], 4]], "out": ["mermelada", 2], "hours": 3},
   "jugo": {"in": "fabrica", "name": "Exprimir uvas", "use": [["uva", 4]], "out": ["jugo", 3], "hours": 2},
-  "pastel": {"in": "fabrica", "name": "Hornear pastel", "level": 2, "use": [["harina", 3], ["mantequilla", 1], ["huevo", 2], ["mermelada", 1]], "out": ["pastel", 1], "hours": 4},
-  "hilo": {"in": "hilanderia", "name": "Hilar lana", "use": [["lana", 2]], "out": ["hilo", 3], "hours": 2},
+  "pastel": {"in": "fabrica", "name": "Hornear pastel", "level": 2, "use": [["harina", 3], ["mantequilla", 1], [["huevo", "huevo_pato"], 2], ["mermelada", 1]], "out": ["pastel", 1], "hours": 4},
+  "hilo": {"in": "hilanderia", "name": "Hilar lana", "use": [[["lana", "angora"], 2]], "out": ["hilo", 3], "hours": 2},
   "hilo_algodon": {"in": "hilanderia", "name": "Hilar algodón", "use": [["algodon", 4]], "out": ["hilo", 3], "hours": 2},
   "tela": {"in": "hilanderia", "name": "Tejer tela", "level": 2, "use": [["hilo", 3]], "out": ["tela", 1], "hours": 3}
 }
