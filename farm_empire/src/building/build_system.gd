@@ -143,7 +143,9 @@ func _why_not_over(type: String, t: Vector2i, skip: int) -> String:
 	if kind == "glass" and ft != null and not Game.builds.has(t) and Game.land.is_owned(t): return "" if glass_at.get(t, skip) == skip else "Ahí ya hay un invernadero"
 	if kind == "glass" and Game.land.is_path(t) and why_not_tile(t, -1, skip) == "": return ""
 	if kind in ["sprinkler", "scare"]:
-		if ft != null: return "" if ft.crop == "" or ft.is_dead() else "Ahí hay un cultivo: ponlo en una casilla vacía"
+		if ft != null:
+			if ft.is_ripe(): return "Esa planta ya está lista: coséchala primero"
+			return "Ahí hay un árbol frutal: ponlo al lado" if ft.crop != "" and Data.crops[ft.crop].get("tree", false) and not ft.is_dead() else ""
 		if glass_at.has(t) and not has(t): return ""
 	return why_not_tile(t, -1, skip)
 
@@ -184,8 +186,12 @@ func place(type: String, center: Vector2i) -> bool:
 func move(i: int, center: Vector2i) -> bool:
 	if why_not_place(list[i]["type"], center, i) != "": return false
 	var before := rect(i)
+	var soil: bool = list[i].get("soil", false)
+	list[i].erase("soil")
 	list[i]["at"] = footprint(list[i]["type"], center).position
 	_settle(i)
+	if rect(i) != before: _give_soil(soil, before.position)
+	elif soil: list[i]["soil"] = true
 	Events.builds_changed.emit(before)
 	return true
 
@@ -194,9 +200,19 @@ func _settle(i: int) -> void:
 	var r := rect(i)
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
-			if info(i)["kind"] in ["sprinkler", "scare"] and Game.farm.tiles.has(Vector2i(x, y)): Game.farm.untill(Vector2i(x, y))
+			if info(i)["kind"] in ["sprinkler", "scare"] and Game.farm.tiles.has(Vector2i(x, y)): _take_soil(i, Vector2i(x, y))
 			if Game.world.natural_object(Vector2i(x, y)) != "": Game.world.removed[Vector2i(x, y)] = Game.clock.absolute_hour()
 	Events.builds_changed.emit(r)
+
+## Se pone en medio de un cultivo: la semilla recién sembrada vuelve a la mochila y la casilla se recuerda arada.
+func _take_soil(i: int, t: Vector2i) -> void:
+	if Game.birds.is_seed(t): Game.inventory.add("semilla_" + Game.farm.get_tile(t).crop, 1)
+	Game.farm.untill(t)
+	list[i]["soil"] = true
+
+## Al irse de una casilla que estaba arada, la deja arada otra vez.
+func _give_soil(had: bool, t: Vector2i) -> void:
+	if had: Game.farm.till(t)
 
 func next_cost(i: int) -> Dictionary:
 	var levels: Array = info(i)["levels"]
@@ -225,8 +241,10 @@ func remove(i: int) -> bool:
 	if why_not_remove(i) != "": return false
 	var r := rect(i)
 	var back := refund(i)
+	var soil: bool = list[i].get("soil", false)
 	list[i] = null
 	_index()
+	_give_soil(soil, r.position)
 	var left := Game.inventory.add("madera", back)
 	if left > 0: store.add("madera", left)
 	Events.builds_changed.emit(r)

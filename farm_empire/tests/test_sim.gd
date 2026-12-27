@@ -100,6 +100,22 @@ func test_birds_by_hour() -> void:
 		came += int(not Game.birds.flock.is_empty())
 	ok(came > 2 and came < 24, "llegan de vez en cuando: %d horas en 6 días" % came)
 
+func test_scarecrow_over_crops() -> void:
+	var f := sown(3)
+	var b := Game.builds
+	Game.earn(5000)
+	Game.inventory.add("madera", 60)
+	var seeds := Game.inventory.count("semilla_trigo")
+	ok(b.place("espantapajaros", f[4]) and not Game.farm.tiles.has(f[4]), "se pone sobre lo sembrado")
+	ok(Game.inventory.count("semilla_trigo") == seeds + 1, "devuelve la semilla")
+	Game.farm.tiles[f[0]].growth = 0.5
+	ok(b.move(0, f[0]) and Game.farm.tiles.has(f[4]) and not Game.farm.tiles.has(f[0]), "al moverlo la casilla queda arada")
+	ok(Game.inventory.count("semilla_trigo") == seeds + 1, "una planta crecida no da semilla")
+	ok(b.move(0, f[0]) and b.move(0, Vector2i(146, 164)) and Game.farm.tiles.has(f[0]), "moverlo al mismo lugar no olvida el arado")
+	Game.farm.tiles[f[1]].growth = 1.0
+	ok(b.why_not_place("espantapajaros", f[1], 0) != "", "no tapa lo que ya se puede cosechar")
+	ok(b.move(0, f[5]) and b.remove(0) and Game.farm.tiles.has(f[5]) and not b.has(f[5]), "al quitarlo también queda arada")
+
 func test_first_scarecrow() -> void:
 	Game.builds.new_game()
 	ok(Game.builds.of_kind("scare").size() == 1 and Game.builds.has(Vector2i(146, 157)), "el rancho trae su espantapájaros")

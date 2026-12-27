@@ -272,6 +272,8 @@ func _show_building() -> void:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x): n += int(Game.farm.tiles.has(Vector2i(x, y)))
 		text = ("Regará lo azul: %d casillas aradas." if kind == "sprinkler" else "Cuidará lo naranja: %d casillas aradas.") % n
+		var under := Game.farm.get_tile(_build["center"])
+		if under != null and under.crop != "" and not under.is_dead(): text += "\nSe quita la planta de abajo" + (" y te devuelve la semilla." if Game.birds.is_seed(_build["center"]) else ".")
 	elif kind == "glass": text = "Ponlo sobre tu tierra de cultivo, o ara dentro después."
 	elif kind != "workshop" and far > 0:
 		var n := Game.builds.reach(type, Game.builds.list[i]["level"] if i >= 0 else 1, _build_rect()).size()

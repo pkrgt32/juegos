@@ -15,6 +15,10 @@
 | 11. Interfaz, sonido, animación | Hecha: animaciones, partículas, voces, ayuda y ambiente |
 | 12. Optimización y Android | Hecha en lo que se puede medir aquí. **Falta probar en teléfonos reales** |
 
+## 0.14.2: espantapájaros en medio de lo sembrado
+- El espantapájaros y el aspersor se ponen sobre una casilla sembrada. Si era semilla, vuelve a la mochila; no tapan lo listo para cosechar ni los frutales.
+- Al moverlos o quitarlos, la casilla vuelve a quedar arada.
+
 ## 0.14.1: área del espantapájaros
 - Lo que cuida se ve en el suelo, en naranja, al llevar azadón o semillas, al colocar uno o al estar junto a él. Varias áreas juntas forman una sola.
 
