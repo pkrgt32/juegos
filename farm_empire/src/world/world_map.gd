@@ -27,6 +27,7 @@ var bridges: Array[Dictionary] = []
 ## Puentes ya arreglados. Un puente arreglado no se vuelve a caer.
 var fixed: Dictionary[int, bool] = {}
 var _gap: Dictionary[Vector2i, int] = {}
+var _entry: Dictionary[Vector2i, bool] = {}
 var _town := Rect2i()
 var _warp := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
@@ -201,7 +202,7 @@ func natural_object(t: Vector2i) -> String:
 	var f := feature(t)
 	var r := roll(t, 1)
 	if f == F.WATER: return "lily" if r < 0.015 else ""
-	if f != F.NONE: return ""
+	if f != F.NONE or _entry.has(t): return ""
 	if VERGE.has_point(t) and Game.land.parcel_at(t) == "": return "tallgrass" if r < 0.1 else ""
 	var density := 1.0
 	var parcel: String = Game.land.parcel_at(t)
@@ -220,7 +221,7 @@ func natural_object(t: Vector2i) -> String:
 	for id: String in table:
 		var solid: bool = Data.objects[id].get("solid", false)
 		r -= float(table[id]) * density * (clampf(clump, 0.05, 1.5) if solid else 1.0)
-		# Las piedras son paisaje de la orilla de la Sierra: nunca estorban en los bancales.
+		# Las piedras son paisaje de la orilla de la Sierra: nunca estorban en el centro.
 		if r < 0.0: return "" if Data.objects[id].get("scenery", false) and (not Data.regions[region_at(t)].get("wild", false) or parcel != "" and Game.land.rect(parcel).has_point(t)) else id
 	return ""
 
@@ -239,8 +240,7 @@ func near_structure(t: Vector2i) -> bool:
 
 func is_solid(t: Vector2i) -> bool:
 	if not in_bounds(t) or area(t) == Area.NONE: return true
-	# Por una tierra cerrada solo se pasa por el camino.
-	if Game.land.is_closed(t) and not feature(t) in [F.ROAD, F.ASPHALT]: return true
+	if Game.land.is_closed(t): return true
 	if feature(t) == F.WATER or structure_at.has(t) or Game.herd.is_solid(t) or Game.builds.is_solid(t) or Game.machines.is_solid(t): return true
 	var id := object_at(t)
 	return id != "" and Data.objects[id].get("solid", false)
@@ -297,7 +297,6 @@ func _stamp_features() -> void:
 		for y in range(int(c.y - rad.y * 1.4), int(c.y + rad.y * 1.4) + 1):
 			for x in range(int(c.x - rad.x * 1.4), int(c.x + rad.x * 1.4) + 1):
 				if ((Vector2(x, y) - c) / rad).length() < 1.0 + _detail.get_noise_2d(x, y) * 0.5: _put(Vector2i(x, y), F.WATER)
-	for r: Dictionary in d["roads"]: _stamp_line(r["points"], r["width"], F.ROAD, 1.0)
 	for b: Dictionary in d["bridges"]: _stamp_bridge(b)
 	# Las carreteras son rectas y de tres casillas: así la raya del centro queda limpia.
 	for h: Array in d["highways"]:
@@ -311,7 +310,7 @@ func _stamp_features() -> void:
 			for x in range(c.x - p["r"], c.x + p["r"] + 1):
 				if Vector2(x, y).distance_to(c) <= p["r"]: _put(Vector2i(x, y), F.PAVE)
 
-## Un camino recto de dos casillas que cruza el agua.
+## Tablas de dos casillas de ancho sobre el agua. Las entradas quedan sin árboles.
 func _stamp_bridge(b: Dictionary) -> void:
 	var p0 := Vector2(b["points"][0][0], b["points"][0][1])
 	var p1 := Vector2(b["points"][1][0], b["points"][1][1])
@@ -320,8 +319,10 @@ func _stamp_bridge(b: Dictionary) -> void:
 	for k in int(p0.distance_to(p1)) + 1:
 		for s: float in [-0.5, 0.5]:
 			var t := Vector2i((p0 + along * k + along.orthogonal() * s).round())
-			if feature(t) == F.WATER: tiles.append(t)
-			_put(t, F.ROAD)
+			if feature(t) == F.WATER:
+				tiles.append(t)
+				_features[t.y * size + t.x] = F.BRIDGE
+			else: _entry[t] = true
 	var mid := Vector2.ZERO
 	for t in tiles: mid += Vector2(t) / tiles.size()
 	for t in tiles:

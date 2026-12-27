@@ -7,7 +7,7 @@ const NOT_YOURS := "No es tuyo. Cómpralo con el botón amarillo"
 var owned: Dictionary[String, bool] = {}
 ## Índice del mercado inmobiliario; sube y baja un poco cada día.
 var price_index := 1.0
-## Casillas donde el jugador puso (true) o quitó (false) camino.
+## Casillas donde el jugador puso camino (true). En false, lo quitó.
 var path_edits: Dictionary[Vector2i, bool] = {}
 ## Piso puesto sobre un camino: casilla -> clave de Data.floors. Sin entrada es camino de tierra.
 var floors: Dictionary[Vector2i, String] = {}
@@ -66,7 +66,7 @@ func new_game() -> void:
 	for id: String in Data.parcels:
 		if Data.parcels[id].get("owned", false): owned[id] = true
 
-## El centro cultivable de la tierra: ahí están los bancales ya trazados. La tierra entera es tiles_of(id).
+## El centro de la tierra, más despejado que la orilla. La tierra entera es tiles_of(id).
 func rect(id: String) -> Rect2i:
 	var r: Array = Data.parcels[id]["rect"]
 	return Rect2i(r[0], r[1], r[2], r[3])
@@ -115,18 +115,10 @@ func feed_gift(t: Vector2i) -> float:
 func is_owned(t: Vector2i) -> bool:
 	return owned.has(parcel_at(t))
 
-## Cada terreno propio viene repartido en bancales de 5 x 4 con pasillos de camino entre ellos.
-## El jugador puede cambiar cualquier casilla. En el camino no se cultiva.
+## Solo hay camino donde el jugador lo puso. En el camino no se cultiva.
 func is_path(t: Vector2i) -> bool:
-	var id := parcel_at(t)
-	if id == "" or not owned.has(id) or Game.farm.tiles.has(t) or Game.herd.tile_at.has(t) or Game.builds.has(t) or Game.builds.under_glass(t): return false
-	var on := false
-	if path_edits.has(t): on = path_edits[t]
-	else:
-		if not rect(id).has_point(t): return false
-		var p := t - rect(id).position
-		on = p.x % 6 == 0 or p.y % 5 == 0
-	return on and Game.world.is_arable(t)
+	if not path_edits.get(t, false) or not is_owned(t) or Game.farm.tiles.has(t) or Game.herd.tile_at.has(t) or Game.builds.has(t) or Game.builds.under_glass(t): return false
+	return Game.world.is_arable(t)
 
 ## Donde se puede poner o quitar camino.
 func can_edit_path(t: Vector2i) -> bool:

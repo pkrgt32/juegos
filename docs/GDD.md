@@ -22,7 +22,7 @@ Dos mapas separados por monte cerrado. Se pasa de uno a otro por el letrero de l
 
 | Tierra | Precio base | Se abre con | Para qué sirve |
 |---|---|---|---|
-| Casa de don Francisco | propia | desde el inicio | Casa, primeros bancales |
+| Casa de don Francisco | propia | desde el inicio | Casa, primera siembra |
 | La Milpa Vieja | $700 | Casa de don Francisco | Buena para el grano: maíz y trigo crecen 25% más rápido. |
 | El Potrero del Camino | $1,400 | Casa de don Francisco | Hay pasto: los animales de los corrales comen 30% menos. |
 | El Claro del Bosque | $2,200 | Casa de don Francisco | Los árboles silvestres vuelven a crecer aunque sea tuyo: madera para siempre. |

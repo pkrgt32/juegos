@@ -15,6 +15,10 @@
 | 11. Interfaz, sonido, animación | Hecha: animaciones, partículas, voces, ayuda y ambiente |
 | 12. Optimización y Android | Hecha en lo que se puede medir aquí. **Falta probar en teléfonos reales** |
 
+## 0.13.1: caminos solo donde tú quieras
+- El rancho ya no trae caminos de tierra. Se ponen y se quitan con la herramienta Pisos; el de tierra es gratis.
+- En una partida ya empezada también desaparecen los que venían de fábrica; los que puso el jugador se quedan.
+
 ## 0.13.0: río y puentes
 - El río separa la casa de las cuatro tierras del otro lado. Desde el puente caído se compra la tierra de enfrente y el puente se arregla a la vista.
 - La Orilla Dorada pasa al este, junto a un lago con palmeras. El Potrero ocupa todo el suroeste y tiene un charco.

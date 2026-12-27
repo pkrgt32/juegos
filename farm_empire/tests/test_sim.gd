@@ -89,7 +89,7 @@ func test_reachable() -> void:
 	var first := _reach(start)
 	ok(first.has(Iso.cell(Game.world.gateway(WorldMap.Area.RANCH))), "de la casa se llega a la carretera")
 	for id: String in Data.parcels: ok(not Game.land.is_open(id) or first.has(Game.land.sign_tile(id)) or range(Game.world.bridges.size()).any(func(i: int) -> bool: return Game.world.bridge_offer(i) == id and first.has(Game.world.bridge_head(i))), "no se puede llegar al letrero de " + id)
-	ok(first.keys().all(func(t: Vector2i) -> bool: return not Game.land.is_closed(t) or Game.world.feature(t) in [WorldMap.F.ROAD, WorldMap.F.ASPHALT]), "no se entra a lo cerrado")
+	ok(first.keys().all(func(t: Vector2i) -> bool: return not Game.land.is_closed(t)), "no se entra a lo cerrado")
 	ok(not first.keys().any(func(t: Vector2i) -> bool: return Game.world.area(t) == WorldMap.Area.TOWN), "al pueblo no se llega caminando por el monte")
 	var town := _reach(Iso.cell(Game.world.gateway(WorldMap.Area.TOWN)))
 	for id: String in Data.npcs:
@@ -463,15 +463,11 @@ func test_paths_and_beds() -> void:
 		Game.land.owned[id] = true
 		var r := Game.land.rect(id)
 		var beds := 0
-		var paths := 0
+		for t: Vector2i in Game.land.tiles_of(id):
+			if Game.land.is_path(t) or Game.world.feature(t) == WorldMap.F.ROAD: ok(false, "camino que nadie puso en %s" % t)
 		for y in range(r.position.y, r.end.y):
-			for x in range(r.position.x, r.end.x):
-				var t := Vector2i(x, y)
-				if Game.land.is_path(t):
-					paths += 1
-					if Game.farm.can_till(t): ok(false, "se ara el camino en %s" % t)
-				elif Game.world.is_arable(t): beds += 1
-		ok(beds > r.get_area() * 0.45 and paths > r.get_area() * 0.2, "%s: %d para cultivar, %d de camino" % [id, beds, paths])
+			for x in range(r.position.x, r.end.x): beds += int(Game.world.is_arable(Vector2i(x, y)))
+		ok(beds > r.get_area() * 0.75, "%s: %d para cultivar" % [id, beds])
 	var bed := free_tile()
 	Game.tools.equip("camino")
 	Game.tools.adding = true
@@ -480,10 +476,6 @@ func test_paths_and_beds() -> void:
 	ok(Game.tools.use(bed, Vector2i(1, 0))["ok"] and not Game.land.is_path(bed) and Game.farm.till(bed), "quitar camino y arar")
 	Game.tools.adding = true
 	ok(not Game.tools.use(bed, Vector2i(1, 0))["ok"], "no se pone camino sobre un cultivo")
-	# partida vieja: lo arado donde ahora hay pasillo se respeta
-	var aisle := Game.land.rect("p_hogar").position + Vector2i(6, 7)
-	Game.farm.tiles[aisle] = FarmTile.new()
-	ok(not Game.land.is_path(aisle) and Game.farm.plant(aisle, "trigo"), "tierra arada antes sigue sirviendo")
 
 func pen() -> Vector2i:
 	var r := Game.land.rect("p_hogar")
