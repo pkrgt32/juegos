@@ -10,9 +10,9 @@
   "rock_2": {"sprites": ["rock_2"], "name": "Roca", "solid": true, "tool": "pala", "hits": 4, "drops": {"piedra": [4, 6]}},
   "rock_3": {"sprites": ["rock_3"], "name": "Peñasco", "solid": true, "tall": true, "tool": "pala", "hits": 8, "drops": {"piedra": [9, 14]}},
   "stump": {"sprites": ["stump"], "name": "Tocón", "solid": true, "tool": "pala", "hits": 3, "drops": {"madera": [1, 2]}},
-  "tallgrass": {"sprites": ["tallgrass"], "name": "Hierba alta", "sway": true, "tool": "hoz", "hits": 1, "drops": {"hierba": [1, 2]}, "regrow": true},
+  "tallgrass": {"soft": true, "sprites": ["tallgrass"], "name": "Hierba alta", "sway": true, "tool": "hoz", "hits": 1, "drops": {"hierba": [1, 2]}, "regrow": true},
   "reeds": {"sprites": ["reeds"], "name": "Juncos", "sway": true},
   "lily": {"sprites": ["lily"], "name": "Nenúfar"},
-  "mushroom": {"sprites": ["mushroom"], "name": "Hongos"},
-  "flowers": {"sprites": ["flower_r", "flower_y", "flower_p", "flower_w"], "name": "Flores", "sway": true, "winter": []}
+  "mushroom": {"soft": true, "sprites": ["mushroom"], "name": "Hongos"},
+  "flowers": {"soft": true, "sprites": ["flower_r", "flower_y", "flower_p", "flower_w"], "name": "Flores", "sway": true, "winter": []}
 }

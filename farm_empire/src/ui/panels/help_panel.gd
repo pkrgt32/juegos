@@ -1,6 +1,6 @@
 class_name HelpPanel
 extends GamePanel
-## Qué significa cada globo y cada color de tierra.
+## Qué significa cada marca y cada color de tierra.
 
 const NEEDS := [["agua", "Necesita agua", "Usa la regadera. Si llueve, se riega sola."], ["maleza", "Tiene maleza", "Pasa la hoz. La maleza frena a la planta."],
 	["enfermo", "Está enferma", "Dale remedio vegetal. Se compra en la Tienda."], ["listo", "Lista para cosechar", "Tócala con cualquier herramienta menos la pala."], ["marchito", "Se marchitó", "Siembra encima o quítala con el azadón."]]
@@ -13,12 +13,13 @@ func build() -> void:
 	content.add_child(UiKit.scroll(list))
 	for n: Array in NEEDS:
 		var r := UiKit.row(16)
-		r.add_child(_picture(Art.tex("need_" + str(n[0])), Vector2(60, 66)))
+		r.add_child(_picture(Art.tex("pin_" + str(n[0])), Vector2(60, 60)))
 		var c := UiKit.column(0)
 		c.add_child(UiKit.label(n[1], 40))
 		c.add_child(UiKit.label(n[2], 27))
 		r.add_child(UiKit.grow(c))
 		list.add_child(UiKit.inset(r))
+	list.add_child(UiKit.inset(UiKit.label("Con la regadera en la mano solo se marcan las que tienen sed. Con la hoz, las que tienen maleza o están listas.", 27)))
 	var soils := UiKit.row(24)
 	soils.add_child(UiKit.label("Tierra:", 40))
 	for s: Array in SOILS:

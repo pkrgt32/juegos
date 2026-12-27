@@ -31,7 +31,8 @@
   "money": 80
  },
  {
-  "text": "Consigue 20 de madera con el hacha",
+  "text": "Sigue la flecha al Bosque y consigue 20 de madera con el hacha",
+  "at": [93, 173],
   "deed": "get_madera",
   "n": 20,
   "money": 80

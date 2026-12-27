@@ -33,6 +33,14 @@ func parcel_at(t: Vector2i) -> String:
 func is_owned(t: Vector2i) -> bool:
 	return owned.has(parcel_at(t))
 
+## Talar, segar o picar: solo en lo propio o en zona silvestre (bosque y sierra) que nadie vende.
+func can_clear(t: Vector2i) -> bool:
+	var id := parcel_at(t)
+	return owned.has(id) if id != "" else Data.regions[Game.world.region_at(t)].get("wild", false)
+
+func why_not_clear(t: Vector2i) -> String:
+	return "Este terreno no es tuyo: cómpralo para limpiarlo" if parcel_at(t) != "" else "Aquí no se puede. Ve al Bosque o a la Sierra"
+
 ## El letrero queda en el borde más cercano al pueblo.
 func sign_tile(id: String) -> Vector2i:
 	var r := _rects[id]

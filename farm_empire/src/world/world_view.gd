@@ -9,7 +9,6 @@ const ROW_WATER := 11
 const ROW_EDGE := {"grass": 12, "forest": 13, "snow": 14, "bank": 15}
 const ROW_SOIL := 16
 const NEIGHBORS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
-const BUBBLE_HEIGHT: Array[int] = [-8, -10, -16, -24, -27]
 const LOAD_MARGIN := 90.0
 const UNLOAD_MARGIN := 420.0
 const ROWS_PER_FRAME := 3
@@ -34,11 +33,9 @@ var lights: Array[Sprite2D] = []
 var _decor: Dictionary[Vector2i, String] = {}
 var _building := Vector2i(-1, -1)
 var _faded: Array[Vector2i] = []
-var _bob := ShaderMaterial.new()
 var _light_material := CanvasItemMaterial.new()
 
 func _ready() -> void:
-	_bob.shader = preload("res://src/world/bob.gdshader")
 	_light_material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	var set_ := _make_tileset()
 	ground = _layer(set_)
@@ -54,6 +51,7 @@ func _ready() -> void:
 	add_child(entities)
 	_rebuild_decor()
 	Events.tile_changed.connect(_on_tile_changed)
+	Events.tool_changed.connect(func(_id: String) -> void: _refresh_marks())
 	Events.object_changed.connect(_on_object_changed)
 	Events.season_changed.connect(func(_s: int) -> void: reload_all())
 	Events.land_changed.connect(_on_land_changed)
@@ -360,15 +358,33 @@ func _refresh_tile(ch: Chunk, t: Vector2i) -> void:
 		s.material = Art.sway_material
 		if ft.sick and not ft.is_dead(): s.modulate = Color(1.0, 0.86, 0.45)
 		holder.add_child(s)
-		var ask := FarmSystem.needs(ft)
-		if not ask.is_empty():
-			var bubble := Art.sprite("need_" + ask[0])
-			bubble.position = Vector2(0, BUBBLE_HEIGHT[ft.stage()] if not ft.is_dead() else -14)
-			bubble.material = _bob
-			bubble.z_index = 2
-			holder.add_child(bubble)
+	_set_mark(holder, ft)
 	_place(ch, holder, Iso.center(t))
 	ch.crops[t] = holder
+
+## Pinta la casilla del color de lo que necesita y pone su ficha encima, siempre a la misma altura
+## para que en un campo lleno cada ficha caiga sobre su planta sin tapar la de al lado.
+func _set_mark(holder: Node2D, ft: FarmTile) -> void:
+	var need := FarmSystem.shown_need(ft, Game.tools.equipped)
+	if holder.get_meta("need", "") == need: return
+	holder.set_meta("need", need)
+	for n: String in ["Area", "Pin"]:
+		if holder.has_node(n): holder.get_node(n).free()
+	if need == "": return
+	var area := Art.sprite("area_" + need)
+	area.name = "Area"
+	holder.add_child(area)
+	area.z_index = 1
+	var pin := Art.sprite("pin_" + need)
+	pin.name = "Pin"
+	pin.z_index = 2
+	holder.add_child(pin)
+
+func _refresh_marks() -> void:
+	for ch: Chunk in chunks.values():
+		for t: Vector2i in ch.crops:
+			var ft := Game.farm.get_tile(t)
+			if ft != null: _set_mark(ch.crops[t], ft)
 
 func pop_crop(t: Vector2i) -> void:
 	var ch: Chunk = chunks.get(Game.world.chunk_of(t))

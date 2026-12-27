@@ -140,7 +140,7 @@ func tap(world_pos: Vector2) -> void:
 		if not t in queue: queue.append(t)
 		return
 	cancel()
-	if tp.distance_to(tpos) <= REACH:
+	if tp.distance_to(tpos) <= REACH or _cursor_color(t) == 1:
 		_face(t)
 		_say(Game.tools.use(t, DIR_TILE[facing])["msg"])
 	else: go_to(tp, 0.25)
@@ -221,13 +221,13 @@ func _animate_swing(delta: float) -> void:
 	_tool.show_behind_parent = facing in [3, 4, 5]
 	if _busy <= 0.0: pose(0)
 
-## Blanco: neutro. Verde: hay algo que hacer. Amarillo: listo para cosechar.
+## Blanco: neutro. Rojo: ajeno, no se puede. Verde: hay algo que hacer. Amarillo: listo para cosechar.
 func _cursor_color(t: Vector2i) -> int:
 	var ft := Game.farm.get_tile(t)
 	if ft != null and ft.is_ripe(): return 3
 	var id := Game.tools.equipped
 	var obj := Game.world.object_at(t)
-	if obj != "" and Data.objects[obj].get("tool", "") == id: return 2
+	if obj != "" and Data.objects[obj].get("tool", "") == id: return 2 if Game.land.can_clear(t) else 1
 	var dead := ft != null and ft.is_dead()
 	if dead and id in ["azadon", "hoz", "mano"]: return 2
 	match id:

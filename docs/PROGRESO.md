@@ -15,6 +15,13 @@
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
 
+## 0.1.4: marcas claras y terrenos protegidos
+- Una ficha por casilla y la casilla pintada de su color: no se enciman en campos llenos.
+- La herramienta filtra: con la regadera solo se marca la sed; con la hoz, maleza, listas y marchitas; con el remedio, enfermas.
+- Se puede arar sobre flores, hierba alta y hongos.
+- La maleza brota en casillas sueltas (1 de cada 20 al día) y no en todo el campo a la vez.
+- No se tala, siega ni pica en terreno ajeno. Quedan libres el Bosque y la Sierra fuera de las parcelas.
+
 ## 0.1.3: los cultivos avisan qué necesitan
 - Globo sobre cada planta: agua, maleza, enferma, lista o marchita, por orden de urgencia.
 - Tierra con tres aspectos: seca, húmeda y recién regada.

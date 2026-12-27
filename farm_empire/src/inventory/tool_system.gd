@@ -118,10 +118,13 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 	if ft != null and ft.is_dead() and id != "regadera" and id != "hacha":
 		farm.remove_crop(t)
 		return _done("clear", "azada")
-	if obj != "" and Data.objects[obj].get("tool", "") == id: return _hit(t, obj)
+	if obj != "" and Data.objects[obj].get("tool", "") == id:
+		return _hit(t, obj) if Game.land.can_clear(t) else _res(false, Game.land.why_not_clear(t))
 	match id:
 		"azadon":
-			if farm.till(t): return _done("till", "azada")
+			if farm.till(t):
+				if obj != "": _drop(t, obj)
+				return _done("till", "azada")
 			if ft != null: return _res(false, "Esta tierra ya está arada")
 			if not Game.land.is_owned(t): return _res(false, "Este terreno no es tuyo")
 			return _res(false, _blocked(obj))
@@ -194,9 +197,12 @@ func _hit(t: Vector2i, obj: String) -> Dictionary:
 		return _done("hit", "golpe")
 	_hits.erase(t)
 	Game.world.remove_object(t)
-	for item: String in o["drops"]:
-		_give(item, Game.rng.randi_range(int(o["drops"][item][0]), int(o["drops"][item][1])), 0, t)
+	_drop(t, obj)
 	return _done("clear_object", "caida" if o.get("tall", false) else "golpe")
+
+func _drop(t: Vector2i, obj: String) -> void:
+	var drops: Dictionary = Data.objects[obj].get("drops", {})
+	for item: String in drops: _give(item, Game.rng.randi_range(int(drops[item][0]), int(drops[item][1])), 0, t)
 
 func _count_hit(t: Vector2i) -> int:
 	_hits[t] = _hits.get(t, 0) + 1

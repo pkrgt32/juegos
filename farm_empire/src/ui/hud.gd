@@ -228,7 +228,7 @@ func _refresh_needs() -> void:
 	for n: String in ["listo", "agua", "maleza", "enfermo", "marchito"]:
 		if not sum.has(n): continue
 		var pic := UiKit.icon("gota", 48)
-		pic.texture = Art.tex("need_" + n)
+		pic.texture = Art.tex("pin_" + n)
 		_needs.add_child(pic)
 		_needs.add_child(UiKit.label("%d " % sum[n], 27))
 	_needs_box.visible = not sum.is_empty()

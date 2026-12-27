@@ -223,7 +223,61 @@ func test_needs() -> void:
 	ok(FarmSystem.needs(ft) == (["listo"] as Array[String]), "maduro")
 	ft.health = 0.0
 	ok(FarmSystem.needs(ft) == (["marchito"] as Array[String]), "marchito")
-	for n: String in ["agua", "maleza", "enfermo", "listo", "marchito"]: ok(Art.has("need_" + n), "globo " + n)
+	for n: String in ["agua", "maleza", "enfermo", "listo", "marchito"]: ok(Art.has("pin_" + n) and Art.has("area_" + n), "marca " + n)
+
+func test_soft_and_foreign() -> void:
+	var soft := 0
+	var r := Game.land.rect("p_hogar")
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var t := Vector2i(x, y)
+			var o := Game.world.object_at(t)
+			if o in ["flowers", "tallgrass"] and Game.world.is_arable(t):
+				soft += 1
+				Game.tools.equip("azadon")
+				ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and Game.farm.get_tile(t) != null and Game.world.object_at(t) == "", "arar sobre " + o)
+	ok(soft > 0, "había flores o hierba en la finca")
+	var tried := 0
+	for id: String in Data.parcels:
+		var p := Game.land.rect(id)
+		if Game.land.owned.has(id): continue
+		for y in range(p.position.y, p.end.y):
+			for x in range(p.position.x, p.end.x):
+				var t := Vector2i(x, y)
+				var o := Game.world.object_at(t)
+				if o == "" or not Data.objects[o].has("tool"): continue
+				tried += 1
+				Game.tools.equip(Data.objects[o]["tool"])
+				for k in 9: Game.tools.use(t, Vector2i(1, 0))
+				if Game.world.object_at(t) != o: ok(false, "se limpió terreno ajeno en %s" % t)
+	ok(tried > 50, "terreno ajeno protegido: %d objetos" % tried)
+	var near := Vector2i.ZERO
+	for y in 256:
+		for x in 256:
+			var t := Vector2i(x, y)
+			if Game.world.object_at(t) == "forest" and Game.land.can_clear(t) and t.distance_to(Vector2i(130, 160)) < near.distance_to(Vector2i(130, 160)): near = t
+	print("  árbol silvestre más cercano: ", near)
+
+func test_weeds_slow() -> void:
+	for y in 40:
+		for x in 50:
+			var ft := FarmTile.new()
+			ft.crop = "maiz"
+			Game.farm.tiles[Vector2i(x, y)] = ft
+	for h in 72: Game.farm.on_hour(h % 24)
+	var n := 0
+	for ft: FarmTile in Game.farm.tiles.values(): n += int(FarmSystem.weed_level(ft) > 0)
+	ok(n > 150 and n < 400, "maleza en 3 días: %d de 2000" % n)
+
+func test_shown_need() -> void:
+	var ft := FarmTile.new()
+	ft.plant("trigo")
+	ft.sick = true
+	ft.weeds = 0.5
+	for c: Array in [["azadon", "enfermo"], ["regadera", "agua"], ["hoz", "maleza"], ["remedio", "enfermo"]]:
+		ok(FarmSystem.shown_need(ft, c[0]) == c[1], "con %s se marca %s" % c)
+	ft.water = 1.0
+	ok(FarmSystem.shown_need(ft, "regadera") == "", "regado: sin marca con la regadera")
 
 func test_bar() -> void:
 	var bar := Game.tools.bar

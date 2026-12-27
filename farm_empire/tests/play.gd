@@ -166,6 +166,19 @@ func granja() -> void:
 		Events.tile_changed.emit(tiles[k])
 	await frames(8)
 	await shot("avisos")
+	await pick_tool("regadera")
+	await frames(4)
+	await shot("avisos_regadera")
+	for k in 12:
+		var ft := Game.farm.get_tile(tiles[k])
+		ft.plant("maiz")
+		ft.growth = 0.8
+		ft.weeds = 0.0
+		ft.water = 0.1 if k in [1, 6, 8, 11] else 1.0
+		Events.tile_changed.emit(tiles[k])
+	await frames(4)
+	await shot("campo_lleno")
+	await pick_tool("azadon")
 	ok(main.hud._needs_box.visible, "resumen de necesidades visible")
 	await tap(mid(main.hud._needs_box))
 	await frames(6)

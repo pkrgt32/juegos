@@ -45,7 +45,7 @@ def g_people():
     return o
 def g_icons():
     o = {'icon_' + k: c for k, c in icons.icons().items()}
-    o.update(icons.needs())
+    o.update(icons.marks())
     c = C(64, 64, 32, 32)
     for y in range(64):
         for x in range(64):

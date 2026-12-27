@@ -8,6 +8,9 @@ const THIRST := 0.25
 const NEED_TEXT := {"agua": "agua", "maleza": "quitar maleza (hoz)", "enfermo": "remedio"}
 ## Un riego completo dura unos 3 días con suelo y clima normales.
 const EVAPORATION := 0.0125
+## Por hora: cada día brota en 1 de cada 20 casillas y tarda 5 días más en volverse espesa.
+const WEED_CHANCE := 0.002
+const WEED_GROWTH := 0.003
 const SEASON_HEAT := [1.0, 1.35, 0.9, 0.6]
 
 var tiles: Dictionary[Vector2i, FarmTile] = {}
@@ -18,10 +21,14 @@ func get_tile(t: Vector2i) -> FarmTile: return tiles.get(t)
 
 func can_till(t: Vector2i) -> bool:
 	return not tiles.has(t) and Game.land.is_owned(t) and Game.world.is_arable(t) \
-		and Game.world.object_at(t) == "" and t != Game.land.sign_tile(Game.land.parcel_at(t))
+		and _tillable_object(Game.world.object_at(t)) and t != Game.land.sign_tile(Game.land.parcel_at(t))
+
+## Flores, hierba y hongos se quitan solos al arar; árboles y piedras no.
+func _tillable_object(id: String) -> bool: return id == "" or Data.objects[id].get("soft", false)
 
 func till(t: Vector2i) -> bool:
 	if not can_till(t): return false
+	if Game.world.object_at(t) != "": Game.world.remove_object(t)
 	var ft := FarmTile.new()
 	ft.fertility = float(Data.parcels[Game.land.parcel_at(t)]["fertility"])
 	if Game.weather.is_raining(): ft.water = 1.0
@@ -101,7 +108,9 @@ func _tick(t: Vector2i, ft: FarmTile, raining: bool, heat: float) -> void:
 	var look := _look(ft)
 	if raining: ft.water = 1.0
 	else: ft.water = maxf(0.0, ft.water - EVAPORATION * heat / Game.land.water_retention(t))
-	ft.weeds = minf(1.0, ft.weeds + Game.rng.randf() * 0.007)
+	# La maleza brota en casillas sueltas, no en todo el campo a la vez.
+	if ft.weeds > 0.0: ft.weeds = minf(1.0, ft.weeds + WEED_GROWTH)
+	elif Game.rng.randf() < WEED_CHANCE: ft.weeds = 0.3
 	if ft.crop == "":
 		ft.fertility = minf(1.0, ft.fertility + 0.0006)
 	elif not ft.is_dead(): _grow(ft, raining)
@@ -145,6 +154,18 @@ static func needs(ft: FarmTile) -> Array[String]:
 	if weed_level(ft) > 0: out.append("maleza")
 	return out
 
+## La necesidad que se marca según lo que se lleva en la mano: con la regadera solo se ve la sed,
+## con la hoz lo que se corta y con el remedio lo enfermo. Con lo demás, la más urgente.
+static func shown_need(ft: FarmTile, held: String) -> String:
+	var ask := needs(ft)
+	var only: Array = []
+	if held == "regadera": only = ["agua"]
+	elif held == "hoz": only = ["maleza", "listo", "marchito"]
+	elif Data.items.get(held, {}).get("use", "") == "cure": only = ["enfermo"]
+	for n in ask:
+		if only.is_empty() or n in only: return n
+	return ""
+
 ## Cuántas casillas hay con cada necesidad principal.
 func summary() -> Dictionary[String, int]:
 	var out: Dictionary[String, int] = {}
@@ -182,9 +203,12 @@ func _changed(t: Vector2i) -> void: Events.tile_changed.emit(t)
 func to_save() -> Dictionary:
 	var d := {}
 	for t: Vector2i in tiles: d[t] = tiles[t].to_dict()
-	return {"tiles": d}
+	return {"tiles": d, "weeds_v": 2}
 
 func from_save(d: Dictionary) -> void:
 	tiles.clear()
 	var saved: Dictionary = d.get("tiles", {})
-	for t: Vector2i in saved: tiles[t] = FarmTile.from_dict(saved[t])
+	for t: Vector2i in saved:
+		tiles[t] = FarmTile.from_dict(saved[t])
+		# Antes todo el campo acumulaba maleza invisible: se descarta para que no salga de golpe.
+		if not d.has("weeds_v") and tiles[t].weeds < 0.3: tiles[t].weeds = 0.0

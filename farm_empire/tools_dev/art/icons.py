@@ -98,20 +98,29 @@ def icons():
     for c in o.values(): c.outline()
     return o
 
-def needs():
-    """Globos que flotan sobre el cultivo. Cada uno tiene color y forma propios."""
+GLYPHS = {
+    'agua': ('blue', ['....#....', '...###...', '...###...', '..#####..', '.#######.', '.#######.', '.#######.', '..#####..', '.........']),
+    'maleza': ('leaf', ['.#.....#.', '.##.#.##.', '..#.#.#..', '#.#.#.#.#', '##.###.##', '.#.###.#.', '..#####..', '...###...', '.........']),
+    'enfermo': ('purple', ['...###...', '...###...', '...###...', '#########', '#########', '#########', '...###...', '...###...', '...###...']),
+    'listo': ('yellow', ['.........', '.......##', '......###', '.....###.', '##..###..', '######...', '.####....', '..##.....', '.........']),
+    'marchito': ('stone', ['##.....##', '###...###', '.###.###.', '..#####..', '...###...', '..#####..', '.###.###.', '###...###', '##.....##'])}
+
+def marks():
+    """Marca de cada necesidad para el mundo: ficha con símbolo y rombo del color que pinta la casilla."""
+    from tiles import in_diamond, tc
     o = {}
-    def bubble(n, ramp):
-        c = C(20, 22, 10, 21); c.rect(3, 1, 14, 16, ramp[4]); c.rect(1, 3, 18, 12, ramp[4]); c.rect(2, 2, 16, 14, ramp[4])
-        c.rect(4, 3, 12, 12, R['white'][4]); c.rect(3, 4, 14, 10, R['white'][4]); c.rect(8, 17, 4, 1, ramp[4]); c.rect(9, 18, 2, 2, ramp[4]); o['need_' + n] = c; return c
-    c = bubble('agua', [R['blue'][3]] * 5); c.ball(10, 10.5, 3.6, 3.6, R['water'][:4], .05); c.poly([(10, 3), (6.6, 10), (13.4, 10)], R['water'][2]); c.rect(8, 9, 1, 2, R['water'][4])
-    c = bubble('maleza', [R['leaf'][3]] * 5)
-    for x, y in ((5, 6), (8, 4), (12, 4), (15, 6)): c.line(10, 13, x, y, R['leaf'][1], 1); c.rect(x - 1, y, 2, 2, R['leaf'][3])
-    c.rect(9, 6, 2, 8, R['leaf'][2])
-    c = bubble('enfermo', [R['purple'][3]] * 5); c.rect(8, 4, 4, 10, R['purple'][2]); c.rect(5, 7, 10, 4, R['purple'][2]); c.rect(8, 4, 1, 10, R['purple'][3])
-    c = bubble('listo', [R['yellow'][3]] * 5)
-    for i in range(3): c.rect(5 + i, 8 + i, 2, 3, R['leaf'][2])
-    for i in range(6): c.rect(8 + i, 10 - i, 2, 3, R['leaf'][2])
-    c = bubble('marchito', [R['stone'][2]] * 5); c.rect(6, 4, 8, 7, R['stone'][1]); c.rect(8, 11, 4, 2, R['stone'][1]); c.rect(7, 6, 2, 3, R['white'][4]); c.rect(11, 6, 2, 3, R['white'][4]); c.p(9, 12, R['white'][4])
-    for c in o.values(): c.outline()
+    for n, (ramp, rows) in GLYPHS.items():
+        dark = n == 'listo'; col = R[ramp][3 if dark else 2]
+        c = C(15, 15, 7, 7); c.rect(2, 1, 11, 13, col); c.rect(1, 2, 13, 11, col)
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch == '#': c.p(x + 3, y + 3, INK if dark else R['white'][4])
+        c.outline(); o['pin_' + n] = c
+        d = C(32, 16, 16, 8)
+        for y in range(16):
+            for x in range(32):
+                if in_diamond(x, y):
+                    a, b = tc(x, y); m = min(a, b, 1 - a, 1 - b)
+                    if m > .05: d.p(x, y, R[ramp][3] if m < .17 else R[ramp][3][:3] + (90,))
+        o['area_' + n] = d
     return o
