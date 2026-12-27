@@ -3,7 +3,7 @@
   "money": 150,
   "madera": 20
  },
- "start_with": "Bienvenido a lo que queda del rancho. La casa se está cayendo. Junta madera de los tablones y tocones del terreno y arréglala.",
+ "start_with": "Quien encuentre este diario: si el rancho está en ruinas, empieza por la casa.",
  "intro": [
   [
    "ciudad",
@@ -18,16 +18,16 @@
    "Pero al llegar viste la verdad: te estafaron. El rancho estaba olvidado, la casa se caía y no quedaba ni un animal."
   ],
   [
-   "vecina",
-   "Una vecina, doña Carmen, se acercó: \"¿Así te lo vendieron? Ay... si hubieras visto este lugar antes.\""
+   "diario",
+   "Entre las tablas viejas encontraste un libro: el diario de don Francisco, el antiguo dueño."
   ],
   [
    "gloria",
-   "\"Cuando don Francisco vivía, este era el mejor rancho de toda la zona. Daba trabajo y comida a medio pueblo.\""
+   "\"Este es el mejor rancho de toda la zona\", decía. \"Damos trabajo y comida a medio pueblo\"."
   ],
   [
    "partes",
-   "\"Pero murió, y sus hijos vendieron el rancho por partes. A ti solo te tocó el pedazo de la casa.\""
+   "En la última hoja había otra letra: \"Papá murió. Vendimos el rancho por partes\". A ti solo te tocó el pedazo de la casa."
   ],
   [
    "meta",
@@ -41,7 +41,7 @@
   ],
   [
    "final",
-   "Doña Carmen sonríe: \"Don Francisco estaría orgulloso\". Llegaste estafado y sin nada. Hoy eres multimillonario. ¡Y el rancho sigue creciendo!"
+   "En la última hoja del diario escribes tu nombre. Llegaste estafado y sin nada. Hoy eres multimillonario. ¡Y el rancho sigue creciendo!"
   ]
  ],
  "chapters": [
@@ -51,8 +51,8 @@
    "measure": "house",
    "n": 1,
    "money": 100,
-   "before": "La casa se está cayendo. Junta madera de los tablones y tocones del terreno y arréglala.",
-   "after": "¡Mírala! Ya parece casa otra vez. Ahora a despertar esa tierra."
+   "before": "Junta madera de los tablones y tocones del terreno. Sin techo no hay rancho.",
+   "after": "Una casa en pie ya es un rancho."
   },
   {
    "title": "La tierra despierta",
@@ -60,8 +60,8 @@
    "measure": "harvest",
    "n": 40,
    "money": 250,
-   "before": "Don Francisco decía: tierra que se trabaja, nunca traiciona. Siembra y cosecha.",
-   "after": "Hacía años que no veía crecer nada aquí."
+   "before": "Tierra que se trabaja, nunca traiciona. Siembra y cosecha.",
+   "after": "La primera cosecha fue chica, pero fue mía."
   },
   {
    "title": "El primer pedazo",
@@ -69,8 +69,8 @@
    "measure": "lands",
    "n": 2,
    "money": 400,
-   "before": "El hijo mayor vendió La Milpa Vieja, la de aquí junto. Pregunta por ella y recupérala.",
-   "after": "¡Un pedazo del rancho volvió a casa! Faltan los demás."
+   "before": "La Milpa Vieja, la de aquí junto, fue mi primera siembra. Que nunca le falte quien la quiera.",
+   "after": "Un rancho crece pedazo a pedazo."
   },
   {
    "title": "Vuelven los animales",
@@ -78,8 +78,8 @@
    "measure": "animals",
    "n": 6,
    "money": 800,
-   "before": "Antes aquí se oían vacas y gallinas desde temprano. Qué falta hacen.",
-   "after": "Ya se oye como antes. Me dan ganas de llorar."
+   "before": "Aquí se oyen vacas y gallinas desde temprano. Sin animales, un rancho está callado.",
+   "after": "Con animales, el rancho se despierta solo."
   },
   {
    "title": "Medio rancho",
@@ -87,8 +87,8 @@
    "measure": "lands",
    "n": 5,
    "money": 3000,
-   "before": "Cada tierra que compras abre las que la tocan. Míralas en el mapa: todas fueron de don Francisco.",
-   "after": "La gente del pueblo ya habla de ti."
+   "before": "Cada tierra abre las que la tocan. Míralas en el mapa: todas son parte del rancho.",
+   "after": "Medio rancho, y el pueblo ya habla de nosotros."
   },
   {
    "title": "Rancho productivo",
@@ -96,8 +96,8 @@
    "measure": "make",
    "n": 60,
    "money": 5000,
-   "before": "Don Francisco hacía su propio queso y su harina. Construye fábricas y produce.",
-   "after": "¡Ese olor a pan! Como en los buenos tiempos."
+   "before": "Hacemos nuestro propio queso y nuestra harina. Con fábricas, la cosecha vale más.",
+   "after": "Olor a pan en la mañana: no hay mejor paga."
   },
   {
    "title": "El rancho completo",
@@ -105,8 +105,8 @@
    "measure": "lands",
    "n": 9,
    "money": 20000,
-   "before": "Ya casi. Que no quede ni un pedazo del rancho en otras manos.",
-   "after": "Está completo. Los vecinos y yo te arreglamos la casa como la tenía él."
+   "before": "Que no quede ni un pedazo del rancho en otras manos.",
+   "after": "El rancho completo, con la casa bien arreglada. Así lo soñé."
   },
   {
    "title": "Multimillonario",
@@ -114,8 +114,8 @@
    "measure": "wealth",
    "n": 2000000,
    "money": 0,
-   "before": "Tu dinero y tus tierras cuentan. Demuéstrale a quien te estafó de qué estás hecho.",
-   "after": "Lo lograste."
+   "before": "El dinero y las tierras cuentan igual. Quien no se rinde, llega lejos.",
+   "after": "A quien lea esto: ahora el rancho es tuyo."
   }
  ]
 }

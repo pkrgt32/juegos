@@ -50,13 +50,14 @@ def g_build():
     return o
 def g_people():
     o = {f'{l}_{d}_{f}': people.person(l, d, f) for l in people.LOOKS for d in people.DIRS for f in range(7 if l.startswith('player') else 5)}
+    for f in (0, 1, 2): o[f'crow_{f}'] = people.crow(f)
     for f in (0, 1): o[f'bird_{f}'] = people.bird(f); o[f'butterfly_{f}'] = people.butterfly(f)
     return o
 def g_icons():
     o = {'icon_' + k: c for k, c in icons.icons().items()}
     o.update(icons.marks())
     for k in FLOORS: o['icon_piso_' + k] = tiles.swatch(tiles.floor(k, 0))
-    o['icon_piso_tierra'] = tiles.swatch(tiles.terrain('road', 0)); o['icon_piso_asfalto'] = tiles.swatch(tiles.asphalt(0, 'x')); o['icon_libro'] = book()
+    o['icon_piso_tierra'] = tiles.swatch(tiles.terrain('road', 0)); o['icon_piso_asfalto'] = tiles.swatch(tiles.asphalt(0, 'x')); o['icon_libro'] = book(); o['icon_pajaro'] = people.crow(0)
     c = C(64, 64, 32, 32)
     for y in range(64):
         for x in range(64):

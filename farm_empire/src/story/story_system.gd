@@ -91,11 +91,11 @@ func restore() -> void:
 
 func house_sprite() -> String: return ["farmhouse_ruin", "farmhouse", "farmhouse_grand"][house]
 
-## Lo que dice doña Carmen ahora.
-func carmen() -> String:
+## La página del diario de don Francisco que toca leer ahora.
+func page() -> String:
 	var all: Array = Data.story["chapters"]
 	var said := str(all[chapter - 1]["after"]) if chapter > 0 else str(Data.story["start_with"])
-	return said if current().is_empty() or chapter == 0 else said + " " + str(current()["before"])
+	return said if current().is_empty() else said + " " + str(current()["before"])
 
 ## Para el recuadro de objetivos cuando ya se acabó la guía.
 func short_goal() -> String:

@@ -1,7 +1,7 @@
 class_name BuildSystem
 extends GameModule
 ## Construcción: edificios que se levantan con dinero, madera y horas, y cercas sueltas con puertas.
-## Lo que hace cada edificio sale de su "kind" en data/buildings.json: store, feed, water, shelter, sprinkler, glass, workshop o factory (ver Factory).
+## Lo que hace cada edificio sale de su "kind" en data/buildings.json: store, feed, water, shelter, sprinkler, scare, glass, workshop o factory (ver Factory).
 
 ## Lo guardado en los graneros: es uno solo para todos.
 class Store extends Inventory:
@@ -28,6 +28,16 @@ func new_game() -> void:
 	list.clear()
 	fences.clear()
 	store.new_game()
+	_index()
+	_first_builds()
+
+## Lo que ya estaba en el rancho.
+func _first_builds() -> void:
+	for b: Array in Data.config["start_builds"]:
+		var t := Vector2i(int(b[1]), int(b[2]))
+		if has(t) or Game.farm.tiles.has(t) or Game.herd.tile_at.has(t): continue
+		Game.world.removed[t] = Game.clock.absolute_hour()
+		list.append({"type": b[0], "at": t, "level": 1, "left": 0, "feed": 0.0})
 	_index()
 
 # --- consultas ---
@@ -126,13 +136,13 @@ func why_not_place(type: String, center: Vector2i, skip := -1) -> String:
 			if t == Iso.cell(Game.player_tile) and type != "invernadero": return "Estás parado ahí"
 	return ""
 
-## El invernadero se pone sobre tierra ya sembrada; el aspersor, entre los cultivos y dentro del invernadero.
+## El invernadero se pone sobre tierra ya sembrada; el aspersor y el espantapájaros, entre los cultivos y dentro del invernadero.
 func _why_not_over(type: String, t: Vector2i, skip: int) -> String:
 	var kind: String = Data.buildings[type]["kind"]
 	var ft := Game.farm.get_tile(t)
 	if kind == "glass" and ft != null and not Game.builds.has(t) and Game.land.is_owned(t): return "" if glass_at.get(t, skip) == skip else "Ahí ya hay un invernadero"
 	if kind == "glass" and Game.land.is_path(t) and why_not_tile(t, -1, skip) == "": return ""
-	if kind == "sprinkler":
+	if kind in ["sprinkler", "scare"]:
 		if ft != null: return "" if ft.crop == "" or ft.is_dead() else "Ahí hay un cultivo: ponlo en una casilla vacía"
 		if glass_at.has(t) and not has(t): return ""
 	return why_not_tile(t, -1, skip)
@@ -184,7 +194,7 @@ func _settle(i: int) -> void:
 	var r := rect(i)
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
-			if info(i)["kind"] == "sprinkler" and Game.farm.tiles.has(Vector2i(x, y)): Game.farm.untill(Vector2i(x, y))
+			if info(i)["kind"] in ["sprinkler", "scare"] and Game.farm.tiles.has(Vector2i(x, y)): Game.farm.untill(Vector2i(x, y))
 			if Game.world.natural_object(Vector2i(x, y)) != "": Game.world.removed[Vector2i(x, y)] = Game.clock.absolute_hour()
 	Events.builds_changed.emit(r)
 
@@ -308,9 +318,11 @@ func on_hour(_hour: int) -> void:
 	for i in of_kind("water"):
 		for c in served(i): Game.herd.corrals[c]["water"] = HerdSystem.WATER_MAX
 
-func to_save() -> Dictionary: return {"list": list, "fences": fences, "store": store.to_save()}
+func to_save() -> Dictionary: return {"list": list, "fences": fences, "store": store.to_save(), "first": true}
 func from_save(d: Dictionary) -> void:
 	list = d.get("list", []).duplicate(true)
 	fences.assign(d.get("fences", {}))
 	store.from_save(d.get("store", {}))
 	_index()
+	# Antes el espantapájaros era un adorno fijo.
+	if not d.has("first"): _first_builds()

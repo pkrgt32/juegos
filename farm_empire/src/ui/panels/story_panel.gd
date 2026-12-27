@@ -1,6 +1,6 @@
 class_name StoryPanel
 extends GamePanel
-## La historia del rancho: lo que dice doña Carmen, la casa por reparar y los capítulos.
+## La historia del rancho: el diario de don Francisco, la casa por reparar y los capítulos.
 
 signal replay
 
@@ -11,8 +11,8 @@ func build() -> void:
 	s.news = false
 	Events.story_changed.emit.call_deferred()
 	var top := UiKit.row(18)
-	top.add_child(_picture(Art.tex("carmen_s_0"), Vector2(78, 108)))
-	var said := UiKit.label("Doña Carmen: \"%s\"" % s.carmen(), 27)
+	top.add_child(_picture(Art.tex("diary"), Vector2(100, 108)))
+	var said := UiKit.label("Diario: \"%s\"" % s.page(), 27)
 	said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	said.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top.add_child(UiKit.grow(said))

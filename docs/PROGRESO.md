@@ -15,6 +15,12 @@
 | 11. Interfaz, sonido, animación | Hecha: animaciones, partículas, voces, ayuda y ambiente |
 | 12. Optimización y Android | Hecha en lo que se puede medir aquí. **Falta probar en teléfonos reales** |
 
+## 0.14.0: pájaros, espantapájaros, diario y carretera a la casa
+- La carretera de asfalto llega hasta la casa: por ahí vino el protagonista de la ciudad.
+- Se fue doña Carmen. La historia la cuenta el diario de don Francisco, en un atril junto a la casa.
+- Parvadas: de 7:00 a 18:00 y sin lluvia, bajan de repente y cada pájaro come una semilla por hora (máximo 3 horas). Huyen al acercarse. No llegan el primer día ni comen lo que ya creció.
+- El espantapájaros es un edificio: se compra, se mueve, se mejora (cuida 5, 8 o 12 casillas a cada lado) y cabe entre los cultivos.
+
 ## 0.13.1: caminos solo donde tú quieras
 - El rancho ya no trae caminos de tierra. Se ponen y se quitan con la herramienta Pisos; el de tierra es gratis.
 - En una partida ya empezada también desaparecen los que venían de fábrica; los que puso el jugador se quedan.

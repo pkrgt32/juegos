@@ -63,7 +63,7 @@ func tell(slides: Array) -> void:
 		if hud != null: hud.set_controls_visible(true)
 		if not Game.story.seen:
 			Game.story.seen = true
-			Events.toast.emit("Doña Carmen te espera junto al rancho", "libro"))
+			Events.toast.emit("El diario de don Francisco está junto a la casa", "libro"))
 	hud.set_controls_visible(false)
 	hud.hide_toasts()
 	ui_layer.add_child(s)
@@ -131,9 +131,6 @@ func open_panel(kind: String, id: String) -> void:
 		"machine": p = MachinePanel.new()
 		"builder": p = BuildPanel.new()
 		"build": p = BuildingPanel.new(int(id))
-		"npc" when Data.npcs[id].has("story"):
-			open_panel("story", "")
-			return
 		"npc": p = LandPanel.new() if Data.npcs[id].get("land", false) else AuctionPanel.new() if Data.npcs[id].get("auction", false) else ShopPanel.new(id)
 		"corral": p = HerdPanel.new(int(id))
 		"animal": p = HerdPanel.new(-1, int(id))

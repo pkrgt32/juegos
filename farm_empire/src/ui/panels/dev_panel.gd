@@ -21,7 +21,7 @@ func build() -> void:
 	_group(v, "Tiempo: %s %d, %02d:00" % [Game.clock.season_name(), Game.clock.day_of_season(), Game.clock.hour()], [["+1 hora", DevTools.skip.bind(1)], ["+1 día", DevTools.skip.bind(24)], ["Otra estación", DevTools.next_season], ["Ir a la subasta", DevTools.to_auction],
 		["Rápido x20", func() -> void: Game.clock.speed = 1 if Game.clock.speed == 20 else 20, "", Game.clock.speed == 20]])
 	_group(v, "Clima: " + Game.weather.display_name(), ["sol", "nublado", "lluvia", "tormenta", "nieve"].map(func(w: String) -> Array: return [Data.config["weather"]["names"][w], DevTools.weather.bind(w), "", Game.weather.today == w]))
-	_group(v, "Cultivos y terrenos", [["Madurar todo", DevTools.ripen], ["Regar y curar todo", DevTools.tend], ["Comprar todos los terrenos", DevTools.all_land], ["Terminar obras", DevTools.finish_builds]])
+	_group(v, "Cultivos y terrenos", [["Madurar todo", DevTools.ripen], ["Regar y curar todo", DevTools.tend], ["Comprar todos los terrenos", DevTools.all_land], ["Terminar obras", DevTools.finish_builds], ["Que lleguen pájaros", DevTools.birds]])
 	var pairs: Array = Data.animals.keys().map(func(s: String) -> Array: return ["Pareja: " + str(Data.animals[s]["name"]).to_lower(), func() -> void:
 		if not DevTools.couple(s): Events.toast.emit("Falta un corral vacío o con espacio", "kit_corral")])
 	_group(v, "Animales", [["Corral nuevo", DevTools.give.bind({"kit_corral": 1})], ["Sanos, adultos y listos", DevTools.animals_ready]] + pairs)
@@ -33,7 +33,7 @@ func build() -> void:
 		Events.story_ending.emit()]])
 	var places: Array = [["Mi casa", _go.bind(Vector2(138.5, 159.5))]]
 	for id: String in Data.npcs:
-		if not Data.npcs[id].has("role") or not (Data.npcs[id].has("buys") or Data.npcs[id].has("land") or Data.npcs[id].has("auction") or Data.npcs[id].has("story")): continue
+		if not Data.npcs[id].has("role") or not (Data.npcs[id].has("buys") or Data.npcs[id].has("land") or Data.npcs[id].has("auction")): continue
 		places.append([Data.npcs[id]["name"], _go.bind(Vector2(Data.npcs[id]["at"][0], Data.npcs[id]["at"][1]) + Vector2(0, 1))])
 	_group(v, "Viajar", places)
 	_group(v, "Tu partida", [["Volver a como estaba antes de las pruebas", func() -> void:

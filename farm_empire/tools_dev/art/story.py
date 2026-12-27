@@ -64,6 +64,16 @@ def advert(S, font):
     text(im, (159, 132), 'Trato rápido, sin preguntas', 11, R['bark'][1], font)
     return im
 
+def diary(S):
+    im = Image.new('RGBA', (W, H), rgb('4d3638')); d = ImageDraw.Draw(im)
+    for y in range(0, H, 25): d.rectangle((0, y, W, y + 23), fill=rgb('6b4c44' if y % 50 else '745349')); d.line((0, y + 6, W, y + 6), fill=rgb('5d4240')); d.line((0, y + 24, W, y + 24), fill=rgb('35252f'))
+    d.rectangle((62, 14, 258, 138), fill=R['red'][1], outline=INK); d.rectangle((68, 18, 159, 132), fill=R['cream'][4], outline=INK); d.rectangle((160, 18, 252, 132), fill=R['cream'][3], outline=INK); d.rectangle((156, 19, 163, 131), fill=R['cream'][1])
+    pic = field(S, [('farmhouse', 0, 0), ('oak_1', -3, 2), ('vaca_h_0_0', 3.4, 1.6)]).crop((95, 6, 235, 116)).resize((74, 58), Image.NEAREST); im.paste(sepia(pic).convert('RGB'), (77, 26)); d.rectangle((76, 25, 151, 84), outline=R['bark'][1])
+    big = S['francisco_s_0'].image().resize((52, 72), Image.NEAREST); im.alpha_composite(big, (182, 22))
+    for k in range(5): d.line((78, 94 + k * 8, 148 - (k * 13) % 30, 94 + k * 8), fill=R['bark'][2]); d.line((172, 102 + k * 6, 242 - (k * 17) % 34, 102 + k * 6), fill=R['bark'][2])
+    d.polygon([(226, 14), (234, 14), (234, 44), (230, 38), (226, 44)], fill=R['yellow'][3], outline=INK)
+    return im
+
 def pieces(S, font):
     im = Image.new('RGBA', (W, H), rgb('4d3638')); d = ImageDraw.Draw(im); cols = ['grass', 'leaf', 'straw', 'dirt']
     for j in range(3):
@@ -87,10 +97,10 @@ def save(out, S):
     good = [('farmhouse_grand', 0, 0), ('oak_1', -4, 0), ('oak_2', 1, -5), ('birch_1', 9, -4), ('hay', 3, -2)] + [(n, x + .5, y + .5) for n, x, y in plants_] + cows
     P = {'ciudad': city(S), 'anuncio': advert(S, font),
          'ruina': tint(field(S, old + [('player_n_0', 4, 4)], 'highland'), '3b4a66', .22),
-         'vecina': tint(field(S, old + [('player_e_0', 3, 4.6), ('carmen_e_0', 4.7, 3, True)], 'highland'), '7a5a5a', .1),
+         'diario': diary(S),
          'gloria': sepia(field(S, good + [('francisco_s_0', 3.6, 3.6)], soil=beds)), 'partes': pieces(S, font),
          'meta': tint(field(S, old + [('player_s_0', 3.6, 3.6)], 'grass'), 'ffc070', .2),
-         'gloria_color': field(S, good + [('player_s_0', 3.6, 3.6), ('carmen_s_0', 2.4, 4.4)], soil=beds)}
+         'gloria_color': field(S, good + [('player_s_0', 3.6, 3.6)], soil=beds)}
     f = tint(P['gloria_color'], 'ffb060', .16); d = ImageDraw.Draw(f); r = random.Random(9)
     for _ in range(70):
         x, y = r.randrange(W), r.randrange(H); d.ellipse((x, y, x + 5, y + 5), fill=R['yellow'][3], outline=R['yellow'][0]); d.point((x + 2, y + 2), fill=R['yellow'][4])

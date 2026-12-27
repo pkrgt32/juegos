@@ -29,6 +29,9 @@ static func weather(id: String) -> void:
 	Game.weather.today = id
 	Events.weather_changed.emit(id)
 
+static func birds() -> void:
+	if not Game.birds.come(): Events.toast.emit("Siembra al menos %d semillas primero" % BirdSystem.MIN_SEEDS, "pajaro")
+
 static func ripen() -> int:
 	for t: Vector2i in Game.world.planted: Game.world.grow(t, 999)
 	var n := 0

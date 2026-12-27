@@ -87,7 +87,10 @@ def extra():
     save('conejo', seq((0, voice(.07, (1500, 1900, 1600), (((1700, 2000, 1700), 500, 1),), (0, 0), .25, .02, .01, .04)), (.12, voice(.06, (1600, 2000, 1500), (((1800, 2100, 1700), 500, 1),), (0, 0), .25, .02, .01, .04))), .35)
     save('caballo', voice(1.35, (620, 1080, 980, 800, 560, 330), (((1100, 1600, 1500, 1200, 900), 420, 1), ((2500, 2900, 2600, 2200), 520, .7)), (13, .6), .14, .03, .07, .35), .7)
     k = lambda f: (lambda x: np.sin(2 * np.pi * f * x) * np.exp(-x * 55) + rng.normal(0, .25, len(x)) * np.exp(-x * 160))(t(.09))
-    save('galope', seq((0, k(310)), (.09, k(260) * .8)), .4); rng = keep
+    save('galope', seq((0, k(310)), (.09, k(260) * .8)), .4)
+    caw = lambda f, d: voice(d, (f, f * 1.15, f * .8), (((1300, 1700, 1250), 380, 1), ((2700, 3000, 2600), 480, .9)), (95, .5), .3, .015, .01, d * .4)
+    save('cuervo', seq((0, caw(430, .24)), (.34, caw(410, .26))), .6)
+    rng = keep
 def engine():
     """Motor diésel en ralentí: golpes de cilindro regulares con cuerpo y traqueteo."""
     L = 2.; n = int(SR * L); out = np.zeros(n + SR); r = np.random.default_rng(3)

@@ -359,5 +359,10 @@ def furniture():
     for x, y in ((0, .45), (1.1, .45), (1.1, .05)): box(c, x, y, 0, .1, .1, 5, lambda a, b: W[1], lambda a, b: W[1], lambda a, b: W[1])
     c.ax, c.ay = 20, 21; out['bench'] = c.outline()
     c = C(28, 44, 14, 38); c.rect(13, 14, 2, 25, W[2]); c.rect(4, 18, 20, 2, W[3]); c.rect(8, 17, 12, 13, R['blue'][2]); c.rect(8, 17, 4, 13, R['blue'][3]); c.rect(3, 17, 5, 4, R['red'][2]); c.rect(20, 17, 5, 4, R['red'][1]); c.ball(14, 11, 5, 5, R['cream'], .1); c.p(12, 11, INK); c.p(15, 11, INK); c.rect(6, 7, 17, 2, R['straw'][2]); c.rect(10, 2, 9, 5, R['straw'][3]); c.rect(10, 6, 9, 1, R['red'][2])
-    out['scarecrow'] = c.outline().shadow(6, 3)
+    out['b_espantapajaros'] = c.outline().shadow(6, 3)
+    # atril con el diario abierto
+    c = C(30, 34, 15, 29); c.rect(13, 14, 4, 15, W[2]); c.rect(13, 14, 1, 15, W[3]); c.rect(9, 27, 12, 2, W[1]); c.rect(4, 13, 22, 3, W[3]); c.rect(4, 15, 22, 1, W[1])
+    c.rect(4, 5, 22, 9, R['red'][2]); c.rect(5, 4, 10, 9, R['cream'][4]); c.rect(15, 4, 10, 9, R['cream'][3]); c.rect(14, 4, 2, 9, R['cream'][1])
+    for y in (6, 8, 10): c.rect(7, y, 6, 1, R['bark'][2]); c.rect(17, y, 6, 1, R['bark'][2])
+    c.rect(21, 3, 2, 7, R['yellow'][3]); out['diary'] = c.outline().shadow(7, 3)
     return out

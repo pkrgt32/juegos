@@ -41,8 +41,8 @@ func _status(b: Dictionary, i: Dictionary) -> void:
 				rebuild(), true, "gota"))
 		"shelter":
 			content.add_child(UiKit.label("+%d de espacio · +%d%% de producción · la mitad de enfermedades" % [int(s["room"]), int(float(s["boost"]) * 100)], 27, UiKit.GREEN))
-	if i["kind"] in ["sprinkler", "glass", "workshop"]:
-		_text({"sprinkler": "Llega a %d casillas a cada lado." % int(s.get("range", 0)), "glass": "Entra caminando y trabaja la tierra como afuera.", "workshop": "Repara el tractor si está a %d casillas o menos." % int(s.get("range", 0))}[i["kind"]])
+	if i["kind"] in ["sprinkler", "scare", "glass", "workshop"]:
+		_text({"sprinkler": "Llega a %d casillas a cada lado." % int(s.get("range", 0)), "scare": "Cuida %d casillas a cada lado." % int(s.get("range", 0)), "glass": "Entra caminando y trabaja la tierra como afuera.", "workshop": "Repara el tractor si está a %d casillas o menos." % int(s.get("range", 0))}[i["kind"]])
 		return
 	var names: Array = near.map(func(c: int) -> String: return Game.herd.corral_name(c))
 	content.add_child(UiKit.inset(UiKit.label("Ayuda a: " + ", ".join(names) if not near.is_empty() else "Ningún corral está cerca. Muévelo a %d casillas o menos de uno." % int(s["range"]), 27, UiKit.GREEN if not near.is_empty() else UiKit.RED)))
@@ -196,6 +196,7 @@ func _gain(c: Dictionary) -> String:
 	match Game.builds.info(index)["kind"]:
 		"store": return "%d espacios" % int(c["slots"])
 		"feed": return "guarda %d y llega a %d casillas" % [int(c["feed"]), int(c["range"])]
+		"scare": return "cuida %d casillas a cada lado" % int(c["range"])
 		"water", "sprinkler": return "llega a %d casillas" % int(c["range"])
 	if c.has("lines"): return "hace %d a la vez y admite %d tandas" % [int(c["lines"]), int(c["queue"])]
 	if c.has("repair"): return "repara más rápido y llega a %d casillas" % int(c["range"])

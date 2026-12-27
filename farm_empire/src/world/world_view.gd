@@ -679,7 +679,7 @@ func show_build_ghost(type: String, r: Rect2i, fits: bool, reach := 0) -> void:
 	add_child(_ghost)
 	_ghost_floor(r, Color(0.6, 0.95, 0.4, 0.6) if fits else Color(0.9, 0.25, 0.2, 0.6))
 	var kind: String = Data.buildings[type]["kind"]
-	if kind == "sprinkler": _ghost_floor(r.grow(reach), Color(0.4, 0.7, 1.0, 0.35))
+	if kind in ["sprinkler", "scare"]: _ghost_floor(r.grow(reach), Color(0.4, 0.7, 1.0, 0.35) if kind == "sprinkler" else Color(1.0, 0.85, 0.3, 0.35))
 	var s := Art.sprite("b_" + type)
 	s.position = Iso.to_world(Vector2(r.position) + Vector2(r.size) * 0.5)
 	s.modulate.a = 0.7

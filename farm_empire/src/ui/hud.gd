@@ -266,12 +266,12 @@ func _show_building() -> void:
 	var kind: String = Data.buildings[type]["kind"]
 	var level := Game.builds.list[i]["level"] as int if i >= 0 else 1
 	var far := int(Data.buildings[type]["levels"][maxi(0, level - 1)].get("range", 0))
-	if kind == "sprinkler":
+	if kind in ["sprinkler", "scare"]:
 		var n := 0
 		var r := _build_rect().grow(far)
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x): n += int(Game.farm.tiles.has(Vector2i(x, y)))
-		text = "Regará lo azul: %d casillas aradas." % n
+		text = ("Regará lo azul: %d casillas aradas." if kind == "sprinkler" else "Cuidará lo amarillo: %d casillas aradas.") % n
 	elif kind == "glass": text = "Ponlo sobre tu tierra de cultivo, o ara dentro después."
 	elif kind != "workshop" and far > 0:
 		var n := Game.builds.reach(type, Game.builds.list[i]["level"] if i >= 0 else 1, _build_rect()).size()
@@ -384,7 +384,7 @@ func _process(_delta: float) -> void:
 		var b := talk_buttons[i]
 		b.visible = i < _near.size() and _build.is_empty()
 		if b.visible:
-			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "travel": "mapa", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave", "collect": "cosecha", "ride": "herradura", "dismount": "bajar", "repair": "martillo"}[_near[i]["kind"]]
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "travel": "mapa", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave", "collect": "cosecha", "ride": "herradura", "dismount": "bajar", "repair": "martillo", "story": "libro"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
 	var plot := ""
 	for n in _near:

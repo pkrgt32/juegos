@@ -766,6 +766,8 @@ func recoger() -> void:
 	await frames(3)
 
 func construir() -> void:
+	Game.builds.list.clear()
+	Game.builds._index()
 	Game.land.buy("p_vecina", 0)
 	Game.earn(20000)
 	for y in range(168, 186):
@@ -892,6 +894,8 @@ func construir() -> void:
 func at_screen(t: Vector2) -> Vector2: return main.world.get_viewport().get_canvas_transform() * main.world.view.to_global(Iso.to_world(t))
 
 func maquinas() -> void:
+	Game.builds.list.clear()
+	Game.builds._index()
 	Game.land.buy("p_vecina", 0)
 	Game.earn(60000)
 	Game.inventory.add("madera", 800)
@@ -996,6 +1000,8 @@ func maquinas() -> void:
 	await shot("aspersor")
 
 func industria() -> void:
+	Game.builds.list.clear()
+	Game.builds._index()
 	Game.land.buy("p_vecina", 0)
 	Game.earn(60000)
 	Game.inventory.add("madera", 900)
@@ -1265,6 +1271,8 @@ func pc() -> void:
 	await shot("portada")
 
 func historia() -> void:
+	Game.builds.list.clear()
+	Game.builds._index()
 	for i in Data.story["intro"].size():
 		await tap(Vector2(640, 260))
 		await frames(3)
@@ -1302,10 +1310,13 @@ func historia() -> void:
 	ok(Game.story.house == 1 and Game.story.chapter == 1, "casa reparada")
 	await secs(0.5)
 	await shot("casa")
-	await teleport(Vector2(131.5, 157.5))
-	main.hud._do({"kind": "npc", "id": "carmen"})
-	await frames(9)
-	await shot("carmen")
+	await teleport(Vector2(132.5, 158.7))
+	await shot("entrada")
+	ok(main.hud._near.any(func(n: Dictionary) -> bool: return n["kind"] == "story"), "el diario se puede leer")
+	ok(main.world.visit(Iso.center(Vector2i(132, 157)) - Vector2(0, 14)), "tocar el diario")
+	await secs(2.0)
+	ok(main.panel() is StoryPanel, "se abre el diario")
+	await shot("diario")
 	main.panel().close()
 	await frames(4)
 	# pisos
@@ -1359,3 +1370,49 @@ func historia() -> void:
 	await frames(9)
 	await shot("libro_final")
 	main.panel().close()
+
+## Pájaros que bajan a comer semillas, y el espantapájaros que se mueve y los espanta.
+func pajaros() -> void:
+	Game.weather.today = "sol"
+	Game.earn(2000)
+	for y in 5:
+		for x in 5:
+			var t := Vector2i(136 + x, 160 + y)
+			if Game.world.object_at(t) != "": Game.world.remove_object(t)
+			Game.farm.till(t)
+			Game.farm.plant(t, "trigo")
+	await teleport(Vector2(139.5, 158.2))
+	ok(Game.birds.come() and Game.birds.flock.size() > 3, "llega la parvada")
+	await secs(0.5)
+	await shot("llegan")
+	await secs(1.6)
+	await shot("comiendo")
+	var seeds := func() -> int: return Game.farm.tiles.keys().filter(Game.birds.is_seed).size()
+	var had: int = seeds.call()
+	DevTools.skip(1)
+	await secs(1.5)
+	ok(seeds.call() < had, "se comieron semillas: %d de %d" % [had - seeds.call(), had])
+	await shot("comieron")
+	for k in 6:
+		if not Game.birds.flock.is_empty(): await teleport(Vector2(Game.birds.flock.values()[0]) + Vector2(0.5, 1.2))
+	await secs(0.3)
+	ok(Game.birds.flock.is_empty(), "al acercarte se van")
+	await shot("se_van")
+	# tocar el espantapájaros y moverlo al campo
+	await teleport(Vector2(144.5, 158.5))
+	ok(main.world.visit(Iso.center(Vector2i(146, 157)) - Vector2(0, 12)), "tocar el espantapájaros")
+	await secs(2.0)
+	ok(main.panel() is BuildingPanel, "se abre su menú")
+	await shot("menu")
+	await press("Mover")
+	await frames(8)
+	main.hud._build["center"] = Vector2i(141, 162)
+	main.hud._show_build()
+	await frames(3)
+	await shot("moviendo")
+	await press("Poner aquí")
+	await frames(8)
+	ok(Game.builds.has(Vector2i(141, 162)) and not Game.builds.has(Vector2i(146, 157)), "movido")
+	ok(Game.birds.come() and Game.birds.flock.is_empty(), "ya no bajan")
+	await secs(0.8)
+	await shot("espantados")

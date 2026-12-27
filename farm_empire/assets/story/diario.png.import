@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ct3p5vdq8qj1f"
-path="res://.godot/imported/vecina.png-2c7df23d561997f58e3ed2b5c80bd81c.ctex"
+uid="uid://t77ovo0grhed"
+path="res://.godot/imported/diario.png-46381191ef95d84c545bdefb4708e776.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/story/vecina.png"
-dest_files=["res://.godot/imported/vecina.png-2c7df23d561997f58e3ed2b5c80bd81c.ctex"]
+source_file="res://assets/story/diario.png"
+dest_files=["res://.godot/imported/diario.png-46381191ef95d84c545bdefb4708e776.ctex"]
 
 [params]
 

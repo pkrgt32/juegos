@@ -1,7 +1,7 @@
 extends Node
 ## Sonido: efectos con voces reutilizadas y ambiente según hora y clima.
 
-const NAMES: Array[String] = ["paso", "azada", "agua", "siembra", "cosecha", "golpe", "caida", "moneda", "clic", "error", "logro", "gallina", "oveja", "cerdo", "vaca", "pato", "cabra", "conejo", "caballo", "galope"]
+const NAMES: Array[String] = ["paso", "azada", "agua", "siembra", "cosecha", "golpe", "caida", "moneda", "clic", "error", "logro", "gallina", "oveja", "cerdo", "vaca", "pato", "cabra", "conejo", "caballo", "galope", "cuervo"]
 const LOOPS: Array[String] = ["musica", "dia", "noche", "lluvia", "motor"]
 
 var _streams := {}

@@ -23,6 +23,10 @@
     {"money": 300, "madera": 5, "range": 2},
     {"money": 500, "madera": 10, "range": 3},
     {"money": 1100, "madera": 20, "range": 5}]},
+  "espantapajaros": {"name": "Espantapájaros", "size": 1, "hours": 1, "kind": "scare", "desc": "Los pájaros no bajan a comerse las semillas que tiene cerca. Muévelo adonde siembres.", "levels": [
+    {"money": 60, "madera": 8, "range": 5},
+    {"money": 150, "madera": 15, "range": 8},
+    {"money": 350, "madera": 25, "range": 12}]},
   "invernadero": {"name": "Invernadero", "size": 6, "hours": 24, "kind": "glass", "desc": "Se cultiva por dentro y ahí todas las plantas crecen en cualquier estación.", "levels": [
     {"money": 2600, "madera": 120}]},
   "taller": {"name": "Taller", "size": 3, "hours": 16, "kind": "workshop", "desc": "Estaciona el tractor cerca y se repara solo.", "levels": [

@@ -9,6 +9,7 @@ const SOILS := [[0, "Seca"], [4, "Húmeda"], [8, "Recién regada"]]
 const GUIDE := [
 	["libro", "La historia", "Don Francisco tuvo aquí el mejor rancho. Repara la casa, recupera sus 9 tierras y hazte multimillonario. Al comprar una se abren las que la tocan; cada una ayuda en algo."],
 	["azadon", "Cultivar", "Ara, siembra, riega y cosecha. Mira la estación en la semilla. Dentro del invernadero siempre es temporada y el aspersor riega solo."],
+	["pajaro", "Pájaros", "A veces bajan a comerse las semillas recién sembradas. Acércate para espantarlos, o pon un espantapájaros: tócalo para moverlo o mejorarlo."],
 	["kit_corral", "Animales", "Un tipo y un macho por corral. Con cosechas, compañía, refugio y caricias están felices y producen más. Los caballos se montan."],
 	["moneda", "Vender", "Al pueblo se va por el letrero de la carretera o con el botón del mapa. Vende ahí o cumple pedidos con la libreta. Vender mucho de lo mismo baja su precio por unos días."],
 	["construir", "Construir", "El botón de la casa. El granero guarda todo; molino, lechería, fábrica e hilandería convierten tus cosechas en productos más caros."],

@@ -29,6 +29,9 @@ signal story_changed
 signal story_ending
 ## Un edificio que produce avanzó, terminó algo o se vació.
 signal factory_changed(index: int)
+## Pájaros: cambió la parvada, o un espantapájaros no la dejó bajar.
+signal birds_changed
+signal birds_repelled(tile: Vector2i)
 signal machine_worked(tile: Vector2i)
 signal inventory_changed
 signal money_changed(money: int)

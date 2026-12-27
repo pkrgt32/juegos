@@ -2,6 +2,7 @@
   "seed": 20417, "world_size": 320, "chunk_size": 16,
   "day_seconds": 360, "start_hour": 7, "days_per_season": 7, "wake_hour": 6,
   "start_money": 300, "player_start": [138.5, 159.5],
+  "start_builds": [["espantapajaros", 146, 157]],
   "start_items": {"semilla_trigo": 12, "semilla_zanahoria": 10, "fertilizante": 3},
   "autosave_seconds": 60, "inventory_slots": 24, "stack": 99, "tree_regrow_days": 14,
   "season_names": ["Primavera", "Verano", "Otoño", "Invierno"],

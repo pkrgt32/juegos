@@ -52,6 +52,9 @@ func _ready() -> void:
 	_update_tractor()
 	Events.item_popup.connect(_popup)
 	Events.herd_changed.connect(_update_herd)
+	Events.birds_changed.connect(_update_pests)
+	Events.birds_repelled.connect(_on_repelled)
+	_update_pests()
 	# Al mover un corral o cambiar de corral, los animales aparecen en su nuevo sitio.
 	Events.corral_changed.connect(func(_r: Rect2i) -> void:
 		_visit = {}
@@ -111,12 +114,42 @@ func _process(delta: float) -> void:
 		_npc_wait = 0.5
 		_update_npcs()
 		_update_herd()
-	if Game.pause_count == 0: _voice_wait -= delta
+	if Game.pause_count == 0:
+		_voice_wait -= delta
+		Game.birds.scare(player.tpos)
 	if _voice_wait <= 0.0: _voice_wait = _animal_voice()
 	_critter_wait -= delta
 	if _critter_wait <= 0.0:
 		_critter_wait = randf_range(3.0, 7.0)
 		_spawn_critter()
+
+var pests: Dictionary[int, PestBird] = {}
+
+## Los pájaros comilones siguen a la parvada de Game.birds.
+func _update_pests() -> void:
+	var landed := false
+	for id: int in pests.keys():
+		if Game.birds.flock.has(id): continue
+		pests[id].leave(player.position)
+		pests.erase(id)
+	for id: int in Game.birds.flock:
+		if not pests.has(id):
+			pests[id] = _new_pest()
+			landed = true
+		pests[id].land_on(Game.birds.flock[id])
+	if landed: Sfx.play("cuervo")
+
+func _new_pest() -> PestBird:
+	var p := PestBird.new()
+	view.entities.add_child(p)
+	return p
+
+func _on_repelled(t: Vector2i) -> void:
+	Sfx.play("cuervo")
+	for i in 4:
+		var p := _new_pest()
+		p.shy = true
+		p.land_on(t + Vector2i(i % 2, i / 2))
 
 func _update_light() -> void:
 	var h := Game.clock.day_fraction() * 24.0
@@ -197,7 +230,7 @@ func _spawn_critter() -> void:
 	c.add_to_group("critter")
 	view.entities.add_child(c)
 
-const ACTION_NAMES := {"sleep": "Dormir", "refill": "Llenar regadera"}
+const ACTION_NAMES := {"sleep": "Dormir", "refill": "Llenar regadera", "story": "Leer el diario"}
 
 ## Con qué se puede interactuar aquí, del más cercano al más lejano: [{kind, id, name, d}].
 ## Un vecino y su edificio son lo mismo, así que ninguno tapa al otro.
@@ -230,7 +263,7 @@ func interactables() -> Array[Dictionary]:
 				var bi := Game.builds.tile_at[t]
 				var ready := Factory.ready_count(Game.builds.list[bi])
 				if ready > 0: _offer(found, "collect", str(bi), "Recoger %d productos" % ready, d - 0.01)
-				_offer(found, "build", str(bi), "Entrar: " + str(Game.builds.info(Game.builds.tile_at[t])["name"]), d)
+				_offer(found, "build", str(bi), ("Mover o mejorar: " if Game.builds.info(bi)["kind"] == "scare" else "Entrar: ") + str(Game.builds.info(bi)["name"]), d)
 			elif Game.builds.glass_at.has(t) and t == Game.builds.glass_door(Game.builds.glass_at[t]): _offer(found, "build", str(Game.builds.glass_at[t]), "Ver: Invernadero", d)
 			elif Game.world.structure_at.has(t):
 				var w := structure_action(Game.world.structure_at[t])
@@ -294,7 +327,7 @@ func visit(at: Vector2) -> bool:
 		var d := at.distance_to(n.position + Vector2(0, -15))
 		if not n.is_available() or d >= 17.0: continue
 		var info: Dictionary = Data.npcs[id]
-		if not (info.has("buys") or info.has("land") or info.has("auction") or info.has("story")): d += 12.0
+		if not (info.has("buys") or info.has("land") or info.has("auction")): d += 12.0
 		if d < best:
 			best = d
 			who = id

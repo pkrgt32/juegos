@@ -13,7 +13,6 @@ LOOKS = {
     'nadia': dict(skin='skin2', hair='hair', shirt='water', pants='cream', hatk='bun', long=True),
     'ulises': dict(skin='skin', hair='hair', shirt='stone', pants='bark', hatk=None, apron='bark', beard=True),
     'gaspar': dict(skin='skin', hair='white', shirt='purple', pants='stone', hat='red', hatk='cap', beard=True),
-    'carmen': dict(skin='skin2', hair='stone', shirt='purple', pants='blue', hatk='bun', skirt=True, long=True, apron='cream'),
     'jacinto': dict(skin='skin2', hair='hair', shirt='white', pants='blue', hat='straw', hatk='wide', beard=True),
     'olga': dict(skin='skin', hair='orange', shirt='water', pants='pink', hatk='bun', skirt=True, long=True, apron='white'),
     'francisco': dict(skin='skin2', hair='white', shirt='cream', pants='bark', hat='straw', hatk='wide', beard=True),
@@ -101,6 +100,13 @@ def bird(f):
     c = C(12, 12, 6, 10); c.ball(6, 7, 3.2, 2.6, R['blue'], .1); c.ball(8, 5, 2, 2, R['blue'], .15); c.p(9, 4, INK); c.p(10, 5, R['yellow'][2]); c.p(2, 6, R['blue'][1]); c.p(6, 8, R['cream'][4])
     if f: c.rect(3, 2, 3, 4, R['blue'][3])
     else: c.rect(4, 6, 3, 2, R['blue'][1]); c.p(6, 10, R['orange'][2])
+    return c.outline()
+def crow(f):
+    """Pájaro comilón: 0 parado, 1 alas arriba, 2 picando el suelo."""
+    c = C(18, 16, 8, 14); K = [rgb('15131f'), rgb('262338'), rgb('3a3654'), rgb('57527a'), rgb('7d78a3')]; hy = 11 if f == 2 else 5; hx = 13
+    c.ball(8, 9, 4.6, 3.2, K, .1); c.ball(hx, hy, 2.6, 2.5, K, .12); c.rect(1, 8 if f == 2 else 9, 4, 2, K[1]); c.rect(hx + 2, hy + (1 if f == 2 else 0), 2, 1, R['yellow'][2]); c.p(hx + 1, hy - 1, R['white'][4])
+    if f == 1: c.rect(4, 1, 5, 6, K[3]); c.rect(4, 1, 2, 4, K[2])
+    else: c.rect(5, 7, 5, 3, K[1]); c.p(7, 13, R['orange'][2]); c.p(9, 13, R['orange'][2])
     return c.outline()
 def butterfly(f):
     c = C(10, 9, 5, 8); w = 3 if f == 0 else 1

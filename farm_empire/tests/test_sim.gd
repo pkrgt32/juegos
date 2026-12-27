@@ -16,10 +16,101 @@ func _ready() -> void:
 		if m["name"].begins_with("test_"):
 			Game.new_game()
 			Game.running = false
+			no_builds()
 			call(m["name"])
 	for s: String in ["", ".bak", ".tmp"]: DirAccess.remove_absolute(Game.save_path + s)
 	print("PRUEBAS: %d comprobaciones, %d fallas" % [checks, fails])
 	get_tree().quit(1 if fails > 0 else 0)
+
+## Sin el espantapájaros del principio: las pruebas de edificios cuentan desde cero.
+func no_builds() -> void:
+	Game.builds.list.clear()
+	Game.builds._index()
+
+func sown(n: int, at := Vector2i(136, 159)) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in n:
+		for x in n:
+			var t := at + Vector2i(x, y)
+			Game.world.removed[t] = 0
+			if Game.farm.till(t) and Game.farm.plant(t, "trigo"): out.append(t)
+	return out
+
+func test_birds() -> void:
+	var b := Game.birds
+	Game.weather.today = "sol"
+	ok(not b.come(), "sin semillas no hay pájaros")
+	var f := sown(5)
+	ok(f.size() == 25 and b.come() and b.flock.size() == 4, "llega la parvada: %d" % b.flock.size())
+	var at: Array = b.flock.values()
+	ok(at.all(func(t: Vector2i) -> bool: return b.is_seed(t)), "caen sobre semillas")
+	b._eat()
+	ok(at.all(func(t: Vector2i) -> bool: return Game.farm.get_tile(t).crop == "") and f.filter(b.is_seed).size() == 21, "se comen la semilla, no el arado")
+	ok(b.flock.size() == 4 and b.flock.values().all(b.is_seed), "saltan a la siguiente")
+	b.scare(Vector2(100, 100))
+	ok(b.flock.size() == 4, "lejos no se asustan")
+	for k in 5:
+		if not b.flock.is_empty(): b.scare(Vector2(b.flock.values()[0]))
+	ok(b.flock.is_empty(), "al acercarse se van")
+	b._eat()
+	ok(f.filter(b.is_seed).size() == 21, "espantados ya no comen")
+	ok(b.come(), "vuelven")
+	for k in 4: b._eat()
+	ok(b.flock.is_empty() and f.filter(b.is_seed).size() == 12, "se van solos: quedan %d" % f.filter(b.is_seed).size())
+	for t in f: Game.farm.tiles[t].plant("trigo")
+	# un espantapájaros en medio del campo, entre lo sembrado
+	Game.earn(5000)
+	Game.inventory.add("madera", 60)
+	Game.farm.remove_crop(f[12])
+	ok(b.come() and not b.flock.is_empty(), "parvada antes del espantapájaros")
+	ok(Game.builds.place("espantapajaros", f[12]), "se pone entre los cultivos: " + Game.builds.why_not_place("espantapajaros", f[12]))
+	ok(not b.flock.is_empty(), "en obra todavía no asusta")
+	Game.builds.on_hour(0)
+	ok(b.flock.is_empty() and b.guarded(f[0]) and b.guarded(f[24]), "terminado los espanta")
+	var repelled := [0]
+	var heard := func(_t: Vector2i) -> void: repelled[0] += 1
+	Events.birds_repelled.connect(heard)
+	ok(b.come() and b.flock.is_empty() and repelled[0] == 1, "con todo cuidado no bajan")
+	Events.birds_repelled.disconnect(heard)
+	var far := sown(3, Vector2i(136, 172)) if Game.land.buy("p_vecina", 0) else ([] as Array[Vector2i])
+	ok(far.size() > 5 and b.come() and b.flock.values().all(func(t: Vector2i) -> bool: return t in far), "comen lo que nadie cuida")
+	# moverlo cuida el otro campo
+	Game.farm.remove_crop(far[4])
+	ok(Game.builds.move(0, far[4]) and b.flock.is_empty() and b.guarded(far[0]) and not b.guarded(f[0]), "moverlo cambia lo que cuida")
+	var before := Game.builds.list.size()
+	Game.running = true
+	ok(b.come() and not b.flock.is_empty() and Game.save_game(), "guardar con pájaros")
+	var birds := b.flock.duplicate()
+	b.flock.clear()
+	ok(Game.load_game() and b.flock == birds and Game.builds.list.size() == before, "cargar con pájaros")
+	for t in f + far:
+		if Game.farm.tiles.has(t): Game.farm.tiles[t].growth = 0.5
+	b.flock.clear()
+	ok(not b.come(), "lo crecido no les interesa")
+
+func test_birds_by_hour() -> void:
+	var f := sown(6)
+	hours(23)
+	ok(f.all(Game.birds.is_seed), "el primer día no llegan")
+	var came := 0
+	for k in 24 * 6:
+		for t in f: Game.farm.tiles[t].plant("trigo")
+		hours(1)
+		if not Game.birds.flock.is_empty(): ok(Game.birds.can_fly() or Game.weather.is_raining(), "solo de día")
+		came += int(not Game.birds.flock.is_empty())
+	ok(came > 2 and came < 24, "llegan de vez en cuando: %d horas en 6 días" % came)
+
+func test_first_scarecrow() -> void:
+	Game.builds.new_game()
+	ok(Game.builds.of_kind("scare").size() == 1 and Game.builds.has(Vector2i(146, 157)), "el rancho trae su espantapájaros")
+	ok(Game.builds.move(0, Vector2i(140, 161)) and not Game.builds.has(Vector2i(146, 157)), "se puede mover")
+	var d := Game.builds.to_save()
+	Game.builds.from_save(d)
+	ok(Game.builds.list.size() == 1, "no se duplica al cargar")
+	d.erase("first")
+	d["list"] = []
+	Game.builds.from_save(d)
+	ok(Game.builds.list.size() == 1, "una partida de antes recibe el suyo")
 
 func free_tile() -> Vector2i:
 	var r := Game.land.rect("p_hogar")
@@ -1168,7 +1259,7 @@ func test_build_help() -> void:
 	Game.save_game()
 	var before := var_to_str(b.to_save())
 	Game.new_game()
-	ok(b.list.is_empty() and b.fences.is_empty(), "partida nueva sin edificios")
+	ok(b.list.size() == 1 and b.of_kind("scare").size() == 1 and b.fences.is_empty(), "partida nueva: solo el espantapájaros")
 	ok(Game.load_game() and var_to_str(b.to_save()) == before and Game.herd.capacity(0) == 18, "se guardan los edificios")
 	Game.running = false
 	b.remove(0)
