@@ -30,7 +30,7 @@ static func find(from: Vector2, to: Vector2, reach: float) -> Array[Vector2]:
 		for d in STEPS:
 			var q := c + d
 			var g := cost[c] + 1
-			if g >= cost.get(q, 1 << 30) or Game.world.is_solid(q): continue
+			if g >= cost.get(q, 1 << 30) or Game.world.is_solid(q) or Game.builds.glass_wall(c, q): continue
 			cost[q] = g
 			came[q] = c
 			buckets.get_or_add(maxi(f, g + _guess(q, to)), []).append(q)
@@ -42,7 +42,11 @@ static func _guess(c: Vector2i, to: Vector2) -> int: return int(absf(c.x + 0.5 -
 static func _clear(a: Vector2, b: Vector2) -> bool:
 	var n := ceili(a.distance_to(b) / 0.3)
 	for i in range(1, n + 1):
-		if Actor.blocked(a.lerp(b, float(i) / n)): return false
+		var from := a.lerp(b, float(i - 1) / n)
+		var to := a.lerp(b, float(i) / n)
+		if Actor.blocked(to): return false
+		var side := Vector2i(Iso.cell(to).x, Iso.cell(from).y)
+		if Game.builds.glass_wall(Iso.cell(from), side) or Game.builds.glass_wall(side, Iso.cell(to)): return false
 	return true
 
 static func _trace(came: Dictionary[Vector2i, Vector2i], c: Vector2i) -> Array[Vector2]:

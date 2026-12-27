@@ -27,6 +27,7 @@ var _tool: Sprite2D
 var _last_msg := ""
 var _msg_cool := 0.0
 var _region := ""
+var _rig: TractorView
 
 func _ready() -> void:
 	setup("player", Game.player_tile)
@@ -34,8 +35,26 @@ func _ready() -> void:
 	_tool = Sprite2D.new()
 	add_child(_tool)
 	Events.tool_changed.connect(func(_id: String) -> void: cancel())
+	_rig = TractorView.new()
+	add_child(_rig)
+	Events.machine_changed.connect(_board)
+	_board()
 	pose(0)
 	_hold_tool()
+
+func _board() -> void:
+	var on := Game.machines.driving
+	cancel()
+	_rig.visible = on
+	body.visible = not on
+	_shown = ""
+	pose(0)
+
+func pose(frame: int) -> void:
+	if _rig != null and Game.machines.driving: _rig.show_state(facing, true, frame)
+	else: super(frame)
+
+func speed() -> float: return Game.machines.speed() if Game.machines.driving else SPEED
 
 ## Al empezar a apretar se decide si el trazo pone o quita.
 func _set_holding(v: bool) -> void:
@@ -67,7 +86,7 @@ func target() -> Vector2i:
 		if can_work(t) and Game.tools.tool_for(t) == Game.tools.equipped: return t
 	return front
 
-func can_work(t: Vector2i) -> bool: return _cursor_color(t) >= 2
+func can_work(t: Vector2i) -> bool: return not Game.machines.driving and _cursor_color(t) >= 2
 
 func _process(delta: float) -> void:
 	_msg_cool -= delta
@@ -80,16 +99,17 @@ func _process(delta: float) -> void:
 		if d != Vector2.ZERO:
 			cancel()
 			steered.emit()
-			walk(d, SPEED, delta, true)
+			walk(d, speed(), delta, true)
 			_sync()
 		elif not queue.is_empty(): _work_queue(delta)
 		elif walk_goal != Vector2.INF:
 			if walk_goal.distance_to(tpos) < goal_reach or not _walk_to(walk_goal, goal_reach, delta): cancel()
 		else: pose(0)
-		if holding and queue.is_empty(): use_tool()
+		if holding and queue.is_empty() and not Game.machines.driving: use_tool()
 	if _busy <= 0.0: _hold_tool()
 	var t := Iso.cell(walk_goal) if walk_goal != Vector2.INF else target()
 	view.show_cursor(t, _cursor_color(t))
+	view.cursor.visible = not Game.machines.driving
 
 func _work_queue(delta: float) -> void:
 	var t := queue[0]
@@ -114,10 +134,10 @@ func _walk_to(goal: Vector2, reach: float, delta: float) -> bool:
 	if _path.is_empty(): return false
 	var p := _path[0]
 	var before := p.distance_to(tpos)
-	if before < maxf(0.12, SPEED * 0.75 * delta):
+	if before < maxf(0.12, speed() * 0.75 * delta):
 		_path.pop_front()
 		return not _path.is_empty() or goal.distance_to(tpos) <= reach + 0.3
-	walk(((Iso.to_world(p) - position) * Vector2(1, 2)).normalized(), SPEED, delta, true)
+	walk(((Iso.to_world(p) - position) * Vector2(1, 2)).normalized(), speed(), delta, true)
 	_sync()
 	_stuck = _stuck + delta if before - p.distance_to(tpos) < delta * 0.8 else 0.0
 	return _stuck < 0.5
@@ -130,8 +150,10 @@ func _face(t: Vector2i) -> void:
 	Game.player_facing = facing
 
 func _sync() -> void:
+	var from := Game.player_tile
 	Game.player_tile = tpos
 	Game.player_facing = facing
+	if Game.machines.driving: Game.machines.moved(from, tpos)
 	var t := Iso.cell(tpos)
 	Game.world.discover(t)
 	var id := Game.world.region_at(t)
@@ -139,11 +161,15 @@ func _sync() -> void:
 		_region = id
 		Events.region_entered.emit(id)
 
-func stepped() -> void: Sfx.play("paso")
+func stepped() -> void:
+	if not Game.machines.driving: Sfx.play("paso")
 
 ## Tocar una casilla la trabaja, caminando hasta ella si hace falta. Tocar otro lugar camina hacia allá.
 func tap(world_pos: Vector2) -> void:
 	var tp := Iso.to_tile(world_pos)
+	if Game.machines.driving:
+		go_to(tp, 0.4)
+		return
 	_painted = tp
 	if queue.is_empty(): Game.tools.begin_stroke(Iso.cell(tp))
 	var t := _snap(tp)
@@ -171,6 +197,7 @@ func paint(world_pos: Vector2) -> void:
 	var to := Iso.to_tile(world_pos)
 	var from := _painted if _painted != Vector2.INF else to
 	_painted = to
+	if Game.machines.driving: return
 	for i in range(1, ceili(from.distance_to(to) * 3.0) + 1): _paint_tile(Iso.cell(from.move_toward(to, i / 3.0)))
 
 static func _is_tree(id: String) -> bool:
@@ -224,7 +251,7 @@ func _say(msg: String) -> void:
 func _hold_tool() -> void:
 	var side := -1.0 if facing >= 5 else 1.0
 	_tool.texture = Art.icon(Game.tools.equipped)
-	_tool.visible = Game.tools.equipped != "mano"
+	_tool.visible = Game.tools.equipped != "mano" and not Game.machines.driving
 	_tool.flip_h = side < 0
 	_tool.position = Vector2(8 * side, -12)
 	_tool.rotation = side * 0.15

@@ -152,5 +152,21 @@
   "deed": "plant_tree",
   "n": 5,
   "money": 250
+ },
+ {
+  "text": "Compra el tractor con Ulises, en la Herrería",
+  "at": [
+   126,
+   65
+  ],
+  "deed": "buy_machine",
+  "n": 1,
+  "money": 300
+ },
+ {
+  "text": "Trabaja 60 casillas con el tractor",
+  "deed": "machine",
+  "n": 60,
+  "money": 400
  }
 ]

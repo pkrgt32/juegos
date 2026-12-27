@@ -21,6 +21,7 @@ var genes: Dictionary
 var coats: Array
 var deals: Dictionary
 var buildings: Dictionary
+var machines: Dictionary
 
 func _init() -> void:
 	config = _load("config")
@@ -42,6 +43,7 @@ func _init() -> void:
 	quests = _load("quests")
 	deals = _load("deals")
 	buildings = _load("buildings")
+	machines = _load("machines")
 	animals = _load("animals")
 	genes = animals["_genes"]
 	coats = animals["_coats"]

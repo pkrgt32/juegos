@@ -86,6 +86,8 @@ func _build_controls() -> void:
 	stick = Joystick.new()
 	_root.add_child(stick)
 	use_button = _touch("azadon", 150.0)
+	use_button.pressed.connect(_toggle_work)
+	Events.machine_changed.connect(_refresh)
 	for i in 3:
 		var b := _touch("hablar", 100.0)
 		b.highlighted = true
@@ -230,11 +232,21 @@ func _show_building() -> void:
 	var no := Game.builds.why_not_place(type, _build["center"], i)
 	_build_ok.disabled = no != ""
 	var text := "Arrastra el edificio adonde lo quieras."
-	if Data.buildings[type]["levels"][0].has("range"):
+	var kind: String = Data.buildings[type]["kind"]
+	var level := Game.builds.list[i]["level"] as int if i >= 0 else 1
+	var far := int(Data.buildings[type]["levels"][maxi(0, level - 1)].get("range", 0))
+	if kind == "sprinkler":
+		var n := 0
+		var r := _build_rect().grow(far)
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x): n += int(Game.farm.tiles.has(Vector2i(x, y)))
+		text = "Regará lo azul: %d casillas aradas." % n
+	elif kind == "glass": text = "Ponlo sobre tu tierra de cultivo, o ara dentro después."
+	elif kind != "workshop" and far > 0:
 		var n := Game.builds.reach(type, Game.builds.list[i]["level"] if i >= 0 else 1, _build_rect()).size()
 		text = "Aquí no alcanza a ningún corral que le sirva: acércalo a uno." if n == 0 else "Aquí ayuda a %d %s." % [n, "corral" if n == 1 else "corrales"]
 	_build_text.text = no if no != "" else text
-	world.view.show_build_ghost(type, _build_rect(), no == "")
+	world.view.show_build_ghost(type, _build_rect(), no == "", far)
 
 ## La puerta pasa al centro del siguiente lado.
 func _turn_gate() -> void:
@@ -327,11 +339,15 @@ func _process(_delta: float) -> void:
 	_date.text = "%s\n%s %d · Año %d" % [Game.weather.display_name() + (": riega sola" if Game.weather.is_raining() else ""), Game.clock.season_name(), Game.clock.day_of_season(), Game.clock.year()]
 	_speed.caption = "x%d" % Game.clock.speed
 	_near = world.interactables()
+	var driving := Game.machines.driving
+	_bar.visible = _build.is_empty() and (not driving or Game.machines.hitched == "sembradora")
+	use_button.visible = _build.is_empty() and not (driving and Game.machines.hitched in ["", "remolque"])
+	use_button.highlighted = driving and Game.machines.working
 	for i in 3:
 		var b := talk_buttons[i]
 		b.visible = i < _near.size() and _build.is_empty()
 		if b.visible:
-			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta"}[_near[i]["kind"]]
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
 	var plot := ""
 	for n in _near:
@@ -339,7 +355,7 @@ func _process(_delta: float) -> void:
 	world.view.show_plot(plot)
 	_arrow.queue_redraw()
 	if _needs_dirty: _refresh_needs()
-	var text := Game.farm.describe(world.player.target())
+	var text := _machine_text() if driving else Game.farm.describe(world.player.target())
 	if not _near.is_empty() and (text == "" or plot != ""): text = "\n".join(_near.map(func(n: Dictionary) -> String: return n["name"]))
 	_info.text = text
 	_info_box.visible = text != ""
@@ -353,6 +369,9 @@ func _refresh() -> void:
 	use_button.icon_id = id
 	use_button.caption = "%d/%d" % [Game.tools.can_water, Game.tools.can_capacity()] if id == "regadera" else "x%d" % Game.inventory.count(id) if Data.items.has(id) else ""
 	# La libreta se ilumina cuando ya llevas algo que te pidieron.
+	if Game.machines.driving:
+		use_button.icon_id = Game.machines.hitched if Game.machines.hitched != "" else "volante"
+		use_button.caption = ""
 	var book: TouchButton = _root.get_node("btn_deals")
 	book.caption = str(Game.deals.active.size()) if not Game.deals.active.is_empty() else ""
 	book.highlighted = Game.deals.ready_for() > 0
@@ -365,6 +384,23 @@ func _refresh() -> void:
 		b.icon_id = bar[i]
 		b.highlighted = bar[i] != "" and bar[i] == id
 		b.caption = str(Game.inventory.count(bar[i])) if Data.items.has(bar[i]) else str(Game.tools.can_water) if bar[i] == "regadera" else ""
+
+func _toggle_work() -> void:
+	var m := Game.machines
+	if not m.driving: return
+	m.working = not m.working
+	if m.working: m.work(m.tile(), Actor.DIR_TILE[m.facing])
+
+func _machine_text() -> String:
+	var m := Game.machines
+	var s := "Diésel %d%%  Estado %d%%" % [int(m.fuel), int((1.0 - m.wear) * 100)]
+	match m.hitched:
+		"": s += "\nSin implemento: toca la llave para enganchar uno"
+		"remolque": s += "\nRemolque: %d espacios más" % m.extra_slots()
+		"pipa": s += "\nAgua: %d de %d" % [m.water, m.water_max()]
+		"sembradora": s += "\nSemilla: " + (Data.item_name(m.seed_id()) if m.seed_id() != "" else "no llevas")
+	if not m.hitched in ["", "remolque"]: s += "\n" + (("%s trabajando: avanza sobre el campo" if m.working else "%s levantado: toca el botón grande para bajarlo") % m.info(m.hitched)["name"])
+	return s
 
 func _refresh_needs() -> void:
 	_needs_dirty = false
@@ -420,7 +456,11 @@ func interact(i := 0) -> void:
 	if i < _near.size(): _do(_near[i])
 
 func _do(what: Dictionary) -> void:
-	if what["kind"] == "refill":
+	if what["kind"] in ["drive", "drive_off"]:
+		world.drive(what["kind"] == "drive")
+		Sfx.play("golpe")
+		_refresh()
+	elif what["kind"] == "refill":
 		if not Game.tools.refill(): toast("La regadera está llena", "")
 	elif what["kind"] == "gate":
 		Game.builds.toggle_gate(str_to_var(what["id"]))

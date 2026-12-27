@@ -9,7 +9,7 @@ func new_game() -> void:
 	for id: String in Data.config["start_items"]: add(id, int(Data.config["start_items"][id]))
 
 func capacity() -> int:
-	return int(Data.config["inventory_slots"]) + int(Data.tools["carretilla"]["capacity"][Game.tools.level("carretilla") - 1])
+	return int(Data.config["inventory_slots"]) + int(Data.tools["carretilla"]["capacity"][Game.tools.level("carretilla") - 1]) + Game.machines.extra_slots()
 
 ## Añade lo que quepa y devuelve lo que sobró.
 func add(id: String, n: int, q := 0) -> int:

@@ -115,7 +115,7 @@ func is_owned(t: Vector2i) -> bool:
 ## El jugador puede cambiar cualquier casilla. En el camino no se cultiva.
 func is_path(t: Vector2i) -> bool:
 	var id := parcel_at(t)
-	if id == "" or not owned.has(id) or Game.farm.tiles.has(t) or Game.herd.tile_at.has(t) or Game.builds.tile_at.has(t): return false
+	if id == "" or not owned.has(id) or Game.farm.tiles.has(t) or Game.herd.tile_at.has(t) or Game.builds.has(t) or Game.builds.under_glass(t): return false
 	var on := false
 	if path_edits.has(t): on = path_edits[t]
 	else:

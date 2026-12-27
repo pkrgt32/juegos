@@ -277,17 +277,33 @@ func _make_structure(ch: Chunk, t: Vector2i) -> void:
 
 ## Edificio del jugador, terminado o en obra. Se dibuja desde su primera casilla.
 func _make_build(ch: Chunk, t: Vector2i) -> void:
-	if not Game.builds.tile_at.has(t): return
-	var i := Game.builds.tile_at[t]
+	var i: int = Game.builds.tile_at.get(t, Game.builds.glass_at.get(t, -1))
+	if i < 0: return
 	var b: Dictionary = Game.builds.list[i]
 	if b["at"] != t: return
 	var n := Game.builds.size(b["type"])
 	var at := Iso.to_world(Vector2(t) + Vector2(n, n) * 0.5)
+	if b["type"] == "invernadero":
+		_make_glass(ch, t, n, b["level"] == 0)
+		return
 	var s := Art.sprite("obra_%d" % n if b["level"] == 0 else "b_" + str(b["type"]))
 	_place(ch, s, at)
 	ch.builds[i] = s
 	if b["left"] > 0 and b["level"] > 0: _name_tag(s, "Mejorando", n)
 	if b["level"] > 0 and n >= 3: _light(ch, t, at + Vector2(-n * 8, n * 3.0), 1.0)
+
+## Paredes por tramos y arcos: cada pieza se ordena por su casilla y tapa solo lo que está detrás.
+func _make_glass(ch: Chunk, t: Vector2i, n: int, site: bool) -> void:
+	var mark := "obra_vidrio_" if site else "vidrio_"
+	for k in n:
+		var a := k + 0.5
+		_place(ch, Art.sprite(mark + "a0"), Iso.to_world(Vector2(t) + Vector2(a, 0)))
+		_place(ch, Art.sprite(mark + "a1"), Iso.to_world(Vector2(t) + Vector2(0, a)))
+		var front := "p1" if k == n / 2 - 1 else "p2" if k == n / 2 else "f0"
+		_place(ch, Art.sprite(mark + front), Iso.to_world(Vector2(t) + Vector2(a, n)))
+		_place(ch, Art.sprite(mark + "f1"), Iso.to_world(Vector2(t) + Vector2(n, a)))
+	if site: return
+	for k in range(0, n + 1, 2): _place(ch, Art.sprite("vidrio_arco"), Iso.to_world(Vector2(t) + Vector2(k, n)))
 
 func _fence_sprite(t: Vector2i) -> String:
 	var mask := 0
@@ -562,12 +578,14 @@ func show_ghost(at: Vector2i, gate: Array, fits: bool) -> void:
 			_ghost.add_child(s)
 
 ## Edificio transparente mientras se elige dónde va.
-func show_build_ghost(type: String, r: Rect2i, fits: bool) -> void:
+func show_build_ghost(type: String, r: Rect2i, fits: bool, reach := 0) -> void:
 	hide_ghost()
 	_ghost = Node2D.new()
 	_ghost.z_index = 4
 	add_child(_ghost)
 	_ghost_floor(r, Color(0.6, 0.95, 0.4, 0.6) if fits else Color(0.9, 0.25, 0.2, 0.6))
+	var kind: String = Data.buildings[type]["kind"]
+	if kind == "sprinkler": _ghost_floor(r.grow(reach), Color(0.4, 0.7, 1.0, 0.35))
 	var s := Art.sprite("b_" + type)
 	s.position = Iso.to_world(Vector2(r.position) + Vector2(r.size) * 0.5)
 	s.modulate.a = 0.7

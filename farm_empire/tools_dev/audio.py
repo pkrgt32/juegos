@@ -78,7 +78,15 @@ def grunt(d, rate, open_=.15):
     # Lo más grave no sale por el altavoz de un teléfono: se quita para dar volumen a lo que sí se oye.
     sp = np.fft.rfft(x); f = np.fft.rfftfreq(n, 1 / SR); x = np.fft.irfft(sp * (f ** 2 / (f ** 2 + 520 ** 2)) ** 2, n)
     x *= np.minimum(1, u * d / .015) * (1 - u) ** .8; x /= np.abs(x).max(); return np.tanh(x * 1.6)
-if __name__ == '__main__' and 'cerdo' in __import__('sys').argv: animals_only = save; save = lambda n, *a, **k: animals_only(n, *a, **k) if n == 'cerdo' else None; animals()
+def engine():
+    """Motor diésel en ralentí: golpes de cilindro regulares con cuerpo y traqueteo."""
+    L = 2.; n = int(SR * L); out = np.zeros(n + SR); r = np.random.default_rng(3)
+    for k in range(int(L * 22)):
+        i = int(k / 22 * SR); m = int(SR * .09); x = np.arange(m) / SR; v = 1 if k % 4 else 1.25
+        out[i:i + m] += v * (np.sin(2 * np.pi * 92 * x) * np.exp(-x * 34) + .55 * np.sin(2 * np.pi * 240 * x) * np.exp(-x * 60) + r.normal(0, .22, m) * np.exp(-x * 90))
+    out[:SR] += out[n:]; return np.tanh(out[:n] * 1.1)
+if __name__ == '__main__' and 'motor' in __import__('sys').argv: save('motor', engine(), .5, True)
+elif __name__ == '__main__' and 'cerdo' in __import__('sys').argv: animals_only = save; save = lambda n, *a, **k: animals_only(n, *a, **k) if n == 'cerdo' else None; animals()
 elif __name__ == '__main__' and 'animales' in __import__('sys').argv: animals()
 elif __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); e = lambda x, p=4: x * env(len(x), .003, p)
@@ -90,4 +98,4 @@ elif __name__ == '__main__':
     x = np.zeros(int(SR * 6)); 
     for k in range(9): s = int(rng.uniform(0, 5.2) * SR); c = seq(*[(i * .09, tone(rng.uniform(2400, 3600), .08, 'sin', 2, rng.uniform(-.2, .3))) for i in range(rng.integers(2, 5))]); x[s:s + len(c)] += c[:len(x) - s] * rng.uniform(.3, 1)
     save('dia', x, .16, True); save('noche', night(), .3, True); save('musica', music(), .5, True)
-    animals()
+    animals(); save('motor', engine(), .5, True)

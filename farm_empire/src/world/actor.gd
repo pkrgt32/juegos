@@ -46,8 +46,8 @@ func walk(dir: Vector2, speed: float, delta: float, collide: bool) -> bool:
 	if not collide: tpos += step
 	else:
 		var stuck := blocked(tpos)
-		if stuck or not blocked(tpos + Vector2(step.x, 0)): tpos.x += step.x
-		if stuck or not blocked(tpos + Vector2(0, step.y)): tpos.y += step.y
+		if stuck or not _wall(tpos, tpos + Vector2(step.x, 0)): tpos.x += step.x
+		if stuck or not _wall(tpos, tpos + Vector2(0, step.y)): tpos.y += step.y
 		var edge := Vector2.ONE * (Game.world.size - 1.0)
 		tpos = tpos.clamp(Vector2.ONE, edge)
 	position = Iso.to_world(tpos)
@@ -58,6 +58,8 @@ func walk(dir: Vector2, speed: float, delta: float, collide: bool) -> bool:
 	return from.distance_to(tpos) > 0.0001
 
 func stepped() -> void: pass
+
+static func _wall(a: Vector2, b: Vector2) -> bool: return blocked(b) or Game.builds.glass_wall(Iso.cell(a), Iso.cell(b))
 
 static func blocked(p: Vector2) -> bool:
 	const R := 0.24

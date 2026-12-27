@@ -122,17 +122,21 @@ func _tick(t: Vector2i, ft: FarmTile, raining: bool, heat: float) -> void:
 	elif Game.rng.randf() < WEED_CHANCE: ft.weeds = 0.3
 	if ft.crop == "":
 		ft.fertility = minf(1.0, ft.fertility + 0.0006)
-	elif not ft.is_dead(): _grow(ft, raining)
+	elif not ft.is_dead(): _grow(t, ft, raining)
 	if look != _look(ft): _changed(t)
 
-func _grow(ft: FarmTile, raining: bool) -> void:
+## Dentro del invernadero siempre es temporada.
+func in_season(t: Vector2i, crop: String) -> bool:
+	return Game.builds.under_glass(t) or float(Game.clock.season()) in Data.crops[crop]["seasons"]
+
+func _grow(t: Vector2i, ft: FarmTile, raining: bool) -> void:
 	var c: Dictionary = Data.crops[ft.crop]
-	var in_season: bool = float(Game.clock.season()) in c["seasons"]
+	var on_time := in_season(t, ft.crop)
 	var enough := ft.water >= float(c.get("min_water", DRY))
 	var rate := 1.0 if enough else 0.35
 	rate *= 0.65 + 0.7 * ft.fertility
 	rate *= 1.0 - 0.6 * ft.weeds
-	if not in_season: rate *= 0.0 if c.get("hardy", false) else 0.4
+	if not on_time: rate *= 0.0 if c.get("hardy", false) else 0.4
 	if ft.sick: rate *= 0.5
 	ft.growth = minf(1.0, ft.growth + rate / (float(c["days"]) * 24.0))
 	ft.hours += 1
@@ -142,7 +146,7 @@ func _grow(ft: FarmTile, raining: bool) -> void:
 	var harm := 0.0
 	if ft.water <= 0.0: harm += 0.005
 	if ft.sick: harm += 0.004
-	if not in_season and not c.get("hardy", false): harm += 0.003
+	if not on_time and not c.get("hardy", false): harm += 0.003
 	ft.health = maxf(0.0, ft.health - harm) if harm > 0.0 else minf(1.0, ft.health + 0.01)
 
 ## Solo se redibuja la casilla cuando cambia algo que se ve.
@@ -198,7 +202,7 @@ func describe(t: Vector2i) -> String:
 	if ft.is_dead(): s = "Cultivo marchito: siembra encima o quítalo"
 	elif ft.crop != "":
 		s = "%s %s" % [Data.crops[ft.crop]["name"], "listo" if ft.is_ripe() else "%d%%" % int(ft.growth * 100)]
-		if not (float(Game.clock.season()) in Data.crops[ft.crop]["seasons"]): s += " · fuera de temporada"
+		if not in_season(t, ft.crop): s += " · fuera de temporada"
 	var ask := needs(ft)
 	if ft.crop != "" and not ft.is_dead() and not ft.is_ripe():
 		s += "\nNecesita: " + ", ".join(ask.map(func(n: String) -> String: return NEED_TEXT[n])) if not ask.is_empty() else "\nEstá bien"

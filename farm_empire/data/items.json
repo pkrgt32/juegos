@@ -38,6 +38,7 @@
   "leche": {"name": "Leche", "price": 36, "cat": "animal", "volume": 50, "traded": true},
   "lana": {"name": "Lana", "price": 62, "cat": "animal", "volume": 35, "traded": true},
   "pienso": {"name": "Pienso", "price": 10, "cat": "insumo", "feed": 5, "desc": "Comida para animales. Se echa en el comedero del corral."},
+  "diesel": {"name": "Diésel", "price": 20, "cat": "insumo", "desc": "Un bidón llena la cuarta parte del tanque. Se echa desde el tractor."},
   "medicina": {"name": "Medicina animal", "price": 30, "cat": "insumo", "desc": "Cura a un animal enfermo. Toca al animal para dársela."},
   "kit_corral": {"name": "Corral", "price": 250, "cat": "insumo", "use": "corral", "desc": "Se coloca en tu terreno. Mide 6 x 6 y es para un solo tipo de animal."}
 }

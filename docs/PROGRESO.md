@@ -9,11 +9,18 @@
 | 5. Ganadería y genética | Hecha: 4 especies, corral, cría con herencia. Pasa a prueba en teléfono |
 | 6. Economía | Hecha: oferta y demanda, eventos, pedidos, contratos, confianza y subastas |
 | 7. Terrenos y construcción | Hecha: terrenos, ampliaciones, caminos, corrales, cinco edificios con niveles y cercas |
-| 8. Maquinaria | Pendiente |
+| 8. Maquinaria | Hecha: tractor que se maneja, 7 implementos, aspersores, invernadero y taller |
 | 9. Industria | Pendiente |
 | 10. Progresión | Pendiente (hay misiones guiadas) |
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
+
+## 0.5.0: maquinaria (fase 8)
+- Tractor que se maneja con la palanca o tocando el destino. Tres niveles: más rápido, menos diésel y franjas de 3 o 5 casillas.
+- Siete implementos: arado, sembradora, pipa de riego, cultivadora, fertilizadora, cosechadora y remolque. Siguen las mismas reglas que las herramientas.
+- Diésel (Tienda y Herrería), desgaste y reparación. Descompuesto o sin diésel, no trabaja.
+- Edificios nuevos: aspersor (riega solo, también dentro del invernadero), invernadero (se entra por la puerta y siempre es temporada) y taller (repara el tractor estacionado cerca).
+- La versión sale bajo el icono, en la pantalla de inicio y en el nombre del APK (`tools_dev/version.py`).
 
 ## 0.4.1: práctica, cosechas para el ganado y árboles
 - Fuera la piedra y el pico. Las herramientas ganan práctica al usarlas y Ulises las mejora por dinero y madera.

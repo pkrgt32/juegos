@@ -27,6 +27,9 @@ func _main() -> void:
 	t.add_theme_constant_override("outline_size", 24)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_menu.add_child(t)
+	var v := UiKit.hud_label("Versión " + str(ProjectSettings.get_setting("application/config/version")), 27)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_menu.add_child(v)
 	if Game.has_save(): _menu.add_child(_wide("Continuar", func() -> void: start.emit(false), true))
 	_menu.add_child(_wide("Nueva partida", _ask_new if Game.has_save() else func() -> void: start.emit(true), not Game.has_save()))
 

@@ -90,6 +90,17 @@ static func fill_orders() -> void:
 static func full_practice() -> void:
 	for id: String in Data.tools: Game.tools._practice(id, 99999)
 
+static func machines() -> void:
+	var m := Game.machines
+	while m.level < 3:
+		Game.earn(m.price("tractor"))
+		m.buy("tractor")
+	for id: String in Data.machines["implements"]:
+		if not id in m.owned: m.owned.append(id)
+	m.fuel = m.tank()
+	m.wear = 0.0
+	Events.machine_changed.emit()
+
 static func max_tools() -> void:
 	for id: String in Data.tools: Game.tools.levels[id] = int(Data.tools[id]["levels"])
 	Game.tools.can_water = Game.tools.can_capacity()

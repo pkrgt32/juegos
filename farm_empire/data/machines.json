@@ -1,0 +1,16 @@
+{
+  "tractor": {"name": "Tractor", "desc": "Manéjalo con la palanca. Engánchale un implemento y trabaja filas enteras.", "levels": [
+    {"money": 2500, "width": 3, "speed": 8.0, "burn": 1.0},
+    {"money": 4000, "width": 3, "speed": 9.5, "burn": 0.75},
+    {"money": 9000, "width": 5, "speed": 10.5, "burn": 0.6}]},
+  "implements": {
+    "arado": {"name": "Arado", "money": 600, "desc": "Ara la tierra por donde pasa.", "deed": "till", "sound": "azada"},
+    "sembradora": {"name": "Sembradora", "money": 900, "desc": "Siembra la semilla que lleves en la mano.", "deed": "plant", "sound": "siembra"},
+    "pipa": {"name": "Pipa de riego", "money": 900, "water": 300, "desc": "Riega. Se llena sola cerca del agua o de una bomba.", "deed": "water", "sound": "agua"},
+    "cultivadora": {"name": "Cultivadora", "money": 700, "desc": "Quita la maleza sin dañar el cultivo.", "deed": "weed", "sound": "cosecha"},
+    "fertilizadora": {"name": "Fertilizadora", "money": 800, "per_bag": 4, "desc": "Un fertilizante alcanza para 4 casillas.", "deed": "care", "sound": "siembra"},
+    "cosechadora": {"name": "Cosechadora", "money": 1800, "desc": "Cosecha todo lo que ya está listo.", "deed": "harvest", "sound": "cosecha"},
+    "remolque": {"name": "Remolque", "money": 700, "slots": 24, "desc": "24 espacios más en la mochila mientras esté enganchado."}
+  },
+  "tank": 100, "can": 25, "burn_tile": 0.12, "burn_work": 0.18, "wear_work": 0.0016, "repair_full": 500
+}

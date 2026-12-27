@@ -1288,3 +1288,165 @@ func test_balance() -> void:
 		hours(24)
 	print("  dinero tras 12 días: $", Game.money)
 	ok(Game.money > 700 and Game.money < 20000, "economía equilibrada: %d" % Game.money)
+
+func tractor() -> MachineSystem:
+	rich()
+	var m := Game.machines
+	m.buy("tractor")
+	return m
+
+## Un cuadro de n x n casillas propias, limpias y arables.
+func field(n: int) -> Vector2i:
+	Game.land.buy("p_pradera", 0)
+	Game.land.owned["p_pradera"] = true
+	var all := Game.land.rect("p_pradera")
+	Game.farm.tiles.clear()
+	for y in range(all.position.y, all.end.y - n):
+		for x in range(all.position.x, all.end.x - n):
+			var good := true
+			for k in n * n:
+				var t := Vector2i(x + k % n, y + k / n)
+				if t == Game.land.sign_tile("p_pradera") or not Game.world.is_arable(t) or Game.world.structure_at.has(t) or (Game.world.is_solid(t) and Game.world.natural_object(t) == ""):
+					good = false
+					break
+			if not good: continue
+			for k in n * n:
+				var t := Vector2i(x + k % n, y + k / n)
+				if Game.world.natural_object(t) != "": Game.world.remove_object(t)
+				Game.land.path_edits[t] = false
+			return Vector2i(x, y)
+	ok(false, "no hay campo de %d" % n)
+	return Vector2i.ZERO
+
+func test_tractor_works_the_land() -> void:
+	var m := tractor()
+	ok(m.level == 1 and m.fuel == m.tank() and m.at != Vector2.ZERO and Game.world.is_solid(m.tile()), "tractor comprado y estacionado")
+	ok(m.why_not_buy("arado") == "" and m.buy("arado") and m.hitched == "arado", "arado enganchado")
+	ok(not m.buy("arado"), "un solo arado")
+	var f := field(12)
+	m.enter()
+	ok(not Game.world.is_solid(m.tile()), "manejando no estorba")
+	m.working = true
+	for x in 9: m.moved(Vector2(f) + Vector2(x + 0.5, 1.5), Vector2(f) + Vector2(x + 1.5, 1.5))
+	# El jugador mira a la derecha en casillas.
+	Game.player_facing = 1
+	m._last = Vector2i.ZERO
+	for x in 9: m.moved(Vector2(f) + Vector2(x + 0.5, 1.5), Vector2(f) + Vector2(x + 1.5, 1.5))
+	var tilled := 0
+	for y in 3:
+		for x in range(1, 10): tilled += int(Game.farm.tiles.has(f + Vector2i(x, y)))
+	ok(tilled == 27, "franja de 3 arada: %d" % tilled)
+	ok(m.fuel < m.tank() and m.wear > 0.0, "gasta diésel y se desgasta")
+	for t: Vector2i in Game.farm.tiles.keys(): ok(Game.land.is_owned(t), "solo ara terreno propio")
+	# sembrar
+	Game.inventory.stacks.clear()
+	Game.inventory.add("semilla_trigo", 20)
+	ok(m.buy("sembradora") and m.hitched == "arado", "comprar otro no cambia el enganche")
+	m.hitch("sembradora")
+	m.working = true
+	for x in range(1, 10): m.work(f + Vector2i(x, 1), Vector2i(1, 0))
+	var planted := 0
+	for t: Vector2i in Game.farm.tiles: planted += int(Game.farm.tiles[t].crop == "trigo")
+	ok(planted == 20 and Game.inventory.count("semilla_trigo") == 0 and not m.working, "siembra lo que hay y se detiene: %d" % planted)
+	# regar
+	m.buy("pipa")
+	m.hitch("pipa")
+	m.water = 5
+	m.working = true
+	for t: Vector2i in Game.farm.tiles: Game.farm.tiles[t].water = 0.0
+	for x in range(1, 10): m.work(f + Vector2i(x, 1), Vector2i(1, 0))
+	ok(m.water == 0 and not m.working, "la pipa se vacía")
+	# maleza y fertilizante
+	var one := f + Vector2i(1, 1)
+	m.buy("cultivadora")
+	m.hitch("cultivadora")
+	Game.farm.tiles[one].weeds = 0.8
+	ok(m.work(one, Vector2i(1, 0)) >= 1 and Game.farm.tiles[one].weeds == 0.0, "cultivadora")
+	m.buy("fertilizadora")
+	m.hitch("fertilizadora")
+	Game.inventory.add("fertilizante", 1)
+	for t: Vector2i in Game.farm.tiles: Game.farm.tiles[t].fertility = 0.3
+	m.work(one, Vector2i(1, 0))
+	ok(Game.farm.tiles[one].fertility > 0.3 and Game.inventory.count("fertilizante") == 0 and m.bag_left == 1, "un saco para cuatro: quedan %d" % m.bag_left)
+	# cosechar
+	m.buy("cosechadora")
+	m.hitch("cosechadora")
+	for t: Vector2i in Game.farm.tiles:
+		if Game.farm.tiles[t].crop != "": Game.farm.tiles[t].growth = 1.0
+	ok(m.work(one, Vector2i(1, 0)) == 3 and Game.inventory.count("trigo") > 0, "cosechadora")
+	# remolque
+	var cap := Game.inventory.capacity()
+	m.buy("remolque")
+	m.hitch("remolque")
+	ok(Game.inventory.capacity() == cap + 24, "remolque da espacio")
+	for i in cap + 1: Game.inventory.stacks.append({"id": "trigo", "n": 1, "q": 0})
+	ok(not m.hitch(""), "no se suelta cargado")
+	Game.inventory.stacks.clear()
+	ok(m.hitch(""), "vacío sí se suelta")
+
+func test_tractor_care() -> void:
+	var m := tractor()
+	m.buy("arado")
+	var f := field(6)
+	m.fuel = 0.0
+	ok(m.work(f + Vector2i(2, 2), Vector2i(1, 0)) == 0 and m.speed() == 2.0, "sin diésel no trabaja")
+	Game.inventory.add("diesel", 2)
+	ok(m.add_fuel() and m.fuel == 25.0 and Game.inventory.count("diesel") == 1, "echar diésel")
+	m.wear = 1.0
+	ok(m.work(f + Vector2i(2, 2), Vector2i(1, 0)) == 0, "descompuesto no trabaja")
+	var cost := m.repair_cost()
+	var had := Game.money
+	ok(cost > 0 and m.repair() and Game.money == had - cost and m.wear == 0.0, "reparar cuesta")
+	ok(m.buy("tractor") and m.buy("tractor") and not m.buy("tractor") and m.level == 3, "tres niveles")
+	ok(m.strip(Vector2i(5, 5), Vector2i(1, 0)).size() == 5, "franja de cinco")
+	# diagonal sin huecos
+	var seen := {}
+	for i in 6: for q in m.strip(Vector2i(i, i), Vector2i(1, 1)): seen[q] = true
+	for i in range(1, 5): ok(seen.has(Vector2i(i, i)) and seen.has(Vector2i(i + 1, i)), "diagonal rellena")
+	m.wear = 0.5
+	m.driving = false
+	var at := build_spot("taller", Iso.cell(Game.player_tile))
+	Game.inventory.add("madera", 200)
+	ok(Game.builds.place("taller", at), "taller " + Game.builds.why_not_place("taller", at))
+	hours(17)
+	m.at = Vector2(at) + Vector2(3.5, 1.5)
+	hours(5)
+	ok(m.wear < 0.45, "el taller repara: %.2f" % m.wear)
+	var d := m.to_save()
+	m.new_game()
+	ok(m.level == 0, "partida nueva sin tractor")
+	m.from_save(d)
+	ok(m.level == 3 and "arado" in m.owned and m.hitched == "arado" and not m.driving, "guardar tractor")
+	m.from_save({})
+	ok(m.level == 0, "partida vieja sin máquinas")
+
+func test_sprinkler_and_greenhouse() -> void:
+	rich()
+	Game.inventory.add("madera", 500)
+	var f := field(14)
+	for y in range(1, 13):
+		for x in range(1, 13): Game.farm.till(f + Vector2i(x, y))
+	var mid := f + Vector2i(6, 6)
+	ok(Game.builds.place("aspersor", mid), "aspersor entre cultivos: " + Game.builds.why_not_place("aspersor", mid))
+	ok(not Game.farm.tiles.has(mid), "ocupa su casilla")
+	hours(4)
+	for t: Vector2i in Game.farm.tiles: Game.farm.tiles[t].water = 0.1
+	Game.weather.today = "soleado"
+	Game.builds.on_hour(12)
+	ok(Game.farm.tiles[mid + Vector2i(2, 2)].water > 0.5 and Game.farm.tiles[mid + Vector2i(3, 0)].water < 0.2, "riega solo lo cercano")
+	var g := f + Vector2i(3, 3)
+	ok(Game.builds.place("invernadero", g), "invernadero sobre el campo: " + Game.builds.why_not_place("invernadero", g))
+	g = Game.builds.rect(1).position
+	ok(Game.farm.tiles.has(g + Vector2i(2, 2)) and not Game.builds.under_glass(g), "en obra no protege, y respeta lo arado")
+	ok(Game.builds.why_not_place("invernadero", g + Vector2i(2, 2)) != "", "no se enciman")
+	hours(25)
+	ok(Game.builds.under_glass(g) and not Game.world.is_solid(g), "terminado y se puede entrar")
+	var bad := ""
+	for c: String in Data.crops:
+		if not float(Game.clock.season()) in Data.crops[c]["seasons"]: bad = c
+	ok(bad != "" and Game.farm.in_season(g, bad) and not Game.farm.in_season(f + Vector2i(12, 12), bad), "dentro siempre es temporada")
+	var door := Game.builds.glass_door(Game.builds.glass_at[g])
+	ok(not Game.builds.glass_wall(door, door + Vector2i(0, 1)) and Game.builds.glass_wall(g, g - Vector2i(1, 0)) and Game.builds.glass_wall(g - Vector2i(0, 1), g), "solo se entra por la puerta")
+	var way := PathFinder.find(Vector2(g) + Vector2(-0.5, 1.5), Vector2(g) + Vector2(0.5, 1.5), 0.3)
+	ok(way.size() > 3, "el camino rodea hasta la puerta: %d" % way.size())
+	ok(Game.farm.till(g + Vector2i(1, 1)) or Game.farm.tiles.has(g + Vector2i(1, 1)), "se ara dentro")

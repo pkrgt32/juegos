@@ -16,6 +16,7 @@ signal reached(what: Dictionary)
 var npcs: Dictionary[String, Npc] = {}
 var herd: Dictionary[int, AnimalNode] = {}
 var _tint: CanvasModulate
+var tractor: TractorView
 ## Lugar o vecino tocado hacia el que camina el jugador.
 var _visit := {}
 var _critter_wait := 2.0
@@ -39,6 +40,10 @@ func _ready() -> void:
 	set_zoom(Settings.zoom)
 	_tint = CanvasModulate.new()
 	add_child(_tint)
+	tractor = TractorView.new()
+	view.entities.add_child(tractor)
+	Events.machine_changed.connect(_update_tractor)
+	_update_tractor()
 	Events.item_popup.connect(_popup)
 	Events.herd_changed.connect(_update_herd)
 	# Al mover un corral o cambiar de corral, los animales aparecen en su nuevo sitio.
@@ -65,6 +70,30 @@ func teleport(at: Vector2) -> void:
 	camera.reset_smoothing()
 	camera.force_update_scroll()
 	view.load_visible_now()
+
+## El tractor estacionado, donde se dejó.
+func _update_tractor() -> void:
+	var m := Game.machines
+	tractor.visible = m.level > 0 and not m.driving
+	if not tractor.visible: return
+	tractor.position = Iso.to_world(m.at)
+	tractor.show_state(m.facing, false, 0)
+
+func drive(on: bool) -> void:
+	_visit = {}
+	if on:
+		Game.machines.enter()
+		player.facing = Game.machines.facing
+		_put_player(Game.machines.at)
+	else: _put_player(Game.machines.leave())
+
+func _put_player(at: Vector2) -> void:
+	player.cancel()
+	player.tpos = at
+	player.position = Iso.to_world(at)
+	Game.player_tile = at
+	player._sync()
+	player.pose(0)
 
 func set_zoom(z: float) -> void: camera.zoom = Vector2(z, z)
 
@@ -162,7 +191,13 @@ const ACTION_NAMES := {"sleep": "Dormir", "refill": "Llenar regadera"}
 ## Con qué se puede interactuar aquí, del más cercano al más lejano: [{kind, id, name, d}].
 ## Un vecino y su edificio son lo mismo, así que ninguno tapa al otro.
 func interactables() -> Array[Dictionary]:
+	var m := Game.machines
+	if m.driving: return [{"kind": "drive_off", "id": "", "name": "Bajar del tractor", "d": 0.0}, {"kind": "machine", "id": "", "name": "Ver el tractor", "d": 1.0}]
 	var found := {}
+	if m.level > 0:
+		var far := m.at.distance_to(player.tpos)
+		_offer(found, "drive", "", "Subir al tractor", far)
+		_offer(found, "machine", "", "Ver el tractor", far + 0.01)
 	for id: String in npcs:
 		var n := npcs[id]
 		if n.is_available(): _offer(found, "npc", id, "Hablar con " + str(Data.npcs[id]["name"]), n.tpos.distance_to(player.tpos))
@@ -173,6 +208,7 @@ func interactables() -> Array[Dictionary]:
 			var d := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(player.tpos)
 			if Game.herd.tile_at.has(t): _offer(found, "corral", str(Game.herd.tile_at[t]), Game.herd.corral_name(Game.herd.tile_at[t]), d)
 			elif Game.builds.tile_at.has(t): _offer(found, "build", str(Game.builds.tile_at[t]), "Entrar: " + str(Game.builds.info(Game.builds.tile_at[t])["name"]), d)
+			elif Game.builds.glass_at.has(t) and t == Game.builds.glass_door(Game.builds.glass_at[t]): _offer(found, "build", str(Game.builds.glass_at[t]), "Ver: Invernadero", d)
 			elif Game.world.structure_at.has(t):
 				var w := structure_action(Game.world.structure_at[t])
 				if not w.is_empty(): _offer(found, w["kind"], w["id"], w["name"], d)
@@ -202,6 +238,10 @@ func structure_action(index: int) -> Dictionary:
 
 ## Tocar un vecino o un edificio con uso camina hasta él y lo abre. Devuelve false si ahí no hay ninguno.
 func visit(at: Vector2) -> bool:
+	if Game.machines.driving: return false
+	if tractor.visible and at.distance_to(tractor.position - Vector2(0, 12)) < 20.0:
+		_start_visit({"kind": "drive", "id": ""}, Game.machines.at, 1.7)
+		return true
 	for t: Vector2i in view.troughs:
 		if at.distance_to(Iso.center(t) - Vector2(0, 4)) < 11.0:
 			_start_visit({"kind": "trough", "id": var_to_str(t)}, Vector2(t) + Vector2(0.5, 0.5), 1.6)

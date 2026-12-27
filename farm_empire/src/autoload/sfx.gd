@@ -2,7 +2,7 @@ extends Node
 ## Sonido: efectos con voces reutilizadas y ambiente según hora y clima.
 
 const NAMES: Array[String] = ["paso", "azada", "agua", "siembra", "cosecha", "golpe", "caida", "moneda", "clic", "error", "logro", "gallina", "oveja", "cerdo", "vaca"]
-const LOOPS: Array[String] = ["musica", "dia", "noche", "lluvia"]
+const LOOPS: Array[String] = ["musica", "dia", "noche", "lluvia", "motor"]
 
 var _streams := {}
 var _voices: Array[AudioStreamPlayer] = []
@@ -20,12 +20,13 @@ func _ready() -> void:
 		var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
 		s.loop = true
 		p.stream = s
-		p.volume_db = {"musica": -6.0, "noche": -10.0}.get(n, -4.0)
+		p.volume_db = {"musica": -6.0, "noche": -10.0, "motor": -14.0}.get(n, -4.0)
 		add_child(p)
 		_loops[n] = p
 	Events.hour_passed.connect(func(_h: int) -> void: refresh())
 	Events.weather_changed.connect(func(_w: String) -> void: refresh())
 	Events.game_loaded.connect(refresh)
+	Events.machine_changed.connect(refresh)
 
 func play(id: String, db := 0.0, pitch := 1.0) -> void:
 	if not Settings.sounds or not _streams.has(id): return
@@ -41,6 +42,7 @@ func refresh() -> void:
 	var rain := Game.weather.is_raining()
 	_loop("musica", Settings.music)
 	_loop("lluvia", on and rain)
+	_loop("motor", on and Game.machines.driving)
 	_loop("dia", on and not rain and not Game.clock.is_night())
 	_loop("noche", on and not rain and Game.clock.is_night())
 

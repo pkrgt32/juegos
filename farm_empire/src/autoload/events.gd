@@ -19,6 +19,9 @@ signal builds_changed(area: Rect2i)
 signal start_building(type: String)
 signal edit_building(index: int)
 signal fence_changed(tile: Vector2i)
+## Tractor: algo cambió (compra, enganche, subir o bajar) o trabajó una franja.
+signal machine_changed
+signal machine_worked(tile: Vector2i)
 signal inventory_changed
 signal money_changed(money: int)
 signal market_changed

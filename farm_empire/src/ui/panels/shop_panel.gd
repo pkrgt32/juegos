@@ -35,7 +35,9 @@ func build() -> void:
 	if d.get("rancher", false):
 		pages.append(["Animales", _animals_page])
 		pages.append(["Tus animales", _my_animals_page])
-	if d.get("smith", false): pages.append(["Mejorar", _smith_page])
+	if d.get("smith", false):
+		pages.append(["Mejorar", _smith_page])
+		pages.append(["Máquinas", _machine_page])
 	if d.has("buys"):
 		pages.append(["Pedidos", _deals_page])
 		# Si ya trae algo pedido, se abre directo en la entrega.
@@ -149,6 +151,30 @@ func _smith_page() -> void:
 			if Game.tools.upgrade(id): Sfx.play("logro")
 			rebuild(), true)
 		b.disabled = done < need or Game.money < int(c["money"]) or have < int(c["madera"])
+		r.add_child(b)
+
+func _machine_page() -> void:
+	var m := Game.machines
+	var list := _list()
+	for id: String in ["tractor"] + Data.machines["implements"].keys():
+		var d: Dictionary = m.info(id)
+		var name_: String = d["name"]
+		var detail: String = d["desc"]
+		if id == "tractor" and m.level > 0 and m.price(id) > 0:
+			name_ += ": pasar al nivel %d" % (m.level + 1)
+			detail = "Más rápido y gasta menos diésel" if m.level == 1 else "Trabaja franjas de 5 casillas, más rápido y con menos diésel"
+		var r := _line(list, id, name_, detail)
+		if id in m.owned or m.price(id) == 0:
+			r.add_child(UiKit.label("Ya lo tienes" if id != "tractor" else "Al máximo", 27, UiKit.GREEN))
+			continue
+		var b := UiKit.button(UiKit.money(m.price(id)), func() -> void:
+			var first := m.level == 0
+			if m.buy(id):
+				Sfx.play("logro")
+				if first: Events.toast.emit("¡Tu tractor te espera junto a tu casa!", "tractor")
+			rebuild(), true)
+		b.custom_minimum_size.x = 130
+		b.disabled = m.why_not_buy(id) != ""
 		r.add_child(b)
 
 func _animal_line(list: Control, a: Animal, detail: String, text: String, action: Callable) -> Button:

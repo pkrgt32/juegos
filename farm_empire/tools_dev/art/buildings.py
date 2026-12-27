@@ -110,6 +110,8 @@ def buildings():
     out['b_establo'] = house(4, 28, 30, lambda d: planks(W, d), R['roofr'], R['bark'], chimney=False, barn=True)
     out['b_gallinero'] = house(3, 26, 20, lambda d: planks(R['straw'], d, 4), R['roofg'], W, chimney=False)
     out['b_silo'] = silo(); out['b_pozo'] = pump()
+    out['b_taller'] = house(3, 28, 20, lambda d: plaster(R['stone'], d, 4), R['orange'], R['bark'], sign=lambda c, x, y: (c.line(x - 4, y + 3, x + 3, y - 3, R['steel'][1], 2), c.ball(x + 4, y - 3, 2, 2, R['steel'], 0)), chimney=False)
+    out['b_aspersor'] = sprinkler(); out.update(glass(6))
     for n in (1, 2, 3, 4): out[f'obra_{n}'] = site(n)
     out.update(fences()); out['mill'] = mill(); out['forge'] = forge(out)
     for k, r in (('stall_r', 'red'), ('stall_b', 'blue'), ('stall_g', 'leaf'), ('stall_y', 'yellow')): out[k] = stall(R[r])
@@ -135,6 +137,44 @@ def pump():
     c = C(36, 50, 18, 40); S = R['steel']; tube(c, 18, 40, 12, 7, R['stone'], 4); c.ball(18, 33, 12, 5.4, R['stone'], .3)
     c.rect(15, 12, 6, 22, S[2]); c.rect(15, 12, 2, 22, S[4]); c.rect(20, 12, 1, 22, S[0]); c.rect(14, 9, 8, 4, R['red'][2]); c.rect(20, 18, 8, 3, S[2]); c.rect(26, 20, 2, 4, S[1]); c.rect(26, 25, 2, 6, R['water'][4]); c.line(15, 10, 6, 17, S[3], 2); c.rect(4, 16, 4, 3, R['red'][2])
     return c.outline().shadow(14, 6)
+def sprinkler():
+    c = C(26, 34, 13, 28); S = R['steel']; c.ball(13, 27, 6, 3, R['stone'], .2); c.rect(12, 10, 3, 17, S[2]); c.rect(12, 10, 1, 17, S[4]); c.rect(6, 8, 15, 2, S[3]); c.rect(12, 5, 3, 4, R['red'][2]); c.rect(5, 7, 2, 4, S[1]); c.rect(20, 7, 2, 4, S[1])
+    return c.outline().shadow(8, 4)
+def glass(n):
+    """Invernadero por tramos de una casilla (atrás opaco, adelante translúcido) para que cada uno tape lo que debe."""
+    H = 26; W = R['white']; out = {}
+    def pane(alpha, frame, site=False, door=0):
+        def f(a, b):
+            if door and (b < 22 and (2 <= a if door == 1 else a < 16)): return None
+            if b < 4: return R['stone'][2 if int(a) % 7 else 1]
+            if int(a) in (0, 1, 17) or b >= H - 2 or door and b >= 22: return frame
+            if site: return None
+            q = R['water'][4] if (int(a) + int(b)) % 17 in (0, 1, 2) else R['water'][3]; return q[:3] + (alpha,)
+        return f
+    def seg(axis, fn): c = C(22, H + 14, 11, H + 6); quad3(c, (-.5 * (axis == 0), -.5 * (axis == 1), 0), (axis == 0, axis == 1, 0), (0, 0, H), 18, H, fn); return c
+    def rib():
+        c = C(n * 16 + 8, n * 8 + H + 24, 4, n * 8 + H + 18)
+        for i in range(161): t = i / 160; x, y = c.ax + n * t * 16, c.ay - n * t * 8 - H - math.sin(t * math.pi) * 14; c.rect(x, y, 2, 1, W[4]); c.p(x, y + 1, W[1])
+        return c
+    for mark, site in (('', False), ('obra_', True)):
+        frame = R['wood'][3] if site else W[3]
+        for axis in (0, 1):
+            out[f'{mark}vidrio_a{axis}'] = seg(axis, pane(120, frame, site)); out[f'{mark}vidrio_f{axis}'] = seg(axis, pane(70, frame, site))
+        for d in (1, 2): out[f'{mark}vidrio_p{d}'] = seg(0, pane(70, frame, site, d))
+    out['vidrio_arco'] = rib()
+    w = C(n * 32 + 24, n * 16 + H + 40, n * 16 + 12, n * 8 + H + 30); top = w.ay - n * 8
+    for y in range(n * 16):
+        for x in range(w.w):
+            u, v = (x + .5 - w.ax) / 16, (y + .5) / 8; p, q = (u + v) / 2, (v - u) / 2
+            if 0 <= p < n and 0 <= q < n: w.p(x, top + y, R['soil'][2 if int(p * 3) % 2 else 3])
+    im = w.image()
+    def put(name, u, v):
+        nonlocal im
+        c = out[name]; l = Image.new('RGBA', im.size); l.paste(c.image(), (int(w.ax + (u - v) * 16) - c.ax, int(top + (u + v) * 8) - c.ay)); im = Image.alpha_composite(im, l)
+    for i in range(n): put('vidrio_a0', i + .5, 0); put('vidrio_a1', 0, i + .5)
+    for i in range(n): put({n // 2 - 1: 'vidrio_p1', n // 2: 'vidrio_p2'}.get(i, 'vidrio_f0'), i + .5, n); put('vidrio_f1', n, i + .5)
+    for i in range(0, n + 1, 2): put('vidrio_arco', i, n)
+    w.a = np.array(im); out['b_invernadero'] = w; return out
 def site(n):
     """Obra: base de tierra, postes, travesaños y material apilado."""
     H = 14 + n * 6; c = C(n * 32 + 24, n * 16 + H + 26, n * 16 + 12, H + 12); W = R['wood']; dirt = R['dirt']

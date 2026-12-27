@@ -18,5 +18,15 @@
   "establo": {"name": "Establo", "size": 4, "hours": 24, "kind": "shelter", "species": ["oveja", "cerdo", "vaca"], "desc": "Junto a un corral de ovejas, cerdos o vacas: caben más, producen más y se enferman menos.", "levels": [
     {"money": 1000, "madera": 80, "room": 4, "boost": 0.1, "range": 3},
     {"money": 1900, "madera": 140, "room": 8, "boost": 0.2, "range": 3},
-    {"money": 3950, "madera": 255, "room": 14, "boost": 0.35, "range": 3}]}
+    {"money": 3950, "madera": 255, "room": 14, "boost": 0.35, "range": 3}]},
+  "aspersor": {"name": "Aspersor", "size": 1, "hours": 3, "kind": "sprinkler", "desc": "Riega solo los cultivos que tiene alrededor, día y noche.", "levels": [
+    {"money": 300, "madera": 5, "range": 2},
+    {"money": 500, "madera": 10, "range": 3},
+    {"money": 1100, "madera": 20, "range": 5}]},
+  "invernadero": {"name": "Invernadero", "size": 6, "hours": 24, "kind": "glass", "desc": "Se cultiva por dentro y ahí todas las plantas crecen en cualquier estación.", "levels": [
+    {"money": 2600, "madera": 120}]},
+  "taller": {"name": "Taller", "size": 3, "hours": 16, "kind": "workshop", "desc": "Estaciona el tractor cerca y se repara solo.", "levels": [
+    {"money": 900, "madera": 70, "range": 4, "repair": 0.02},
+    {"money": 1500, "madera": 100, "range": 6, "repair": 0.04},
+    {"money": 2800, "madera": 160, "range": 9, "repair": 0.1}]}
 }

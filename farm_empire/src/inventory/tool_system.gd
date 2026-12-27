@@ -242,7 +242,7 @@ func _use_item(id: String, t: Vector2i) -> Dictionary:
 		ok = farm.cure(t)
 		why = "Este cultivo no está enfermo"
 	if not ok: return _res(false, why)
-	if it.has("crop") and not (float(Game.clock.season()) in Data.crops[it["crop"]]["seasons"]):
+	if it.has("crop") and not Game.farm.in_season(t, it["crop"]):
 		Events.toast.emit("Fuera de temporada: crecerá lento y débil", "")
 	_spend_item(id)
 	return _done("plant" if it.has("crop") else "care", "siembra")
@@ -251,15 +251,17 @@ func _spend_item(id: String) -> void:
 	Game.inventory.remove(id, 1)
 	if Game.inventory.count(id) == 0: equip("mano", false)
 
-func _harvest(t: Vector2i) -> Dictionary:
+func _harvest(t: Vector2i) -> Dictionary: return _done("harvest", "cosecha") if reap(t) else _res(false, "Mochila llena")
+
+## Cosecha y guarda; false si no cabe. Lo comparten la mano y la cosechadora.
+func reap(t: Vector2i) -> bool:
 	var crop: Dictionary = Data.crops[Game.farm.get_tile(t).crop]
-	if Game.inventory.room_for(crop["item"]) <= 0 and Game.inventory.stacks.size() >= Game.inventory.capacity():
-		return _res(false, "Mochila llena")
+	if Game.inventory.room_for(crop["item"]) <= 0 and Game.inventory.stacks.size() >= Game.inventory.capacity(): return false
 	var h := Game.farm.harvest(t)
 	_give(h["item"], h["amount"], h["quality"], t)
 	_practice("hoz")
 	_practice("carretilla", int(h["amount"]))
-	return _done("harvest", "cosecha")
+	return true
 
 func _hit(t: Vector2i, obj: String, id: String) -> Dictionary:
 	var o: Dictionary = Data.objects[obj]
