@@ -168,5 +168,23 @@
   "deed": "machine",
   "n": 60,
   "money": 400
+ },
+ {
+  "text": "Construye un molino en tu terreno (botón de la casa)",
+  "deed": "build",
+  "n": 1,
+  "money": 200
+ },
+ {
+  "text": "Muele trigo: entra a tu molino y haz 6 de harina",
+  "deed": "make_harina",
+  "n": 6,
+  "money": 250
+ },
+ {
+  "text": "Fabrica 30 productos en tus edificios",
+  "deed": "make",
+  "n": 30,
+  "money": 600
  }
 ]

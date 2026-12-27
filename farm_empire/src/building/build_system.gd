@@ -1,7 +1,7 @@
 class_name BuildSystem
 extends GameModule
 ## Construcción: edificios que se levantan con dinero, madera y horas, y cercas sueltas con puertas.
-## Lo que hace cada edificio sale de su "kind" en data/buildings.json: store, feed, water, shelter, sprinkler, glass o workshop.
+## Lo que hace cada edificio sale de su "kind" en data/buildings.json: store, feed, water, shelter, sprinkler, glass, workshop o factory (ver Factory).
 
 ## Lo guardado en los graneros: es uno solo para todos.
 class Store extends Inventory:
@@ -197,6 +197,7 @@ func upgrade(i: int) -> bool:
 
 func why_not_remove(i: int) -> String:
 	if works(i) and info(i)["kind"] == "store" and store.stacks.size() > store.capacity() - int(stats(i)["slots"]): return "Primero saca lo guardado: no cabría en lo que queda"
+	if info(i)["kind"] == "factory" and (Factory.busy(list[i]) or Factory.ready_count(list[i]) > 0): return "Primero espera a que termine y recoge lo que hay dentro"
 	return ""
 
 ## La mitad de la madera usada.
@@ -284,7 +285,7 @@ func on_hour(_hour: int) -> void:
 		if list[i]["left"] > 0: continue
 		list[i]["level"] += 1
 		_help.clear()
-		Events.toast.emit("¡%s!" % (str(info(i)["name"]) + (" lista" if list[i]["type"] in ["pozo"] else " listo") if list[i]["level"] == 1 else "%s: nivel %d" % [info(i)["name"], list[i]["level"]]), "construir")
+		Events.toast.emit("¡%s!" % (str(info(i)["name"]) + (" lista" if list[i]["type"] in ["pozo", "lecheria", "fabrica", "hilanderia"] else " listo") if list[i]["level"] == 1 else "%s: nivel %d" % [info(i)["name"], list[i]["level"]]), "construir")
 		if list[i]["level"] > 1: Events.deed.emit("upgrade_build", 1)
 		Events.builds_changed.emit(rect(i))
 	for i in of_kind("feed"):
@@ -299,6 +300,7 @@ func on_hour(_hour: int) -> void:
 			for x in range(r.position.x, r.end.x):
 				var ft := Game.farm.get_tile(Vector2i(x, y))
 				if ft != null and ft.water < 0.5: Game.farm.water(Vector2i(x, y))
+	for i in of_kind("factory"): Factory.hour(i)
 	for i in of_kind("water"):
 		for c in served(i): Game.herd.corrals[c]["water"] = HerdSystem.WATER_MAX
 

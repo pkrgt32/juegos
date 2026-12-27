@@ -29,7 +29,7 @@ func wanted(npc: String) -> Array[String]:
 	var out: Array[String] = []
 	for id in Game.market.goods():
 		if Game.market.multiplier(npc, id) <= 0.0: continue
-		if Data.items[id]["cat"] == "material" or Game.inventory.count(id) >= 5 or producers(id) > 0 or _grows_in_time(id): out.append(id)
+		if Data.items[id]["cat"] == "material" or Game.inventory.count(id) >= 5 or producers(id) > 0 or Factory.can_make(id) or _grows_in_time(id): out.append(id)
 	return out
 
 func producers(id: String) -> int:

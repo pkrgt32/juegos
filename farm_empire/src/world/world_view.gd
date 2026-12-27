@@ -275,6 +275,9 @@ func _make_structure(ch: Chunk, t: Vector2i) -> void:
 	if type.get("light", false): _light(ch, t, at + Vector2(0, -32), 1.3)
 	elif n >= 3: _light(ch, t, at + Vector2(-n * 8, n * 3.0), 1.0)
 
+## Boca de la chimenea respecto al centro de la huella.
+const CHIMNEY := {"lecheria": Vector2(-15, -57), "fabrica": Vector2(-20, -66), "hilanderia": Vector2(-15, -57)}
+
 ## Edificio del jugador, terminado o en obra. Se dibuja desde su primera casilla.
 func _make_build(ch: Chunk, t: Vector2i) -> void:
 	var i: int = Game.builds.tile_at.get(t, Game.builds.glass_at.get(t, -1))
@@ -289,6 +292,12 @@ func _make_build(ch: Chunk, t: Vector2i) -> void:
 	var s := Art.sprite("obra_%d" % n if b["level"] == 0 else "b_" + str(b["type"]))
 	_place(ch, s, at)
 	ch.builds[i] = s
+	if b["level"] > 0 and Game.builds.info(i)["kind"] == "factory":
+		var f := FactoryView.new()
+		f.index = i
+		f.height = s.texture.get_height() * 0.5 + 14.0
+		f.chimney = CHIMNEY.get(b["type"], Vector2.ZERO)
+		s.add_child(f)
 	if b["left"] > 0 and b["level"] > 0: _name_tag(s, "Mejorando", n)
 	if b["level"] > 0 and n >= 3: _light(ch, t, at + Vector2(-n * 8, n * 3.0), 1.0)
 

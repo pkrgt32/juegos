@@ -40,5 +40,15 @@
   "pienso": {"name": "Pienso", "price": 10, "cat": "insumo", "feed": 5, "desc": "Comida para animales. Se echa en el comedero del corral."},
   "diesel": {"name": "Diésel", "price": 20, "cat": "insumo", "desc": "Un bidón llena la cuarta parte del tanque. Se echa desde el tractor."},
   "medicina": {"name": "Medicina animal", "price": 30, "cat": "insumo", "desc": "Cura a un animal enfermo. Toca al animal para dársela."},
-  "kit_corral": {"name": "Corral", "price": 250, "cat": "insumo", "use": "corral", "desc": "Se coloca en tu terreno. Mide 6 x 6 y es para un solo tipo de animal."}
+  "kit_corral": {"name": "Corral", "price": 250, "cat": "insumo", "use": "corral", "desc": "Se coloca en tu terreno. Mide 6 x 6 y es para un solo tipo de animal."},
+  "harina": {"name": "Harina", "price": 34, "cat": "procesado", "volume": 60, "traded": true},
+  "aceite": {"name": "Aceite de girasol", "price": 80, "cat": "procesado", "volume": 30, "traded": true},
+  "mantequilla": {"name": "Mantequilla", "price": 58, "cat": "procesado", "volume": 40, "traded": true},
+  "queso": {"name": "Queso", "price": 92, "cat": "procesado", "volume": 35, "traded": true},
+  "pan": {"name": "Pan", "price": 36, "cat": "procesado", "volume": 60, "traded": true},
+  "mermelada": {"name": "Mermelada", "price": 78, "cat": "procesado", "volume": 35, "traded": true},
+  "jugo": {"name": "Jugo de uva", "price": 60, "cat": "procesado", "volume": 40, "traded": true},
+  "pastel": {"name": "Pastel", "price": 330, "cat": "procesado", "volume": 12, "traded": true},
+  "hilo": {"name": "Hilo", "price": 66, "cat": "procesado", "volume": 40, "traded": true},
+  "tela": {"name": "Tela", "price": 310, "cat": "procesado", "volume": 12, "traded": true}
 }

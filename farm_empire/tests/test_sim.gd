@@ -574,6 +574,8 @@ func test_untill() -> void:
 func test_feeding_and_products() -> void:
 	pen()
 	var c := couple("vaca")
+	# Vaca media: lo que se prueba es el ciclo, no la suerte al nacer.
+	for k: String in c[0].genes: c[0].genes[k] = [0.5, 0.5]
 	Game.inventory.add("hierba", 30)
 	ok(Game.herd.add_food(0, "hierba") == 30 and Game.herd.corrals[0]["food"] == 30.0 and Game.inventory.count("hierba") == 0, "echar hierba")
 	Game.tools.can_water = 4
@@ -581,9 +583,10 @@ func test_feeding_and_products() -> void:
 	var got := 0
 	for d in 5:
 		feed_all()
-		hours(24)
+		for k in 4:
+			hours(6)
+			for a: Animal in Game.herd.animals.values(): a.sick = false
 		for a: Animal in Game.herd.animals.values():
-			a.sick = false
 			if a.ready: got += Game.herd.collect(a)["amount"]
 	ok(got >= 5 and Game.inventory.count("leche") == got, "la vaca da leche: %d en 5 días" % got)
 	ok(not c[1].ready, "el toro no da leche")
@@ -1450,3 +1453,64 @@ func test_sprinkler_and_greenhouse() -> void:
 	var way := PathFinder.find(Vector2(g) + Vector2(-0.5, 1.5), Vector2(g) + Vector2(0.5, 1.5), 0.3)
 	ok(way.size() > 3, "el camino rodea hasta la puerta: %d" % way.size())
 	ok(Game.farm.till(g + Vector2i(1, 1)) or Game.farm.tiles.has(g + Vector2i(1, 1)), "se ara dentro")
+
+func test_factories() -> void:
+	rich()
+	var seen := {}
+	for r: String in Data.recipes:
+		var d: Dictionary = Data.recipes[r]
+		var cost := 0.0
+		for use: Array in d["use"]:
+			for id: String in Factory.options(use): ok(Data.items.has(id), "ingrediente " + id)
+			cost += float(Data.items[Factory.options(use)[0]]["price"]) * float(use[1])
+		ok(float(Data.items[d["out"][0]]["price"]) * float(d["out"][1]) > cost * 1.1, "%s vale más que sus ingredientes" % r)
+		ok(Data.buildings[d["in"]]["kind"] == "factory" and int(d.get("level", 1)) <= Data.buildings[d["in"]]["levels"].size(), "edificio de " + r)
+		seen[d["in"]] = true
+	for b: String in Data.buildings: if Data.buildings[b]["kind"] == "factory": ok(seen.has(b), "recetas en " + b)
+	var at := build_spot("molino", Iso.cell(Game.player_tile))
+	ok(Game.builds.place("molino", at), "molino")
+	hours(15)
+	ok(Game.builds.works(0), "molino listo")
+	Game.inventory.stacks.clear()
+	ok(Factory.possible(0, "harina") == 0 and Factory.order(0, "harina", 1) == 0, "sin trigo no muele")
+	Game.inventory.add("trigo", 6, 2)
+	Game.inventory.add("trigo", 3, 0)
+	Game.inventory.add("girasol", 9)
+	ok(Factory.possible(0, "harina") == 3 and Factory.possible(0, "aceite") == 0, "tandas posibles; aceite pide nivel 2")
+	ok(Factory.order(0, "harina", 2) == 2 and Game.inventory.count("trigo") == 3 and Game.inventory.count("trigo", 0) == 0, "gasta primero lo sencillo")
+	ok(Factory.busy(Game.builds.list[0]) and Game.builds.why_not_remove(0) != "", "trabajando no se quita")
+	hours(1)
+	ok(Factory.ready_count(Game.builds.list[0]) == 2, "una tanda por hora")
+	hours(1)
+	ok(Factory.ready_count(Game.builds.list[0]) == 4 and not Factory.busy(Game.builds.list[0]), "terminó")
+	ok(Factory.collect(0) == 4 and Game.inventory.count("harina", 1) == 4, "calidad media")
+	ok(Factory.can_make("harina") and not Factory.can_make("queso") and "harina" in Game.deals.wanted("bruno"), "piden lo que puedes fabricar")
+	# con granero: se guarda solo y se repite
+	Game.inventory.add("madera", 300)
+	ok(Game.builds.place("granero", build_spot("granero", Iso.cell(Game.player_tile))), "granero")
+	hours(21)
+	Game.builds.store.add("trigo", 7)
+	Game.inventory.stacks.clear()
+	Game.inventory.add("trigo", 30)
+	Game.builds.list[0]["auto"] = "harina"
+	hours(6)
+	ok(Game.builds.store.count("harina") == 4 and Game.builds.store.count("trigo") == 1, "repetir usa solo el granero: %d" % Game.builds.store.count("harina"))
+	ok(Game.inventory.count("trigo") == 30, "no toca la mochila")
+	var save := Game.builds.to_save()
+	Game.builds.from_save(save)
+	ok(Game.builds.list[0]["auto"] == "harina", "guardar fábrica")
+	# partida vieja sin campos nuevos
+	Game.builds.list[0].erase("jobs"); Game.builds.list[0].erase("out"); Game.builds.list[0].erase("auto")
+	hours(2)
+	ok(not Factory.busy(Game.builds.list[0]), "fábrica sin datos no falla")
+	# mermelada mezcla frutas
+	Game.builds.list[0]["type"] = "fabrica"
+	Game.inventory.add("fresa", 2)
+	Game.inventory.add("durazno", 2)
+	ok(Factory.order(0, "mermelada", 1) == 1 and Game.inventory.count("fresa") == 0 and Game.inventory.count("durazno") == 0, "mezcla de frutas")
+
+func test_old_market_gets_new_goods() -> void:
+	var d := Game.market.to_save().duplicate(true)
+	for k: String in ["supply", "demand", "history"]: d[k].erase("queso")
+	Game.market.from_save(d)
+	ok(Game.market.price("queso") > 10.0, "producto nuevo en partida vieja")

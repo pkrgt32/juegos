@@ -111,6 +111,10 @@ def buildings():
     out['b_gallinero'] = house(3, 26, 20, lambda d: planks(R['straw'], d, 4), R['roofg'], W, chimney=False)
     out['b_silo'] = silo(); out['b_pozo'] = pump()
     out['b_taller'] = house(3, 28, 20, lambda d: plaster(R['stone'], d, 4), R['orange'], R['bark'], sign=lambda c, x, y: (c.line(x - 4, y + 3, x + 3, y - 3, R['steel'][1], 2), c.ball(x + 4, y - 3, 2, 2, R['steel'], 0)), chimney=False)
+    m = mill(); m.ay -= 6; out['b_molino'] = m
+    out['b_lecheria'] = house(3, 28, 22, lambda d: plaster(R['white'], d, 8), R['blue'], W, sign=lambda c, x, y: (c.rect(x - 2, y - 2, 5, 6, R['white'][3]), c.rect(x - 1, y - 4, 3, 2, R['blue'][2]), c.rect(x - 2, y + 1, 5, 1, R['blue'][3])))
+    out['b_fabrica'] = house(4, 34, 24, lambda d: plaster(R['orange'], d, 8), R['bark'], R['white'], sign=lambda c, x, y: (c.ball(x, y + 1, 5, 3.4, R['straw'], .1), c.line(x - 2, y - 1, x - 1, y + 1, R['wood'][2]), c.line(x + 1, y - 1, x + 2, y + 1, R['wood'][2])))
+    out['b_hilanderia'] = house(3, 28, 22, lambda d: planks(R['cream'], d), R['purple'], W, sign=lambda c, x, y: (c.ball(x, y, 4, 4, R['pink'], .1), c.line(x - 3, y - 1, x + 3, y + 1, R['pink'][1]), c.line(x - 2, y + 2, x + 2, y - 2, R['pink'][1])))
     out['b_aspersor'] = sprinkler(); out.update(glass(6))
     for n in (1, 2, 3, 4): out[f'obra_{n}'] = site(n)
     out.update(fences()); out['mill'] = mill(); out['forge'] = forge(out)

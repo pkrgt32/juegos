@@ -28,5 +28,21 @@
   "taller": {"name": "Taller", "size": 3, "hours": 16, "kind": "workshop", "desc": "Estaciona el tractor cerca y se repara solo.", "levels": [
     {"money": 900, "madera": 70, "range": 4, "repair": 0.02},
     {"money": 1500, "madera": 100, "range": 6, "repair": 0.04},
-    {"money": 2800, "madera": 160, "range": 9, "repair": 0.1}]}
+    {"money": 2800, "madera": 160, "range": 9, "repair": 0.1}]},
+  "molino": {"name": "Molino", "size": 3, "hours": 14, "kind": "factory", "desc": "Muele el trigo en harina, el maíz en pienso y prensa aceite.", "levels": [
+    {"money": 700, "madera": 60, "lines": 1, "queue": 12},
+    {"money": 1400, "madera": 120, "lines": 2, "queue": 30},
+    {"money": 2800, "madera": 180, "lines": 4, "queue": 80}]},
+  "lecheria": {"name": "Lechería", "size": 3, "hours": 16, "kind": "factory", "desc": "Convierte la leche en mantequilla y queso.", "levels": [
+    {"money": 1100, "madera": 70, "lines": 1, "queue": 12},
+    {"money": 2200, "madera": 140, "lines": 2, "queue": 30},
+    {"money": 4400, "madera": 210, "lines": 4, "queue": 80}]},
+  "fabrica": {"name": "Fábrica de alimentos", "size": 4, "hours": 20, "kind": "factory", "desc": "Hace pan, mermelada, jugo y pasteles.", "levels": [
+    {"money": 1600, "madera": 100, "lines": 1, "queue": 12},
+    {"money": 3200, "madera": 200, "lines": 2, "queue": 30},
+    {"money": 6400, "madera": 300, "lines": 4, "queue": 80}]},
+  "hilanderia": {"name": "Hilandería", "size": 3, "hours": 16, "kind": "factory", "desc": "Hila la lana y el algodón, y teje tela.", "levels": [
+    {"money": 1300, "madera": 80, "lines": 1, "queue": 12},
+    {"money": 2600, "madera": 160, "lines": 2, "queue": 30},
+    {"money": 5200, "madera": 240, "lines": 4, "queue": 80}]}
 }

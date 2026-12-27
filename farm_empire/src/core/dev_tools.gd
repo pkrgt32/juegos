@@ -90,6 +90,16 @@ static func fill_orders() -> void:
 static func full_practice() -> void:
 	for id: String in Data.tools: Game.tools._practice(id, 99999)
 
+static func ingredients() -> void:
+	for r: Dictionary in Data.recipes.values():
+		for use: Array in r["use"]: Game.inventory.add(Factory.options(use)[0], 12)
+
+static func finish_work() -> void:
+	for i in Game.builds.of_kind("factory"):
+		for k in 400:
+			if not Factory.busy(Game.builds.list[i]): break
+			Factory.hour(i)
+
 static func machines() -> void:
 	var m := Game.machines
 	while m.level < 3:

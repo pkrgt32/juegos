@@ -207,7 +207,11 @@ func interactables() -> Array[Dictionary]:
 			var t := here + Vector2i(x, y)
 			var d := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(player.tpos)
 			if Game.herd.tile_at.has(t): _offer(found, "corral", str(Game.herd.tile_at[t]), Game.herd.corral_name(Game.herd.tile_at[t]), d)
-			elif Game.builds.tile_at.has(t): _offer(found, "build", str(Game.builds.tile_at[t]), "Entrar: " + str(Game.builds.info(Game.builds.tile_at[t])["name"]), d)
+			elif Game.builds.tile_at.has(t):
+				var bi := Game.builds.tile_at[t]
+				var ready := Factory.ready_count(Game.builds.list[bi])
+				if ready > 0: _offer(found, "collect", str(bi), "Recoger %d productos" % ready, d - 0.01)
+				_offer(found, "build", str(bi), "Entrar: " + str(Game.builds.info(Game.builds.tile_at[t])["name"]), d)
 			elif Game.builds.glass_at.has(t) and t == Game.builds.glass_door(Game.builds.glass_at[t]): _offer(found, "build", str(Game.builds.glass_at[t]), "Ver: Invernadero", d)
 			elif Game.world.structure_at.has(t):
 				var w := structure_action(Game.world.structure_at[t])

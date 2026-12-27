@@ -1,6 +1,6 @@
 {
   "sequia": {"name": "Sequía en la región", "days": 3, "supply": {"verdura": 0.6, "grano": 0.65}},
-  "feria": {"name": "Feria gastronómica", "days": 2, "demand": {"fruta": 1.5, "verdura": 1.3, "animal": 1.3}},
+  "feria": {"name": "Feria gastronómica", "days": 2, "demand": {"fruta": 1.5, "verdura": 1.3, "animal": 1.3, "procesado": 1.35}},
   "plaga": {"name": "Plaga de langostas", "days": 3, "supply": {"grano": 0.5}},
   "textil": {"name": "Auge textil", "days": 4, "demand": {"fibra": 1.6, "animal": 1.2}},
   "importacion": {"name": "Importación masiva", "days": 2, "supply": {"grano": 1.6, "verdura": 1.4}},

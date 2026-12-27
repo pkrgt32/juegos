@@ -347,7 +347,7 @@ func _process(_delta: float) -> void:
 		var b := talk_buttons[i]
 		b.visible = i < _near.size() and _build.is_empty()
 		if b.visible:
-			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave"}[_near[i]["kind"]]
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta", "drive": "volante", "drive_off": "bajar", "machine": "llave", "collect": "cosecha"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
 	var plot := ""
 	for n in _near:
@@ -462,6 +462,9 @@ func _do(what: Dictionary) -> void:
 		_refresh()
 	elif what["kind"] == "refill":
 		if not Game.tools.refill(): toast("La regadera está llena", "")
+	elif what["kind"] == "collect":
+		if Factory.collect(int(what["id"])) > 0: Sfx.play("cosecha")
+		else: toast("Mochila llena", "bolsa")
 	elif what["kind"] == "gate":
 		Game.builds.toggle_gate(str_to_var(what["id"]))
 		Sfx.play("golpe")

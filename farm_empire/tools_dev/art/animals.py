@@ -90,6 +90,17 @@ def icons_():
     for y in (6, 10): c.rect(1, y, 14, 2, W[3]); c.rect(1, y + 1, 14, 1, W[1])
     for x in (2, 7, 12): c.rect(x, 3, 2, 11, W[4]); c.rect(x + 1, 3, 1, 11, W[2])
     c = new('camino'); c.poly([(6, 1), (10, 1), (14, 15), (2, 15)], R['dirt'][3]); [c.rect(x, y, 2, 1, R['dirt'][4]) for x, y in ((7, 3), (6, 7), (9, 9), (5, 12), (10, 13))]; [c.rect(x, y, 2, 1, R['dirt'][1]) for x, y in ((8, 5), (8, 12))]
+    c = new('harina'); c.poly([(3, 5), (13, 5), (14, 15), (2, 15)], R['white'][3]); c.rect(3, 5, 3, 9, R['white'][4]); c.rect(4, 2, 8, 3, R['white'][2]); c.rect(4, 4, 8, 1, R['blue'][2]); c.line(8, 13, 8, 8, R['straw'][1]); [c.p(x, y, R['straw'][2]) for x, y in ((7, 9), (9, 9), (7, 11), (9, 11), (8, 7))]
+    c = new('aceite'); c.rect(4, 6, 8, 9, R['yellow'][3]); c.rect(4, 6, 2, 9, R['yellow'][4]); c.rect(10, 6, 2, 9, R['yellow'][1]); c.rect(6, 3, 4, 3, R['yellow'][2]); c.rect(6, 1, 4, 2, R['wood'][2]); c.rect(5, 9, 6, 4, R['cream'][4]); c.rect(7, 10, 2, 2, R['orange'][2])
+    c = new('mantequilla'); c.poly([(2, 8), (10, 5), (14, 7), (14, 11), (6, 14), (2, 12)], R['yellow'][3]); c.poly([(2, 8), (10, 5), (14, 7), (6, 10)], R['yellow'][4]); c.line(6, 10, 6, 13, R['yellow'][2])
+    c = new('queso'); c.poly([(1, 9), (13, 3), (15, 8), (15, 13), (1, 13)], R['yellow'][3]); c.poly([(1, 8), (13, 3), (15, 8)], R['yellow'][4]); [c.ball(x, y, a, a, R['yellow'][:3], -.1) for x, y, a in ((5, 11, 1.4), (10, 10, 1.7), (13, 12, 1))]
+    c = new('pan'); c.ball(8, 9, 7, 4.8, R['orange'], .12); [c.line(x, 6, x + 2, 9, R['straw'][4], 1) for x in (4, 7, 10)]
+    c = new('mermelada'); c.rect(3, 5, 10, 10, R['red'][3]); c.rect(3, 5, 2, 10, R['pink'][3]); c.rect(11, 5, 2, 10, R['red'][1]); c.rect(3, 2, 10, 3, R['white'][3]); c.rect(3, 3, 10, 1, R['red'][2]); c.rect(5, 8, 6, 4, R['cream'][4]); c.rect(7, 9, 2, 2, R['red'][2])
+    c = new('jugo'); c.poly([(3, 4), (13, 4), (12, 15), (4, 15)], R['purple'][2]); c.poly([(3, 4), (6, 4), (6, 15), (4, 15)], R['purple'][3]); c.rect(3, 3, 10, 2, R['purple'][4]); c.line(9, 4, 12, 0, R['white'][3], 1)
+    c = new('pastel'); c.ball(8, 12, 6.6, 3, R['pink'], .1); c.rect(2, 7, 13, 5, R['pink'][3]); c.ball(8, 7, 6.6, 2.6, R['white'], .3); [c.p(x, 9, R['white'][4]) for x in (3, 6, 7, 11, 13)]; c.ball(8, 4, 2, 2, R['red'], .1)
+    c = new('hilo'); c.rect(3, 1, 10, 3, R['wood'][3]); c.rect(3, 12, 10, 3, R['wood'][2]); c.rect(4, 4, 8, 8, R['blue'][3]); [c.rect(4, y, 8, 1, R['blue'][2]) for y in (5, 7, 9, 11)]; c.rect(4, 4, 2, 8, R['blue'][4])
+    c = new('tela'); c.rect(2, 5, 12, 9, R['purple'][2]); c.rect(2, 5, 12, 3, R['purple'][3]); c.ball(4, 7, 2.6, 2.6, R['purple'], .2); [c.rect(x, 10, 1, 1, R['cream'][4]) for x in (4, 7, 10, 13)]; [c.rect(x, 12, 1, 1, R['cream'][4]) for x in (5, 8, 11)]
+    c = new('cosecha'); c.rect(2, 7, 12, 7, R['wood'][2]); [c.rect(2, y, 12, 1, R['wood'][1]) for y in (9, 12)]; c.rect(2, 7, 2, 7, R['wood'][3]); c.ball(5, 6, 2.6, 2.6, R['red'], .1); c.ball(10, 6, 2.8, 2.6, R['yellow'], .1); c.ball(8, 4, 2.4, 2.4, R['leaf'], .1)
     c = new('corazon'); c.ball(5, 6, 3.6, 3.6, R['red'], .2); c.ball(11, 6, 3.6, 3.6, R['red'], .1); c.poly([(1, 7), (15, 7), (8, 15)], R['red'][3])
     for x in o.values(): x.outline()
     return o

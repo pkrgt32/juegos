@@ -10,10 +10,17 @@
 | 6. Economía | Hecha: oferta y demanda, eventos, pedidos, contratos, confianza y subastas |
 | 7. Terrenos y construcción | Hecha: terrenos, ampliaciones, caminos, corrales, cinco edificios con niveles y cercas |
 | 8. Maquinaria | Hecha: tractor que se maneja, 7 implementos, aspersores, invernadero y taller |
-| 9. Industria | Pendiente |
+| 9. Industria | Hecha: 4 edificios, 12 recetas en cadena, trabajo por horas y en automático |
 | 10. Progresión | Pendiente (hay misiones guiadas) |
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
+
+## 0.6.0: industria (fase 9)
+- Molino, lechería, fábrica de alimentos e hilandería: trigo → harina → pan; leche → mantequilla y queso; fruta → mermelada; uva → jugo; lana y algodón → hilo → tela; girasol → aceite; maíz → pienso; y pastel, que junta varias cadenas.
+- Trabajan por horas del juego, por tandas, con humo o aspas girando. Una burbuja avisa que hay algo que recoger.
+- Con granero, lo hecho se guarda solo y "Repetir" sigue produciendo mientras haya ingredientes ahí.
+- La calidad del producto es la media de lo que entra. Todo se vende en el mercado y los vecinos piden lo que puedas fabricar.
+- Añadir una receta es una entrada en `data/recipes.json`.
 
 ## 0.5.0: maquinaria (fase 8)
 - Tractor que se maneja con la palanca o tocando el destino. Tres niveles: más rápido, menos diésel y franjas de 3 o 5 casillas.
