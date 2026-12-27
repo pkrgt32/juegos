@@ -3,7 +3,8 @@ extends GameModule
 ## Agricultura: tierra, agua, fertilidad, malezas, enfermedad y crecimiento hora a hora.
 
 const DRY := 0.15
-const EVAPORATION := 0.034
+## Un riego completo dura unos 3 días con suelo y clima normales.
+const EVAPORATION := 0.0125
 const SEASON_HEAT := [1.0, 1.35, 0.9, 0.6]
 
 var tiles: Dictionary[Vector2i, FarmTile] = {}
@@ -31,7 +32,7 @@ func untill(t: Vector2i) -> void:
 
 func plant(t: Vector2i, crop: String) -> bool:
 	var ft := get_tile(t)
-	if ft == null or ft.crop != "": return false
+	if ft == null or (ft.crop != "" and not ft.is_dead()): return false
 	ft.plant(crop)
 	_changed(t)
 	return true
@@ -107,20 +108,20 @@ func _grow(ft: FarmTile, raining: bool) -> void:
 	var c: Dictionary = Data.crops[ft.crop]
 	var in_season: bool = float(Game.clock.season()) in c["seasons"]
 	var enough := ft.water >= float(c.get("min_water", DRY))
-	var rate := 1.0 if enough else 0.25
+	var rate := 1.0 if enough else 0.35
 	rate *= 0.65 + 0.7 * ft.fertility
 	rate *= 1.0 - 0.6 * ft.weeds
-	if not in_season: rate *= 0.0 if c.get("hardy", false) else 0.2
-	if ft.sick: rate *= 0.4
+	if not in_season: rate *= 0.0 if c.get("hardy", false) else 0.4
+	if ft.sick: rate *= 0.5
 	ft.growth = minf(1.0, ft.growth + rate / (float(c["days"]) * 24.0))
 	ft.hours += 1
 	ft.care += (0.5 if enough else 0.0) + 0.3 * (1.0 - ft.weeds) + (0.0 if ft.sick else 0.2)
 	var risk := 0.0004 + (0.0012 if ft.weeds > 0.6 else 0.0) + (0.0005 if raining else 0.0)
 	if not ft.sick and Game.rng.randf() < risk: ft.sick = true
 	var harm := 0.0
-	if ft.water <= 0.0: harm += 0.015
-	if ft.sick: harm += 0.012
-	if not in_season and not c.get("hardy", false): harm += 0.012
+	if ft.water <= 0.0: harm += 0.005
+	if ft.sick: harm += 0.004
+	if not in_season and not c.get("hardy", false): harm += 0.003
 	ft.health = maxf(0.0, ft.health - harm) if harm > 0.0 else minf(1.0, ft.health + 0.01)
 
 ## Solo se redibuja la casilla cuando cambia algo que se ve.
@@ -143,7 +144,7 @@ func describe(t: Vector2i) -> String:
 	var ft := get_tile(t)
 	if ft == null: return ""
 	var s := "Tierra arada"
-	if ft.is_dead(): s = "Cultivo marchito: usa la pala"
+	if ft.is_dead(): s = "Cultivo marchito: siembra encima o quítalo"
 	elif ft.crop != "":
 		s = "%s %s" % [Data.crops[ft.crop]["name"], "listo" if ft.is_ripe() else "%d%%" % int(ft.growth * 100)]
 		if ft.sick: s += " · enfermo"

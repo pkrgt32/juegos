@@ -15,6 +15,13 @@
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
 
+## 0.1.1: ajustes tras la primera prueba en teléfono
+- Tocar cualquier casilla: el personaje camina y la trabaja. Arrastrar el dedo marca varias. El toque se ajusta si cae al lado.
+- Barra de herramientas y semillas siempre visible; la herramienta elegida se ve en la mano.
+- Un riego dura unos 3 días (antes 1), la regadera carga el doble y las plantas aguantan mucho más sin cuidado. Una gota avisa la sed.
+- Zanahoria, trigo y papa crecen más rápido. Se puede sembrar sobre lo marchito.
+- Sonido nocturno nuevo: brisa y grillos suaves.
+
 ## 0.1.0: primer prototipo
 Primera versión jugable: mundo de siete regiones, 12 cultivos, día y noche, estaciones, clima, mercado dinámico, nueve parcelas y guardado.
 

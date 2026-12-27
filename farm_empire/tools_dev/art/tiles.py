@@ -117,7 +117,6 @@ def cursor(col):
         for x in range(32):
             if in_diamond(x, y):
                 a, b = tc(x, y); m = min(a, b, 1 - a, 1 - b)
-                corner = (min(a, 1 - a) < .34 and min(b, 1 - b) < .34)
-                if m < .075 and corner: c.p(x, y, col)
-                else: c.p(x, y, col[:3] + (46,))
+                if m < .09: c.p(x, y, col)
+                else: c.p(x, y, col[:3] + (70,))
     return c

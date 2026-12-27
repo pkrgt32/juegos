@@ -333,6 +333,12 @@ func _refresh_tile(ch: Chunk, t: Vector2i) -> void:
 		s.material = Art.sway_material
 		if ft.sick and not ft.is_dead(): s.modulate = Color(1.0, 0.86, 0.45)
 		holder.add_child(s)
+		if ft.water <= FarmSystem.DRY and not ft.is_dead() and not ft.is_ripe():
+			var drop := Sprite2D.new()
+			drop.texture = Art.icon("gota")
+			drop.position = Vector2(0, -float(s.texture.get_height()) * 0.5 - 12)
+			drop.scale = Vector2.ONE * 0.75
+			holder.add_child(drop)
 	_place(ch, holder, Iso.center(t))
 	ch.crops[t] = holder
 

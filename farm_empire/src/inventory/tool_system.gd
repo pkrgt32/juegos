@@ -68,12 +68,19 @@ func use(t: Vector2i, dir: Vector2i) -> Dictionary:
 		elif q == t: why = r["msg"]
 	return _res(ok, "" if ok else why)
 
+static func is_water_source(t: Vector2i) -> bool:
+	if Game.world.feature(t) == WorldMap.F.WATER: return true
+	return Game.world.structure_at.has(t) and Data.structure_types[Data.structures[Game.world.structure_at[t]][0]].get("action", "") == "refill"
+
 func _use_tool(id: String, t: Vector2i) -> Dictionary:
 	var farm := Game.farm
 	var ft := farm.get_tile(t)
 	var obj := Game.world.object_at(t)
 	# Lo maduro se cosecha con cualquier herramienta menos la pala: evita cambiar a cada paso en el móvil.
 	if ft != null and ft.is_ripe() and id != "pala" and (id != "regadera" or ft.water > 0.9): return _harvest(t)
+	if ft != null and ft.is_dead() and id != "regadera" and id != "hacha":
+		farm.remove_crop(t)
+		return _done("clear", "azada")
 	if obj != "" and Data.objects[obj].get("tool", "") == id: return _hit(t, obj)
 	match id:
 		"azadon":
@@ -82,7 +89,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 			if not Game.land.is_owned(t): return _res(false, "Este terreno no es tuyo")
 			return _res(false, _blocked(obj))
 		"regadera":
-			if Game.world.feature(t) == WorldMap.F.WATER: return _res(refill(), "La regadera está llena")
+			if is_water_source(t): return _res(refill(), "La regadera está llena")
 			if ft == null: return _res(false, "Solo se riega tierra arada")
 			if ft.water > 0.9: return _res(false, "Ya está húmeda")
 			if can_water <= 0: return _res(false, "Regadera vacía: llénala en un pozo o en el río")
@@ -97,9 +104,6 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 			return _res(false, "Aquí no hay nada que cortar")
 		"pala":
 			if ft != null:
-				if ft.is_dead():
-					farm.remove_crop(t)
-					return _done("clear", "azada")
 				if ft.crop == "":
 					farm.untill(t)
 					return _done("untill", "azada")
@@ -133,6 +137,8 @@ func _use_item(id: String, t: Vector2i) -> Dictionary:
 		ok = farm.cure(t)
 		why = "Este cultivo no está enfermo"
 	if not ok: return _res(false, why)
+	if it.has("crop") and not (float(Game.clock.season()) in Data.crops[it["crop"]]["seasons"]):
+		Events.toast.emit("Fuera de temporada: crecerá lento y débil", "")
 	Game.inventory.remove(id, 1)
 	if Game.inventory.count(id) == 0: equip("mano")
 	return _done("plant" if it.has("crop") else "care", "siembra")

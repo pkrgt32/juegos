@@ -1,12 +1,12 @@
 [
  {
-  "text": "Usa el azadón para arar 6 casillas",
+  "text": "Con el azadón, toca el suelo y ara 6 casillas",
   "deed": "till",
   "n": 6,
   "money": 20
  },
  {
-  "text": "Siembra 6 semillas (botón de herramientas)",
+  "text": "Elige unas semillas abajo y siembra 6",
   "deed": "plant",
   "n": 6,
   "money": 20

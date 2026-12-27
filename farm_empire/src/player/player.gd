@@ -4,13 +4,16 @@ extends Actor
 
 const SPEED := 6.0
 const REACH := 2.3
-const SWING := 0.34
+const SWING := 0.26
 
 var stick := Vector2.ZERO
 var holding := false
 var view: WorldView
-## Casilla elegida tocando la pantalla; se olvida al caminar.
-var picked := Vector2i(-1, -1)
+## Casillas tocadas pendientes de trabajar, en orden. El joystick las cancela.
+var queue: Array[Vector2i] = []
+## Punto al que camina tras tocar un lugar sin trabajo (INF = ninguno).
+var walk_goal := Vector2.INF
+var _stuck := 0.0
 var _busy := 0.0
 var _tool: Sprite2D
 var _last_msg := ""
@@ -21,9 +24,10 @@ func _ready() -> void:
 	setup("player", Game.player_tile)
 	facing = Game.player_facing
 	_tool = Sprite2D.new()
-	_tool.visible = false
 	add_child(_tool)
+	Events.tool_changed.connect(func(_id: String) -> void: cancel())
 	pose(0)
+	_hold_tool()
 
 func input_dir() -> Vector2:
 	var v := stick
@@ -33,27 +37,70 @@ func input_dir() -> Vector2:
 		if v == Vector2.ZERO: v = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	return dir_vector(dir_index(v)) if v.length() > 0.25 else Vector2.ZERO
 
+func cancel() -> void:
+	queue.clear()
+	walk_goal = Vector2.INF
+	_stuck = 0.0
+
+## La casilla de enfrente o, si ahí no hay nada que hacer, la más cercana hacia ese lado que sí lo tenga.
 func target() -> Vector2i:
-	if picked.x >= 0: return picked
-	return Iso.cell(tpos) + DIR_TILE[facing]
+	if not queue.is_empty(): return queue[0]
+	var here := Iso.cell(tpos)
+	var front := here + DIR_TILE[facing]
+	if can_work(front): return front
+	for t: Vector2i in [here, here + DIR_TILE[(facing + 1) % 8], here + DIR_TILE[(facing + 7) % 8]]:
+		if can_work(t): return t
+	return front
+
+func can_work(t: Vector2i) -> bool: return _cursor_color(t) >= 2
 
 func _process(delta: float) -> void:
 	_msg_cool -= delta
-	if Game.pause_count > 0: 
+	if Game.pause_count > 0:
 		pose(0)
 		return
-	if _busy > 0.0:
-		_animate_swing(delta)
+	if _busy > 0.0: _animate_swing(delta)
 	else:
 		var d := input_dir()
 		if d != Vector2.ZERO:
-			picked = Vector2i(-1, -1)
+			cancel()
 			walk(d, SPEED, delta, true)
 			_sync()
+		elif not queue.is_empty(): _work_queue(delta)
+		elif walk_goal != Vector2.INF:
+			if walk_goal.distance_to(tpos) < 0.25 or not _walk_to(walk_goal, delta): cancel()
 		else: pose(0)
-		if holding: use_tool()
-	var t := target()
+		if holding and queue.is_empty(): use_tool()
+	if _busy <= 0.0: _hold_tool()
+	var t := Iso.cell(walk_goal) if walk_goal != Vector2.INF else target()
 	view.show_cursor(t, _cursor_color(t))
+
+func _work_queue(delta: float) -> void:
+	var t := queue[0]
+	var c := Vector2(t) + Vector2(0.5, 0.5)
+	if not can_work(t): queue.pop_front()
+	elif c.distance_to(tpos) <= REACH:
+		_face(t)
+		var ok := use_tool()
+		# Un árbol necesita varios golpes: sigue en la cola mientras quede trabajo.
+		if not ok or not can_work(t): queue.erase(t)
+	elif not _walk_to(c, delta):
+		cancel()
+		Events.toast.emit("No puedo llegar ahí", "")
+
+## Da un paso hacia el punto. Devuelve false si lleva un momento sin acercarse.
+func _walk_to(goal: Vector2, delta: float) -> bool:
+	var before := goal.distance_to(tpos)
+	var to := (Iso.to_world(goal) - position) * Vector2(1, 2)
+	walk(to.normalized(), SPEED, delta, true)
+	_sync()
+	_stuck = _stuck + delta if before - goal.distance_to(tpos) < delta * 0.8 else 0.0
+	return _stuck < 0.5
+
+func _face(t: Vector2i) -> void:
+	if t == Iso.cell(tpos): return
+	facing = dir_index((Iso.center(t) - position) * Vector2(1, 2))
+	Game.player_facing = facing
 
 func _sync() -> void:
 	Game.player_tile = tpos
@@ -67,21 +114,47 @@ func _sync() -> void:
 
 func stepped() -> void: Sfx.play("paso")
 
-## Tocar una casilla cercana la trabaja; tocar una lejana solo hace que el jugador mire hacia allá.
+## Tocar una casilla la trabaja, caminando hasta ella si hace falta. Tocar otro lugar camina hacia allá.
 func tap(world_pos: Vector2) -> void:
-	if _busy > 0.0: return
 	var tp := Iso.to_tile(world_pos)
-	var t := Iso.cell(tp)
-	var delta_w := Iso.center(t) - position
-	if t != Iso.cell(tpos): facing = dir_index(Vector2(delta_w.x, delta_w.y * 2.0))
-	Game.player_facing = facing
-	if (Vector2(t) + Vector2(0.5, 0.5)).distance_to(tpos) <= REACH:
-		picked = t
-		use_tool()
+	var t := _snap(tp)
+	if can_work(t):
+		walk_goal = Vector2.INF
+		if not t in queue: queue.append(t)
+		return
+	cancel()
+	if tp.distance_to(tpos) <= REACH:
+		_face(t)
+		_say(Game.tools.use(t, DIR_TILE[facing])["msg"])
+	else: walk_goal = tp
 
-func use_tool() -> void:
-	if _busy > 0.0: return
+## Arrastrar el dedo va añadiendo casillas, como pintar.
+func paint(world_pos: Vector2) -> void:
+	var t := Iso.cell(Iso.to_tile(world_pos))
+	if can_work(t) and not t in queue and queue.size() < 60:
+		walk_goal = Vector2.INF
+		queue.append(t)
+
+## El dedo es impreciso: si por poco no tocó una casilla con trabajo, usa esa.
+## Al arar no se ajusta, para no abrir tierra donde no se pidió.
+func _snap(tp: Vector2) -> Vector2i:
+	var t := Iso.cell(tp)
+	if can_work(t) or Game.tools.equipped == "azadon": return t
+	var best := t
+	var best_d := 0.95
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var q := t + Vector2i(x, y)
+			var d := (Vector2(q) + Vector2(0.5, 0.5)).distance_to(tp)
+			if d < best_d and can_work(q):
+				best_d = d
+				best = q
+	return best
+
+func use_tool() -> bool:
+	if _busy > 0.0: return false
 	var t := target()
+	if holding: _face(t)
 	var obj_before := Game.world.object_at(t)
 	var r := Game.tools.use(t, DIR_TILE[facing])
 	if r["ok"]:
@@ -89,12 +162,25 @@ func use_tool() -> void:
 		_start_swing()
 		if obj_before != "": view.shake_object(t)
 		view.pop_crop(t)
-		picked = Vector2i(-1, -1) if not holding else picked
-	elif r["msg"] != "" and (_msg_cool <= 0.0 or r["msg"] != _last_msg):
-		_last_msg = r["msg"]
-		_msg_cool = 1.6
-		Events.toast.emit(r["msg"], "")
-		if not holding: Sfx.play("error")
+	else: _say(r["msg"])
+	return r["ok"]
+
+func _say(msg: String) -> void:
+	if msg == "" or (_msg_cool > 0.0 and msg == _last_msg): return
+	_last_msg = msg
+	_msg_cool = 1.6
+	Events.toast.emit(msg, "")
+	if not holding: Sfx.play("error")
+
+## En reposo y al caminar la herramienta se ve en la mano.
+func _hold_tool() -> void:
+	var side := -1.0 if facing >= 5 else 1.0
+	_tool.texture = Art.icon(Game.tools.equipped)
+	_tool.visible = Game.tools.equipped != "mano"
+	_tool.flip_h = side < 0
+	_tool.position = Vector2(8 * side, -12)
+	_tool.rotation = side * 0.15
+	_tool.show_behind_parent = facing in [3, 4, 5]
 
 func _start_swing() -> void:
 	_tool.texture = Art.icon(Game.tools.equipped)
@@ -111,9 +197,7 @@ func _animate_swing(delta: float) -> void:
 	_tool.position = Vector2((3 if up else 13) * side, -30 if up else -12)
 	_tool.rotation = side * (-0.7 if up else 1.0)
 	_tool.show_behind_parent = facing in [3, 4, 5]
-	if _busy <= 0.0:
-		_tool.visible = false
-		pose(0)
+	if _busy <= 0.0: pose(0)
 
 ## Blanco: neutro. Verde: hay algo que hacer. Amarillo: listo para cosechar.
 func _cursor_color(t: Vector2i) -> int:
@@ -122,10 +206,14 @@ func _cursor_color(t: Vector2i) -> int:
 	var id := Game.tools.equipped
 	var obj := Game.world.object_at(t)
 	if obj != "" and Data.objects[obj].get("tool", "") == id: return 2
+	var dead := ft != null and ft.is_dead()
+	if dead and id in ["azadon", "hoz", "mano"]: return 2
 	match id:
 		"azadon": return 2 if Game.farm.can_till(t) else 0
-		"regadera": return 2 if ft != null and ft.water <= 0.9 or Game.world.feature(t) == WorldMap.F.WATER else 0
+		"regadera":
+			if ToolSystem.is_water_source(t): return 2 if Game.tools.can_water < Game.tools.can_capacity() else 0
+			return 2 if ft != null and ft.water <= 0.9 else 0
 		"hoz": return 2 if ft != null and ft.weeds >= 0.2 else 0
 		"pala": return 2 if ft != null and (ft.is_dead() or ft.crop == "") else 0
-	if Data.items.has(id) and Data.items[id].has("crop"): return 2 if ft != null and ft.crop == "" else 0
+	if Data.items.has(id) and Data.items[id].has("crop"): return 2 if ft != null and (ft.crop == "" or dead) else 0
 	return 0

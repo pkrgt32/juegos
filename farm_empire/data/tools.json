@@ -1,7 +1,7 @@
 {
   "mano": {"name": "Mano", "levels": 1, "desc": "Cosecha y recoge."},
   "azadon": {"name": "Azadón", "levels": 3, "desc": "Ara la tierra de tus terrenos."},
-  "regadera": {"name": "Regadera", "levels": 3, "capacity": [20, 40, 70], "desc": "Riega. Se llena en agua o en un pozo."},
+  "regadera": {"name": "Regadera", "levels": 3, "capacity": [40, 80, 150], "desc": "Riega. Se llena en agua o en un pozo."},
   "hoz": {"name": "Hoz", "levels": 3, "desc": "Cosecha, quita malezas y corta hierba."},
   "hacha": {"name": "Hacha", "levels": 3, "desc": "Tala árboles: da madera."},
   "pala": {"name": "Pala", "levels": 3, "desc": "Saca piedras, tocones y cultivos marchitos."},

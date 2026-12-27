@@ -129,11 +129,36 @@ func test_neglect_kills() -> void:
 	var t := free_tile()
 	Game.farm.till(t)
 	Game.farm.plant(t, "trigo")
-	for i in 400:
+	for i in 500:
 		Game.weather.today = "sol"
 		Game.weather.tomorrow = "sol"
 		hours(1)
 	ok(Game.farm.get_tile(t).is_dead(), "sin agua se marchita")
+	ok(Game.farm.plant(t, "papa") and not Game.farm.get_tile(t).is_dead(), "se puede sembrar sobre lo marchito")
+
+## Un jugador que riega una sola vez al sembrar debe lograr su primera cosecha.
+func test_first_harvest_is_forgiving() -> void:
+	var plot: Array[Vector2i] = []
+	for i in 20:
+		var t := free_tile()
+		Game.farm.till(t)
+		Game.farm.plant(t, "trigo" if i < 10 else "zanahoria")
+		Game.farm.water(t)
+		plot.append(t)
+	for i in 24 * 3:
+		Game.weather.today = "sol"
+		Game.weather.tomorrow = "sol"
+		hours(1)
+	var ripe := 0
+	for t in plot: ripe += int(Game.farm.get_tile(t).is_ripe())
+	ok(ripe >= 17, "con un solo riego maduran casi todos: %d de 20" % ripe)
+	for i in 24 * 3:
+		Game.weather.today = "sol"
+		Game.weather.tomorrow = "sol"
+		hours(1)
+	var dead := 0
+	for t in plot: dead += int(Game.farm.get_tile(t).is_dead())
+	ok(dead == 0, "seis días sin volver a regar no matan: %d" % dead)
 
 func test_watered_beats_dry_and_regrow() -> void:
 	var a := free_tile()
@@ -163,7 +188,7 @@ func test_tools() -> void:
 	Game.tools.can_water = 0
 	ok(not Game.tools.use(t, Vector2i(1, 0))["ok"], "regadera vacía no riega")
 	Game.tools.refill()
-	ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and Game.tools.can_water == 19, "regar gasta agua")
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and Game.tools.can_water == Game.tools.can_capacity() - 1, "regar gasta agua")
 	Game.tools.equip("pala")
 	ok(not Game.tools.use(t, Vector2i(1, 0))["ok"], "la pala no arranca un cultivo vivo")
 	Game.farm.get_tile(t).growth = 1.0

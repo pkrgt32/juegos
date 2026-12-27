@@ -20,7 +20,7 @@ func _ready() -> void:
 		var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
 		s.loop = true
 		p.stream = s
-		p.volume_db = -6.0 if n == "musica" else -4.0
+		p.volume_db = {"musica": -6.0, "noche": -10.0}.get(n, -4.0)
 		add_child(p)
 		_loops[n] = p
 	Events.hour_passed.connect(func(_h: int) -> void: refresh())

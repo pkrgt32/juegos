@@ -30,6 +30,17 @@ def music():
     for i, m in enumerate(mel):
         if m: put(i * b, tone(hz(m), 1.5 * b, 'tri', 2.5), .42); put((i + .5) * b, tone(hz(m), 1 * b, 'sin', 3), .1)
     n = int(SR * L); out[:len(out) - n] += out[n:]; return out[:n]
+def night():
+    """Brisa grave y grillos lejanos: pulsos con entrada y salida suaves, espaciados al azar."""
+    L = 16; n = int(SR * (L + .4)); f = np.fft.rfftfreq(n, 1 / SR); sp = np.fft.rfft(rng.normal(0, 1, n)); sp *= np.exp(-(f / 260) ** 2)
+    wind = np.fft.irfft(sp, n); wind /= np.abs(wind).max(); wind *= .55 + .45 * np.sin(2 * np.pi * np.arange(n) / SR / 8)
+    out = wind * .5; at = .8
+    while at < L - 1:
+        hz = rng.uniform(2100, 2500); v = rng.uniform(.05, .13)
+        for k in range(3):
+            m = int(SR * .055); p = np.sin(2 * np.pi * hz * np.arange(m) / SR) * np.hanning(m) * v; i = int((at + k * .085) * SR); out[i:i + m] += p
+        at += rng.uniform(.9, 2.2)
+    return loopfade(out)
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); e = lambda x, p=4: x * env(len(x), .003, p)
     save('paso', e(noise(.07, 9)), .25); save('azada', seq((0, e(noise(.16, 14))), (0, tone(110, .12, 'sin', 4, -.5)))); save('agua', seq(*[(i * .05, tone(500 + rng.uniform(0, 700), .09, 'sin', 3, .5) * .5) for i in range(7)], (0, e(noise(.4, 3), 2) * .3)), .5)
@@ -39,4 +50,4 @@ if __name__ == '__main__':
     save('lluvia', loopfade(noise(4.4, 2)), .3, True)
     x = np.zeros(int(SR * 6)); 
     for k in range(9): s = int(rng.uniform(0, 5.2) * SR); c = seq(*[(i * .09, tone(rng.uniform(2400, 3600), .08, 'sin', 2, rng.uniform(-.2, .3))) for i in range(rng.integers(2, 5))]); x[s:s + len(c)] += c[:len(x) - s] * rng.uniform(.3, 1)
-    save('dia', x, .16, True); y = np.sin(2 * np.pi * 4200 * t(4)) * (np.sin(2 * np.pi * 14 * t(4)) > .2) * (np.sin(2 * np.pi * .75 * t(4)) > 0); save('noche', y, .07, True); save('musica', music(), .5, True)
+    save('dia', x, .16, True); save('noche', night(), .3, True); save('musica', music(), .5, True)

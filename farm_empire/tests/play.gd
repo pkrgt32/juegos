@@ -55,15 +55,14 @@ func press(text: String) -> bool:
 	return true
 
 func pick_tool(id: String) -> void:
-	await tap(mid(main.hud.tools_button))
-	await frames(2)
-	for b: TouchButton in main.hud._strip.get_children():
+	for b: TouchButton in main.hud._bar.get_children() + main.hud._bag.get_children():
 		if b.icon_id == id:
 			await tap(mid(b))
 			break
 	ok(Game.tools.equipped == id, "equipar " + id)
 
 func teleport(at: Vector2) -> void:
+	main.world.player.cancel()
 	main.world.player.tpos = at
 	main.world.player.position = Iso.to_world(at)
 	main.world.player._sync()
@@ -125,9 +124,25 @@ func granja() -> void:
 		await secs(0.4)
 	ok(Game.quests.index >= 3, "misiones de arar, sembrar y regar: %d" % Game.quests.index)
 	await shot("cultivo")
-	await tap(mid(main.hud.tools_button))
-	await shot("herramientas")
-	await tap(mid(main.hud.tools_button))
+	# tocar lejos: camina solo y trabaja; arrastrar: varias casillas de una vez
+	await pick_tool("azadon")
+	var n0 := Game.farm.tiles.size()
+	var goal := Vector2i(146, 161)
+	var g := Iso.center(goal)
+	await tap(main.world.get_canvas_transform() * g)
+	await secs(2.0)
+	ok(Game.farm.tiles.has(goal), "tocar lejos camina y ara")
+	await frames(40)
+	touch(main.world.get_canvas_transform() * Iso.center(Vector2i(145, 163)), true)
+	for k in 13:
+		drag(main.world.get_canvas_transform() * Iso.to_world(Vector2(145.5 + k * 0.25, 163.5)))
+		await frames(1)
+	touch(main.world.get_canvas_transform() * Iso.center(Vector2i(148, 163)), false)
+	await secs(3.0)
+	ok(Game.farm.tiles.size() - n0 >= 4, "arrastrar ara varias: %d" % (Game.farm.tiles.size() - n0))
+	await shot("barra")
+	Game.farm.get_tile(tiles[1]).water = 0.0
+	Events.tile_changed.emit(tiles[1])
 	# muestrario de los 12 cultivos maduros
 	var i := 0
 	var keys := Data.crops.keys()
@@ -138,6 +153,7 @@ func granja() -> void:
 		i += 1
 	await frames(5)
 	await shot("maduros")
+	await teleport(Vector2(141.5, 161.5))
 	await pick_tool("hoz")
 	for t in tiles:
 		await tap(main.world.get_canvas_transform() * Iso.center(t))

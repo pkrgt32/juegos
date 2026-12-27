@@ -12,7 +12,7 @@ Simulador agrícola isométrico 2D en pixel art para Android, sin conexión. Hec
 2. Ábrelo, pulsa **Importar** y elige `farm_empire/project.godot`.
 3. Pulsa **F5**.
 
-Teclado: WASD caminar, espacio usar herramienta, E interactuar, Q herramientas, I mochila, M mapa, Esc pausa. El ratón hace de dedo.
+Teclado: WASD caminar, espacio usar herramienta, E interactuar, 1 a 9 herramientas y semillas, I mochila, M mapa, Esc pausa. El ratón hace de dedo.
 
 ### Crear el APK
 Configura el SDK de Android y Java en *Editor > Ajustes del editor > Exportar > Android*, y después:
