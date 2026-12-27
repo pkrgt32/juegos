@@ -14,6 +14,11 @@ signal corral_changed(area: Rect2i)
 signal herd_changed
 ## Pide a la interfaz mover un corral o su puerta.
 signal edit_corral(index: int)
+## Edificios: el área que cambió, y pedidos a la interfaz para colocar uno nuevo o mover el que ya está.
+signal builds_changed(area: Rect2i)
+signal start_building(type: String)
+signal edit_building(index: int)
+signal fence_changed(tile: Vector2i)
 signal inventory_changed
 signal money_changed(money: int)
 signal market_changed

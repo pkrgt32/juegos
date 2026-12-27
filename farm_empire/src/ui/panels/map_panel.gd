@@ -72,6 +72,8 @@ func _draw_map() -> void:
 	for id: String in Data.parcels:
 		var c := Game.land.rect(id).get_center()
 		if Game.world.discovered.has(Game.world.chunk_of(c)): _mark(m * Vector2(c), "casa" if Game.land.owned.has(id) else "moneda", 26)
+	for i in Game.builds.list.size():
+		if Game.builds.list[i] != null: _mark(m * Vector2(Game.builds.rect(i).get_center()), "construir", 18)
 	for id: String in Data.npcs:
 		var at := Vector2(Data.npcs[id]["at"][0], Data.npcs[id]["at"][1])
 		if Data.npcs[id].has("buys") and Game.world.discovered.has(Game.world.chunk_of(Iso.cell(at))): _mark(m * at, "bolsa", 20)

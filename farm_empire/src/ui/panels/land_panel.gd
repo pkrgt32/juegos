@@ -66,10 +66,10 @@ func _detail() -> void:
 				Game.land.sell(parcel)
 				Sfx.play("moneda")
 				rebuild()))
-		var pens := Game.herd.has_corral_on(parcel)
+		var pens := Game.herd.has_corral_on(parcel) or Game.builds.has_build_on(parcel)
 		b.disabled = Game.land.owned.size() <= 1 or pens
 		row.add_child(b)
-		if pens: row.add_child(UiKit.label("Quita primero el corral.", 27))
+		if pens: row.add_child(UiKit.label("Quita primero los corrales y edificios.", 27))
 		elif b.disabled: row.add_child(UiKit.label("Es tu único terreno: no puedes venderlo.", 27))
 	else:
 		var price := Game.land.price(parcel)
@@ -96,5 +96,5 @@ func _buildable() -> int:
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			if LandSystem.is_plot(parcel) and Data.parcels.has(Game.land.parcel_at(Vector2i(x, y))): continue
-			if Game.world.is_arable(Vector2i(x, y)) and Game.world.object_at(Vector2i(x, y)) == "" and not (Game.land.is_path(Vector2i(x, y)) if Game.land.owned.has(parcel) else (x - r.position.x) % 6 == 0 or (y - r.position.y) % 5 == 0) and not Game.herd.tile_at.has(Vector2i(x, y)): n += 1
+			if Game.world.is_arable(Vector2i(x, y)) and Game.world.object_at(Vector2i(x, y)) == "" and not (Game.land.is_path(Vector2i(x, y)) if Game.land.owned.has(parcel) else (x - r.position.x) % 6 == 0 or (y - r.position.y) % 5 == 0) and not Game.herd.tile_at.has(Vector2i(x, y)) and not Game.builds.has(Vector2i(x, y)): n += 1
 	return n

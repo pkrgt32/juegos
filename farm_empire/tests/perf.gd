@@ -18,6 +18,14 @@ func _ready() -> void:
 	t = Time.get_ticks_usec()
 	for i in 20: Game.herd.on_hour(i)
 	print("hora con 120 animales: %.2f ms" % ((Time.get_ticks_usec() - t) / 20000.0))
+	for i in 25: Game.builds.list.append({"type": ["gallinero", "silo", "pozo", "establo", "granero"][i % 5], "at": Vector2i(134 + i * 3, 188), "level": 3, "left": 0, "feed": 1000.0})
+	for i in 300: Game.builds.fences[Vector2i(130 + i % 100, 195 + i / 100)] = false
+	Game.builds._index()
+	t = Time.get_ticks_usec()
+	for i in 20:
+		Game.herd.on_hour(i)
+		Game.builds.on_hour(i)
+	print("hora con 120 animales y 25 edificios: %.2f ms" % ((Time.get_ticks_usec() - t) / 20000.0))
 	var w := WorldScene.new()
 	add_child(w)
 	var total := 0

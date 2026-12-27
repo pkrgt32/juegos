@@ -16,6 +16,7 @@ var quests: QuestSystem
 var herd: HerdSystem
 var deals: Deals
 var auction: AuctionHouse
+var builds: BuildSystem
 var modules: Dictionary[String, GameModule] = {}
 
 var rng := RandomNumberGenerator.new()
@@ -36,9 +37,9 @@ var _autosave := 0.0
 func _ready() -> void:
 	clock = GameClock.new(); weather = Weather.new(); world = WorldMap.new(); land = LandSystem.new()
 	farm = FarmSystem.new(); inventory = Inventory.new(); tools = ToolSystem.new(); market = Market.new(); quests = QuestSystem.new(); herd = HerdSystem.new()
-	deals = Deals.new(); auction = AuctionHouse.new()
+	deals = Deals.new(); auction = AuctionHouse.new(); builds = BuildSystem.new()
 	modules = {"clock": clock, "weather": weather, "world": world, "land": land, "farm": farm,
-		"inventory": inventory, "tools": tools, "market": market, "quests": quests, "herd": herd, "deals": deals, "auction": auction}
+		"inventory": inventory, "tools": tools, "market": market, "quests": quests, "herd": herd, "deals": deals, "auction": auction, "builds": builds}
 	get_tree().auto_accept_quit = false
 
 func new_game() -> void:

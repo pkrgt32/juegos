@@ -861,6 +861,122 @@ func test_one_male() -> void:
 	Game.herd.sell(ram)
 	ok(Game.herd.corral_for("oveja", "m") == 0, "sin el padre cabe un macho nuevo aunque estén los hijos")
 
+## Lugar libre para un edificio, lo más cerca posible de `near`.
+func build_spot(type: String, near: Vector2i) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	for y in range(-14, 15):
+		for x in range(-14, 15):
+			var c := near + Vector2i(x, y)
+			if Game.builds.why_not_place(type, c) == "" and (best.x < 0 or Vector2(c - near).length() < Vector2(best - near).length()): best = c
+	return best
+
+func rich() -> void:
+	Game.money = 1000000
+	Game.inventory.add("madera", 900)
+	Game.inventory.add("piedra", 800)
+
+func test_builds() -> void:
+	var b := Game.builds
+	for id: String in Data.parcels: Game.land.owned[id] = true
+	var c := pen()
+	var spot := build_spot("granero", c + Vector2i(0, 9))
+	ok(spot.x >= 0, "hay lugar para el granero")
+	Game.money = 300
+	ok(not b.place("granero", spot) and Game.money == 300 and b.list.is_empty() and "madera" in b.why_not_pay(Data.buildings["granero"]["levels"][0]), "sin recursos no se construye")
+	rich()
+	var m := Game.money
+	ok(b.place("granero", spot) and Game.money == m - 500 and Game.inventory.count("madera") == 860 and Game.inventory.count("piedra") == 780, "construir cobra dinero y materiales")
+	var t: Vector2i = b.rect(0).position
+	ok(b.is_solid(t) and Game.world.is_solid(t) and not Game.farm.can_till(t) and not Game.land.can_edit_path(t), "ocupa su lugar")
+	ok(not b.place("granero", spot) and b.why_not_place("silo", spot) != "" and Game.herd.why_not_place(spot) != "", "nada se encima")
+	ok(b.store.capacity() == 0 and not b.upgrade(0), "en obra no sirve ni se mejora")
+	hours(19)
+	ok(not b.works(0), "la obra tarda")
+	hours(1)
+	ok(b.works(0) and b.store.capacity() == 24, "obra terminada")
+	# guardar y sacar
+	Game.inventory.add("tomate", 150, 2)
+	var seeds := Game.inventory.count("semilla_trigo")
+	BuildSystem.transfer_all(Game.inventory, b.store, true)
+	ok(b.store.count("tomate", 2) == 150 and Game.inventory.count("tomate") == 0 and Game.inventory.count("semilla_trigo") == seeds, "guardar cosechas conserva calidad y deja semillas")
+	ok(b.material("madera") == 860, "los materiales del granero cuentan para construir")
+	ok(b.upgrade(0) and b.material("madera") == 800 and b.store.capacity() == 24, "mejorar paga desde el granero y sigue funcionando")
+	hours(20)
+	ok(b.store.capacity() == 48, "nivel 2")
+	for i in 2000:
+		if b.store.stacks.size() >= 30: break
+		b.store.stacks.append({"id": "papa", "q": 0, "n": 99})
+	ok(b.why_not_remove(0) != "" and not b.remove(0), "no se quita un granero lleno")
+	b.store.stacks.clear()
+	b.store.add("papa", 5)
+	while Game.inventory.stacks.size() < Game.inventory.capacity(): Game.inventory.stacks.append({"id": "maiz", "q": 0, "n": 99})
+	ok(not BuildSystem.transfer(b.store, Game.inventory, 0) and b.store.count("papa") == 5, "mochila llena no pierde nada")
+	Game.inventory.stacks.clear()
+	BuildSystem.transfer_all(b.store, Game.inventory, false)
+	ok(Game.inventory.count("papa") == 5 and b.store.stacks.is_empty(), "sacar todo")
+	var back := b.refund(0)
+	ok(back["madera"] == 50 and b.remove(0) and Game.inventory.count("madera") == 50 and not Game.world.is_solid(t) and b.list[0] == null, "quitar devuelve la mitad del material")
+	hours(2)
+
+func test_build_help() -> void:
+	var b := Game.builds
+	for id: String in Data.parcels: Game.land.owned[id] = true
+	rich()
+	var c := pen()
+	couple("gallina")
+	var hen := Game.herd.members(0)[0]
+	hen.age = 400
+	var rate := Game.herd.output_rate(hen)
+	var room := Game.herd.room(0)
+	for type: String in ["gallinero", "silo", "pozo"]:
+		var spot := build_spot(type, c)
+		ok(b.place(type, spot), "poner " + type)
+	ok(Game.herd.room(0) == room, "en obra no ayuda")
+	hours(12)
+	ok(b.served(0) == ([0] as Array[int]) and Game.herd.room(0) == room + 6 and Game.herd.output_rate(hen) > rate * 1.05, "el gallinero amplía y mejora")
+	ok(Game.herd.capacity(0, "vaca") == 18, "el corral cuenta por sus animales")
+	Game.herd.corrals[0]["food"] = 0.0
+	Game.herd.corrals[0]["water"] = 0.0
+	Game.inventory.add("pienso", 40)
+	ok(b.add_feed(1) == 40 and b.list[1]["feed"] == 200.0, "llenar el silo")
+	hours(1)
+	ok(Game.herd.corrals[0]["food"] > 75.0 and b.list[1]["feed"] <= 125.0 and Game.herd.corrals[0]["water"] > 75.0, "silo y bomba llenan solos: %s" % [Game.herd.corrals[0]])
+	# mover lejos deja de ayudar; guardar y cargar conserva todo
+	Game.running = true
+	b.set_fence(free_tile(), true)
+	Game.save_game()
+	var before := var_to_str(b.to_save())
+	Game.new_game()
+	ok(b.list.is_empty() and b.fences.is_empty(), "partida nueva sin edificios")
+	ok(Game.load_game() and var_to_str(b.to_save()) == before and Game.herd.capacity(0) == 18, "se guardan los edificios")
+	Game.running = false
+	b.remove(0)
+	ok(Game.herd.capacity(0) == 12, "sin gallinero vuelve al espacio normal")
+	ok(not Game.land.sell(Game.land.parcel_at(b.rect(1).position)), "no se vende suelo con edificios")
+	# un establo no sirve a gallinas
+	ok(b.reach("establo", 1, Game.herd.rect(0).grow(2)).is_empty(), "cada refugio con su especie")
+
+func test_fences() -> void:
+	var b := Game.builds
+	var t := free_tile()
+	Game.inventory.remove("madera", Game.inventory.count("madera"))
+	ok(not b.set_fence(t, true) and "madera" in b.why_not_fence(t), "sin madera no hay cerca")
+	Game.inventory.add("madera", 2)
+	ok(b.set_fence(t, true) and Game.inventory.count("madera") == 1 and Game.world.is_solid(t) and not Game.farm.can_till(t), "la cerca gasta y estorba")
+	b.toggle_gate(t)
+	ok(b.fences[t] and not Game.world.is_solid(t), "por la puerta se pasa")
+	Game.player_tile = Vector2(t) + Vector2(0.5, 0.5)
+	b.toggle_gate(t)
+	ok(b.fences[t], "no se cierra encima del jugador")
+	Game.player_tile = Vector2.ZERO
+	ok(b.set_fence(t, false) and Game.inventory.count("madera") == 2 and Game.farm.can_till(t), "quitar devuelve la madera")
+	ok(b.why_not_fence(Vector2i(20, 20)) != "", "no en terreno ajeno")
+	Game.tools.equip("cerca")
+	Game.tools.begin_stroke(t)
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and b.fences.has(t), "herramienta pone")
+	Game.tools.begin_stroke(t)
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and not b.fences.has(t), "herramienta quita")
+
 func test_dev() -> void:
 	Settings.dev = true
 	Settings.infinite = true

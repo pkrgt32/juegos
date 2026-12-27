@@ -6,7 +6,7 @@ const SPEED := 6.0
 const REACH := 2.3
 const SWING := 0.26
 ## Con esto en la mano se trabaja justo la casilla señalada, sin ajustar a la de al lado.
-const EXACT: Array[String] = ["azadon", "camino"]
+const EXACT: Array[String] = ["azadon", "camino", "cerca"]
 
 ## El jugador tomó el control con el joystick.
 signal steered
@@ -122,6 +122,8 @@ func _walk_to(goal: Vector2, reach: float, delta: float) -> bool:
 	_stuck = _stuck + delta if before - p.distance_to(tpos) < delta * 0.8 else 0.0
 	return _stuck < 0.5
 
+var _painted := Vector2.INF
+
 func _face(t: Vector2i) -> void:
 	if t == Iso.cell(tpos): return
 	facing = dir_index((Iso.center(t) - position) * Vector2(1, 2))
@@ -142,6 +144,7 @@ func stepped() -> void: Sfx.play("paso")
 ## Tocar una casilla la trabaja, caminando hasta ella si hace falta. Tocar otro lugar camina hacia allá.
 func tap(world_pos: Vector2) -> void:
 	var tp := Iso.to_tile(world_pos)
+	_painted = tp
 	if queue.is_empty(): Game.tools.begin_stroke(Iso.cell(tp))
 	var t := _snap(tp)
 	# El dedo va al dibujo, no a su base: una roca gana siempre; un árbol, si detrás no hay trabajo.
@@ -164,7 +167,13 @@ func go_to(goal: Vector2, reach: float) -> void:
 
 ## Arrastrar el dedo va añadiendo casillas, como pintar.
 func paint(world_pos: Vector2) -> void:
-	var t := Iso.cell(Iso.to_tile(world_pos))
+	# Un dedo rápido salta casillas entre un aviso y otro: se rellenan las de en medio.
+	var to := Iso.to_tile(world_pos)
+	var from := _painted if _painted != Vector2.INF else to
+	_painted = to
+	for i in range(1, ceili(from.distance_to(to) * 3.0) + 1): _paint_tile(Iso.cell(from.move_toward(to, i / 3.0)))
+
+func _paint_tile(t: Vector2i) -> void:
 	if can_work(t) and Game.tools.tool_for(t) == Game.tools.equipped and not t in queue and queue.size() < 60:
 		walk_goal = Vector2.INF
 		queue.append(t)
@@ -244,6 +253,7 @@ func _cursor_color(t: Vector2i) -> int:
 	if dead and id in ["azadon", "hoz", "mano"]: return 2
 	match id:
 		"camino": return 2 if Game.land.can_edit_path(t) and Game.land.is_path(t) != Game.tools.adding else 0
+		"cerca": return 2 if (Game.builds.why_not_fence(t) == "" if Game.tools.adding else Game.builds.fences.has(t)) else 0
 		"azadon": return 2 if (Game.farm.can_till(t) if Game.tools.adding else ft != null and ft.crop == "") else 0
 		"regadera":
 			if ToolSystem.is_water_source(t): return 2 if Game.tools.can_water < Game.tools.can_capacity() else 0

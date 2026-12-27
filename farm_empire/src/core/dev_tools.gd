@@ -102,6 +102,11 @@ static func all_land() -> void:
 	for id: String in Data.parcels:
 		if not Game.land.owned.has(id): Game.land.buy(id, 0)
 
+static func finish_builds() -> void:
+	for i in Game.builds.list.size():
+		if Game.builds.list[i] != null and Game.builds.list[i]["left"] > 0: Game.builds.list[i]["left"] = 1
+	Game.builds.on_hour(Game.clock.hour())
+
 static func skip_quest() -> void:
 	var q := Game.quests.current()
 	if not q.is_empty(): Events.deed.emit(q["deed"], int(q["n"]))

@@ -59,7 +59,7 @@ func _corral() -> void:
 	var list := Game.herd.members(corral)
 	_output(list)
 	var top := UiKit.row(14)
-	top.add_child(UiKit.grow(UiKit.label("Espacio ocupado: %d de %d" % [HerdSystem.ROOM - Game.herd.room(corral), HerdSystem.ROOM], 27)))
+	top.add_child(UiKit.grow(UiKit.label("Espacio ocupado: %d de %d" % [Game.herd.capacity(corral) - Game.herd.room(corral), Game.herd.capacity(corral)], 27)))
 	top.add_child(UiKit.button("Mover corral o puerta", func() -> void:
 		close()
 		Events.edit_corral.emit(corral)))
@@ -180,7 +180,7 @@ func _homes() -> void:
 		if not Game.herd.admits(i, animal.species, animal.sex) or i == corral: continue
 		var r := UiKit.row(14)
 		r.add_child(UiKit.icon("kit_corral", 48))
-		r.add_child(UiKit.grow(UiKit.label("%d. %s · espacio libre %d" % [i + 1, Game.herd.corral_name(i), Game.herd.room(i)], 40)))
+		r.add_child(UiKit.grow(UiKit.label("%d. %s · espacio libre %d" % [i + 1, Game.herd.corral_name(i), Game.herd.room(i, animal.species)], 40)))
 		r.add_child(UiKit.button("Pasar aquí", func() -> void:
 			Game.herd.transfer(animal, i)
 			Sfx.play(animal.species)

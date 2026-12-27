@@ -2,7 +2,7 @@ class_name ToolSystem
 extends GameModule
 ## Herramientas: qué hace cada una sobre el terreno, su nivel y su alcance.
 
-const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pico", "pala", "camino", "mano"]
+const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pico", "pala", "camino", "cerca", "mano"]
 
 const BAR_SIZE := 6
 
@@ -82,7 +82,7 @@ func sync_bar() -> void:
 
 func begin_stroke(t: Vector2i) -> void:
 	var ft := Game.farm.get_tile(t)
-	adding = not Game.land.is_path(t) if equipped == "camino" else ft == null or ft.crop != ""
+	adding = not Game.builds.fences.has(t) if equipped == "cerca" else not Game.land.is_path(t) if equipped == "camino" else ft == null or ft.crop != ""
 
 func refill() -> bool:
 	if can_water >= can_capacity(): return false
@@ -125,7 +125,7 @@ func use(t: Vector2i, dir: Vector2i) -> Dictionary:
 	return _res(ok, "" if ok else why)
 
 static func is_water_source(t: Vector2i) -> bool:
-	if Game.world.feature(t) == WorldMap.F.WATER: return true
+	if Game.world.feature(t) == WorldMap.F.WATER or Game.builds.is_water(t): return true
 	return Game.world.structure_at.has(t) and Data.structure_types[Data.structures[Game.world.structure_at[t]][0]].get("action", "") == "refill"
 
 func _use_tool(id: String, t: Vector2i) -> Dictionary:
@@ -150,6 +150,7 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 			if ft != null: return _res(false, "Aquí hay un cultivo. Si lo quieres quitar, usa la pala" if ft.crop != "" else "")
 			if not Game.land.is_owned(t): return _res(false, Game.land.why_not_mine(t))
 			if Game.herd.tile_at.has(t): return _res(false, "Aquí está el corral")
+			if Game.builds.has(t): return _res(false, "Aquí hay una cerca" if Game.builds.fences.has(t) else "Aquí hay un edificio")
 			if Game.land.is_path(t): return _res(false, "Esto es camino. Para cultivar aquí, quítalo con la herramienta Camino")
 			return _res(false, _blocked(obj))
 		"regadera":
@@ -170,6 +171,9 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 			if Game.land.set_path(t, adding): return _done("path", "azada")
 			if not Game.land.is_owned(t): return _res(false, Game.land.why_not_mine(t))
 			return _res(false, "Ahí hay tierra arada: quítala con la pala" if ft != null else "" if Game.land.can_edit_path(t) else "Ahí no se puede poner camino")
+		"cerca":
+			if Game.builds.set_fence(t, adding): return _done("fence", "golpe")
+			return _res(false, "Ahí ya hay cerca" if adding and Game.builds.fences.has(t) else Game.builds.why_not_fence(t) if adding else "")
 		"pala":
 			if ft != null:
 				if ft.crop == "":

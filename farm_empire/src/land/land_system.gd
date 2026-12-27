@@ -115,7 +115,7 @@ func is_owned(t: Vector2i) -> bool:
 ## El jugador puede cambiar cualquier casilla. En el camino no se cultiva.
 func is_path(t: Vector2i) -> bool:
 	var id := parcel_at(t)
-	if id == "" or not owned.has(id) or Game.farm.tiles.has(t) or Game.herd.tile_at.has(t): return false
+	if id == "" or not owned.has(id) or Game.farm.tiles.has(t) or Game.herd.tile_at.has(t) or Game.builds.tile_at.has(t): return false
 	var on := false
 	if path_edits.has(t): on = path_edits[t]
 	else:
@@ -184,9 +184,11 @@ func buy(id: String, cost := -1) -> bool:
 	return true
 
 func sell(id: String) -> bool:
-	if not owned.has(id) or owned.size() <= 1 or Game.herd.has_corral_on(id): return false
+	if not owned.has(id) or owned.size() <= 1 or Game.herd.has_corral_on(id) or Game.builds.has_build_on(id): return false
 	Game.earn(sale_value(id))
 	var mine := Game.farm.tiles_of(id)
+	for t: Vector2i in Game.builds.fences.keys():
+		if parcel_at(t) == id: Game.builds.set_fence(t, false)
 	owned.erase(id)
 	plots.erase(id)
 	_index()

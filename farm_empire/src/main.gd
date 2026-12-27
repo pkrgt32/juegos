@@ -86,6 +86,8 @@ func open_panel(kind: String, id: String) -> void:
 			(p as DevPanel).reload.connect(func() -> void:
 				if DevTools.restore_copy(): start_game(false))
 		"deals": p = DealsPanel.new()
+		"builder": p = BuildPanel.new()
+		"build": p = BuildingPanel.new(int(id))
 		"npc": p = LandPanel.new() if Data.npcs[id].get("land", false) else AuctionPanel.new() if Data.npcs[id].get("auction", false) else ShopPanel.new(id)
 		"corral": p = HerdPanel.new(int(id))
 		"animal": p = HerdPanel.new(-1, int(id))

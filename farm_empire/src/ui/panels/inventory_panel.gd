@@ -38,15 +38,28 @@ func build() -> void:
 			list.add_child(b)
 
 func _slot(i: int) -> Control:
+	if i < Game.inventory.stacks.size():
+		var full := stack_button(Game.inventory.stacks[i], i == chosen)
+		full.pressed.connect(func() -> void:
+			Sfx.play("clic")
+			chosen = -1 if chosen == i else i
+			rebuild())
+		return full
+	var none := _frame(false)
+	none.disabled = true
+	return none
+
+static func _frame(on: bool) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(80, 80)
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
-	for k: String in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(k, UiKit.box("slot_on" if i == chosen else "slot", 6, 6))
-	if i >= Game.inventory.stacks.size():
-		b.disabled = true
-		return b
-	var s := Game.inventory.stacks[i]
+	for k: String in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(k, UiKit.box("slot_on" if on else "slot", 6, 6))
+	return b
+
+## Cuadro con icono, cantidad y calidad de una pila.
+static func stack_button(s: Dictionary, on: bool) -> Button:
+	var b := _frame(on)
 	var ic := UiKit.icon(s["id"], 48)
 	ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
 	b.add_child(ic)
@@ -60,10 +73,6 @@ func _slot(i: int) -> Control:
 		var st := UiKit.stars(s["q"])
 		st.position = Vector2(4, 4)
 		b.add_child(st)
-	b.pressed.connect(func() -> void:
-		Sfx.play("clic")
-		chosen = -1 if chosen == i else i
-		rebuild())
 	return b
 
 func _details(side: Control, s: Dictionary) -> void:

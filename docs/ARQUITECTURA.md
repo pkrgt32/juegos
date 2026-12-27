@@ -29,3 +29,4 @@ La simulación no conoce la pantalla. Los módulos de `Game` son objetos puros q
 - **Regenerar arte y audio:** `python3 tools_dev/art/build.py` y `python3 tools_dev/audio.py` (Pillow, numpy, ffmpeg).
 - **Mapa más grande:** `world_size` en `config.json`.
 - **Atajo de prueba:** una función en `src/core/dev_tools.gd` y su botón en `dev_panel.gd`.
+- **Edificio nuevo:** una entrada en `data/buildings.json` y su dibujo `b_<id>` en `tools_dev/art/buildings.py`. Si su `kind` ya existe (store, feed, water, shelter) no hace falta código.

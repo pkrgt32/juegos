@@ -66,12 +66,8 @@ func why_not_place(center: Vector2i, gate: Array = GATE, skip := -1) -> String:
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			var t := Vector2i(x, y)
-			if not Game.land.is_owned(t): return "Se sale de tu terreno"
-			if Game.farm.tiles.has(t): return "Ahí hay tierra arada: quítala con la pala"
-			if tile_at.get(t, skip) != skip: return "Ahí ya hay un corral"
-			if not Game.world.is_arable(t) or t == Game.land.sign_tile(Game.land.parcel_at(t)): return "Ahí no cabe: estorba un edificio, camino o agua"
-			var o := Game.world.object_at(t)
-			if o != "" and not Data.objects[o].get("soft", false): return "Estorba: " + str(Data.objects[o]["name"]) + ". Quítalo primero"
+			var no := Game.builds.why_not_tile(t, skip)
+			if no != "": return no
 	for g: Vector2i in gate:
 		var t := r.position + outside(g)
 		if Game.world.is_solid(t) and tile_at.get(t, -2) != skip: return "La puerta quedaría tapada"
@@ -132,8 +128,14 @@ func members(i: int) -> Array[Animal]:
 		if a.corral == i: out.append(a)
 	return out
 
-func room(i: int) -> int:
-	var n := ROOM
+## Espacio total; un gallinero o establo cercano lo amplía. species: para un corral vacío, quién llegaría.
+func capacity(i: int, species := "") -> int:
+	var k := kinds(i)
+	if not k.is_empty(): species = k[0]
+	return ROOM + (int(Game.builds.help(i, species)["room"]) if species != "" else 0)
+
+func room(i: int, species := "") -> int:
+	var n := capacity(i, species)
 	for a in members(i): n -= int(a.info()["space"])
 	return n
 
@@ -176,7 +178,7 @@ func why_no_home(species: String, sex: String) -> String:
 ## Un corral vacío admite cualquier especie; uno ocupado, solo la suya.
 func admits(i: int, species: String, sex: String) -> bool:
 	if sex == "m" and has_male(i): return false
-	if corrals[i] == null or room(i) < int(Data.animals[species]["space"]): return false
+	if corrals[i] == null or room(i, species) < int(Data.animals[species]["space"]): return false
 	var k := kinds(i)
 	return k.is_empty() or (k.size() == 1 and k[0] == species)
 
@@ -389,7 +391,7 @@ func on_hour(_hour: int) -> void:
 
 ## Avance del producto por hora.
 func output_rate(a: Animal) -> float:
-	return (0.7 + 0.6 * a.gene("produccion")) * (1.0 if a.fed > 0.3 and a.watered > 0.3 else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0)
+	return (0.7 + 0.6 * a.gene("produccion")) * (1.0 if a.fed > 0.3 and a.watered > 0.3 else 0.25) * (0.4 if a.sick else 1.0) * (0.6 if a.is_old() else 1.0) * (1.0 + float(Game.builds.help(a.corral, a.species)["boost"]))
 
 ## Horas para el próximo producto del corral, o -1 si nadie está produciendo.
 func next_output(i: int) -> int:
@@ -418,7 +420,7 @@ func _tick(a: Animal) -> void:
 	var tough := a.gene("resistencia")
 	var harm := (0.008 if a.fed <= 0.0 else 0.0) + (0.008 if a.watered <= 0.0 else 0.0) + (0.006 * (1.3 - tough) if a.sick else 0.0)
 	a.health = clampf(a.health - harm if harm > 0.0 else a.health + 0.012, 0.0, 1.0)
-	if not a.sick and Game.rng.randf() < 0.0006 * (1.7 - 1.4 * tough) * (1.0 if ok else 3.0): a.sick = true
+	if not a.sick and Game.rng.randf() < 0.0006 * (1.7 - 1.4 * tough) * (1.0 if ok else 3.0) * (0.5 if int(Game.builds.help(a.corral, a.species)["room"]) > 0 else 1.0): a.sick = true
 	if a.gives_product() and not a.ready and not is_spare(a):
 		a.timer += output_rate(a)
 		if a.timer >= float(a.info()["every"]): a.ready = true

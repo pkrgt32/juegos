@@ -20,6 +20,8 @@ class Chunk:
 	var objects: Dictionary[Vector2i, Sprite2D] = {}
 	var crops: Dictionary[Vector2i, Node2D] = {}
 	var buildings: Dictionary[int, Sprite2D] = {}
+	var builds: Dictionary[int, Sprite2D] = {}
+	var fences: Dictionary[Vector2i, Sprite2D] = {}
 
 var ground: TileMapLayer
 var edges: TileMapLayer
@@ -62,6 +64,8 @@ func _ready() -> void:
 	Events.season_changed.connect(func(_s: int) -> void: reload_all())
 	Events.land_changed.connect(_on_land_changed)
 	Events.corral_changed.connect(func(r: Rect2i) -> void: _reload_area(r.grow(1)))
+	Events.builds_changed.connect(func(r: Rect2i) -> void: _reload_area(r.grow(1)))
+	Events.fence_changed.connect(_on_fence_changed)
 	Events.herd_changed.connect(_refresh_troughs)
 	Events.path_changed.connect(_on_path_changed)
 
@@ -182,6 +186,8 @@ func _build_rows(c: Vector2i, count: int) -> bool:
 			_make_object(ch, t)
 			_make_corral(ch, t)
 			_make_structure(ch, t)
+			_make_build(ch, t)
+			_make_fence(ch, t)
 			if _decor.has(t): _make_decor(ch, t)
 			if Game.farm.tiles.has(t): _refresh_tile(ch, t)
 	ch.rows = last
@@ -268,6 +274,54 @@ func _make_structure(ch: Chunk, t: Vector2i) -> void:
 		sp.add_child(b)
 	if type.get("light", false): _light(ch, t, at + Vector2(0, -32), 1.3)
 	elif n >= 3: _light(ch, t, at + Vector2(-n * 8, n * 3.0), 1.0)
+
+## Edificio del jugador, terminado o en obra. Se dibuja desde su primera casilla.
+func _make_build(ch: Chunk, t: Vector2i) -> void:
+	if not Game.builds.tile_at.has(t): return
+	var i := Game.builds.tile_at[t]
+	var b: Dictionary = Game.builds.list[i]
+	if b["at"] != t: return
+	var n := Game.builds.size(b["type"])
+	var at := Iso.to_world(Vector2(t) + Vector2(n, n) * 0.5)
+	var s := Art.sprite("obra_%d" % n if b["level"] == 0 else "b_" + str(b["type"]))
+	_place(ch, s, at)
+	ch.builds[i] = s
+	if b["left"] > 0 and b["level"] > 0: _name_tag(s, "Mejorando", n)
+	if b["level"] > 0 and n >= 3: _light(ch, t, at + Vector2(-n * 8, n * 3.0), 1.0)
+
+func _fence_sprite(t: Vector2i) -> String:
+	var mask := 0
+	for i in 4:
+		var q := t + NEIGHBORS[i]
+		if Game.builds.fences.has(q) or (Game.herd.is_solid(q) and HerdSystem.is_border(q - Game.herd.corrals[Game.herd.tile_at[q]]["at"])): mask |= 1 << i
+	if Game.builds.fences[t]: return "puerta_y" if mask & 5 and not mask & 10 else "puerta_x"
+	return "valla_%d" % mask
+
+func _make_fence(ch: Chunk, t: Vector2i) -> void:
+	if ch.fences.has(t):
+		ch.fences[t].queue_free()
+		ch.fences.erase(t)
+	if not Game.builds.fences.has(t): return
+	ch.fences[t] = Art.sprite(_fence_sprite(t))
+	_place(ch, ch.fences[t], Iso.center(t))
+
+## Un tramo cambia el dibujo de sus vecinos: solo se rehacen esos, sin recargar el sector.
+func _on_fence_changed(t: Vector2i) -> void:
+	for q: Vector2i in [t] + NEIGHBORS.map(func(d: Vector2i) -> Vector2i: return t + d):
+		var ch: Chunk = chunks.get(Game.world.chunk_of(q))
+		if ch != null and posmod(q.y, Game.world.chunk_size) < ch.rows: _make_fence(ch, q)
+
+## Edificio del jugador dibujado en ese punto, o -1.
+func build_under(at: Vector2) -> int:
+	var best := -1
+	var best_y := -INF
+	for ch: Chunk in chunks.values():
+		for i: int in ch.builds:
+			var s := ch.builds[i]
+			if s.position.y > best_y and s.is_pixel_opaque(at - s.position):
+				best = i
+				best_y = s.position.y
+	return best
 
 ## Cerca, comedero y bebedero.
 func _make_corral(ch: Chunk, t: Vector2i) -> void:
@@ -463,8 +517,13 @@ func pop_crop(t: Vector2i) -> void:
 	h.scale = Vector2(1.25, 0.7)
 	h.create_tween().tween_property(h, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-## Árboles y peñascos que tapan al jugador se vuelven translúcidos.
+## Árboles, peñascos y edificios propios que tapan al jugador se vuelven translúcidos.
 func _fade_occluders() -> void:
+	var feet := Iso.to_world(Game.player_tile)
+	for ch: Chunk in chunks.values():
+		for s: Sprite2D in ch.builds.values():
+			var hides := s.position.y > feet.y and Rect2(s.position + s.offset, s.texture.get_size()).grow(-6).has_point(feet + Vector2(0, -12))
+			s.modulate.a = 0.45 if hides else 1.0
 	var here := Iso.cell(Game.player_tile)
 	var now: Array[Vector2i] = []
 	for d in range(1, 5):
@@ -501,6 +560,18 @@ func show_ghost(at: Vector2i, gate: Array, fits: bool) -> void:
 			s.position = Iso.center(at + Vector2i(x, y))
 			s.modulate.a = 0.75
 			_ghost.add_child(s)
+
+## Edificio transparente mientras se elige dónde va.
+func show_build_ghost(type: String, r: Rect2i, fits: bool) -> void:
+	hide_ghost()
+	_ghost = Node2D.new()
+	_ghost.z_index = 4
+	add_child(_ghost)
+	_ghost_floor(r, Color(0.6, 0.95, 0.4, 0.6) if fits else Color(0.9, 0.25, 0.2, 0.6))
+	var s := Art.sprite("b_" + type)
+	s.position = Iso.to_world(Vector2(r.position) + Vector2(r.size) * 0.5)
+	s.modulate.a = 0.7
+	_ghost.add_child(s)
 
 func hide_ghost() -> void:
 	if _ghost != null: _ghost.queue_free()

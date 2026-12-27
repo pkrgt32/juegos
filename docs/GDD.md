@@ -55,7 +55,7 @@ Precio = base x (demanda / oferta)^0.8, entre x0.3 y x3. Vender sube la oferta, 
 - Los números están en `data/deals.json`.
 
 ## Diseño previsto para las próximas fases
-- **Construcción (7):** colocación libre por casillas en terrenos propios, con capacidad y mejoras.
+- **Construcción (7, hecha):** colocación libre por casillas en terrenos propios. Cuesta dinero, madera, piedra y horas de obra. Todo sale de `data/buildings.json`.
 - **Maquinaria (8):** vehículos que se conducen y trabajan franjas usando las mismas reglas que las herramientas.
 - **Industria (9):** recetas en datos; cada edificio procesa por horas del juego.
 - **Progresión (10):** cinco especializaciones alimentadas por las mismas acciones que ya registran las misiones.

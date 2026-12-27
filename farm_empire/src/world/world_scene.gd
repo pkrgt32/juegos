@@ -172,6 +172,7 @@ func interactables() -> Array[Dictionary]:
 			var t := here + Vector2i(x, y)
 			var d := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(player.tpos)
 			if Game.herd.tile_at.has(t): _offer(found, "corral", str(Game.herd.tile_at[t]), Game.herd.corral_name(Game.herd.tile_at[t]), d)
+			elif Game.builds.tile_at.has(t): _offer(found, "build", str(Game.builds.tile_at[t]), "Entrar: " + str(Game.builds.info(Game.builds.tile_at[t])["name"]), d)
 			elif Game.world.structure_at.has(t):
 				var w := structure_action(Game.world.structure_at[t])
 				if not w.is_empty(): _offer(found, w["kind"], w["id"], w["name"], d)
@@ -182,6 +183,8 @@ func interactables() -> Array[Dictionary]:
 	var plot := Game.land.plot_for_sale(here)
 	if plot == "": plot = Game.land.plot_for_sale(player.target())
 	if plot != "": _offer(found, "plot", plot, "Comprar este terreno: " + UiKit.money(Game.land.price(plot)), 1.9)
+	var front := player.target()
+	if Game.tools.equipped == "cerca" and Game.builds.fences.has(front): _offer(found, "gate", var_to_str(front), "Quitar la puerta" if Game.builds.fences[front] else "Hacer una puerta aquí", 0.0)
 	var out: Array[Dictionary] = []
 	out.assign(found.values())
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["d"] < b["d"])
@@ -224,6 +227,11 @@ func visit(at: Vector2) -> bool:
 			who = id
 	if who != "":
 		_start_visit({"kind": "npc", "id": who}, npcs[who].tpos, 1.5)
+		return true
+	var own := view.build_under(at)
+	if own >= 0:
+		var r := Game.builds.rect(own)
+		_start_visit({"kind": "build", "id": str(own)}, Vector2(r.position) + Vector2(r.size) * 0.5, r.size.x * 0.5 + 1.2)
 		return true
 	var i := view.structure_under(at)
 	if i < 0: return false

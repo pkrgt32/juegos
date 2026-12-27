@@ -97,6 +97,9 @@ def icons():
         c = new(n); c.poly(pts, R[col][3]); c.rect(6, 9 if n == 'sube' else 2, 4, 5, R[col][3])
     c = new('pedido'); c.rect(2, 2, 12, 13, R['wood'][2]); c.rect(4, 4, 8, 10, R['cream'][4]); c.rect(5, 1, 6, 3, S[3]); [(c.rect(5, y, 1, 1, R['leaf'][2]), c.rect(7, y, 4, 1, R['bark'][1])) for y in (6, 8, 10, 12)]
     c = new('martillo'); handle(c, 3, 13, 9, 6); c.poly([(6, 5), (10, 1), (15, 6), (11, 10)], R['wood'][3]); c.line(6, 5, 10, 1, R['wood'][4] if len(R['wood']) > 4 else R['wood'][3], 2); c.line(11, 10, 15, 6, R['wood'][1], 2); c.rect(1, 14, 8, 2, R['bark'][2])
+    c = new('construir'); c.poly([(8, 1), (15, 8), (1, 8)], R['roofr'][3]); c.line(8, 1, 1, 8, R['roofr'][4]); c.rect(3, 8, 10, 7, R['cream'][3]); c.rect(11, 8, 2, 7, R['cream'][1]); c.rect(6, 10, 4, 5, R['wood'][2]); c.rect(1, 14, 14, 1, R['wood'][1])
+    c = new('cerca'); W = R['wood']; [c.rect(0, y, 16, 2, W[2]) for y in (6, 10)]; [(c.rect(x, 3, 3, 12, W[4]), c.rect(x + 2, 3, 1, 12, W[2]), c.p(x + 1, 2, W[4])) for x in (1, 6, 11)]
+    c = new('puerta'); W = R['wood']; c.rect(1, 2, 3, 13, W[3]); c.rect(12, 2, 3, 13, W[2]); c.poly([(4, 5), (10, 8), (10, 15), (4, 12)], W[4]); c.line(4, 12, 10, 8, W[2])
     c = new('cerrar'); [(c.rect(3 + i, 3 + i, 2, 1, R['white'][4]), c.rect(12 - i, 3 + i, 2, 1, R['white'][4])) for i in range(10)]
     for c in o.values(): c.outline()
     return o

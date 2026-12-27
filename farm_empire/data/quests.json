@@ -132,5 +132,17 @@
   "deed": "bid",
   "n": 1,
   "money": 250
+ },
+ {
+  "text": "Toca el botón de la casita y construye un edificio en tu terreno",
+  "deed": "build",
+  "n": 1,
+  "money": 200
+ },
+ {
+  "text": "Mejora un edificio a nivel 2",
+  "deed": "upgrade_build",
+  "n": 1,
+  "money": 300
  }
 ]

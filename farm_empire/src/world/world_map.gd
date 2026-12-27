@@ -122,7 +122,7 @@ func near_structure(t: Vector2i) -> bool:
 
 func is_solid(t: Vector2i) -> bool:
 	if not in_bounds(t): return true
-	if feature(t) == F.WATER or structure_at.has(t) or Game.herd.is_solid(t): return true
+	if feature(t) == F.WATER or structure_at.has(t) or Game.herd.is_solid(t) or Game.builds.is_solid(t): return true
 	var id := object_at(t)
 	return id != "" and Data.objects[id].get("solid", false)
 

@@ -31,11 +31,12 @@ var _needs_dirty := true
 var _toasts: VBoxContainer
 var _near: Array[Dictionary] = []
 var _root: Control
-## Colocando un corral: {index (-1 = nuevo), center, gate, drag}. Vacío si no se está colocando.
+## Colocando algo: {type ("" = corral), index (-1 = nuevo), center, gate, drag}. Vacío si no se está colocando.
 var _build := {}
 var _build_box: Control
 var _build_text: Label
 var _build_ok: Button
+var _turn: Button
 var _taps: Control
 
 func _ready() -> void:
@@ -61,6 +62,8 @@ func _ready() -> void:
 		if t == "kit_corral": start_build(-1)
 		else: end_build())
 	Events.edit_corral.connect(start_build)
+	Events.start_building.connect(func(type: String) -> void: _place_building(type, -1))
+	Events.edit_building.connect(func(i: int) -> void: _place_building(Game.builds.list[i]["type"], i))
 	Events.deals_changed.connect(_refresh)
 	Events.inventory_changed.connect(_refresh)
 	Events.quest_changed.connect(_refresh)
@@ -89,7 +92,7 @@ func _build_controls() -> void:
 		b.visible = false
 		b.pressed.connect(interact.bind(i))
 		talk_buttons.append(b)
-	for d: Array in [["pedido", "deals"], ["mapa", "map"], ["grafica", "market"], ["engrane", "pause"]]:
+	for d: Array in [["construir", "builder"], ["pedido", "deals"], ["mapa", "map"], ["grafica", "market"], ["engrane", "pause"]]:
 		var b := _touch(d[0], 84.0)
 		b.name = "btn_" + str(d[1])
 		b.pressed.connect(func() -> void: _open(d[1], ""))
@@ -172,9 +175,10 @@ func _build_placer() -> void:
 	var r := UiKit.row(12)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	r.add_child(UiKit.button("Cancelar", func() -> void:
-		if _build["index"] < 0: Game.tools.equip("azadon")
+		if _build["index"] < 0 and _build["type"] == "": Game.tools.equip("azadon")
 		end_build()))
-	r.add_child(UiKit.button("Girar puerta", _turn_gate))
+	_turn = UiKit.button("Girar puerta", _turn_gate)
+	r.add_child(_turn)
 	_build_ok = UiKit.button("Poner aquí", _confirm_build, true)
 	r.add_child(_build_ok)
 	v.add_child(r)
@@ -185,8 +189,19 @@ func start_build(index: int) -> void:
 	var at: Vector2i = Iso.cell(world.player.tpos) if index < 0 else Game.herd.corrals[index]["at"] + Vector2i.ONE * 3
 	var gate: Array = Array(HerdSystem.GATE) if index < 0 else Game.herd.corrals[index]["gate"]
 	world.player.cancel()
-	_build = {"index": index, "center": at, "gate": gate, "drag": null}
+	_build = {"type": "", "index": index, "center": at, "gate": gate, "drag": null}
 	_show_build()
+
+func _place_building(type: String, index: int) -> void:
+	var b := Game.builds
+	# Uno nuevo aparece delante del jugador, no encima.
+	var at: Vector2i = Iso.cell(world.player.tpos) + Player.DIR_TILE[world.player.facing] * (b.size(type) / 2 + 2) if index < 0 else b.list[index]["at"] + Vector2i.ONE * (b.size(type) / 2)
+	world.player.cancel()
+	_build = {"type": type, "index": index, "center": at, "gate": [], "drag": null}
+	_show_build()
+
+func _build_rect() -> Rect2i:
+	return HerdSystem.footprint(_build["center"]) if _build["type"] == "" else Game.builds.footprint(_build["type"], _build["center"])
 
 func end_build() -> void:
 	if _build.is_empty(): return
@@ -200,10 +215,26 @@ func _show_build() -> void:
 	_bar.visible = not on
 	use_button.visible = not on
 	if not on: return
+	_turn.visible = _build["type"] == ""
+	if _build["type"] != "":
+		_show_building()
+		return
 	var no := Game.herd.why_not_place(_build["center"], _build["gate"], _build["index"])
 	_build_ok.disabled = no != ""
 	_build_text.text = no if no != "" else "Arrastra el corral. Toca la cerca para poner ahí la puerta."
 	world.view.show_ghost(HerdSystem.footprint(_build["center"]).position, _build["gate"], no == "")
+
+func _show_building() -> void:
+	var type: String = _build["type"]
+	var i: int = _build["index"]
+	var no := Game.builds.why_not_place(type, _build["center"], i)
+	_build_ok.disabled = no != ""
+	var text := "Arrastra el edificio adonde lo quieras."
+	if Data.buildings[type]["levels"][0].has("range"):
+		var n := Game.builds.reach(type, Game.builds.list[i]["level"] if i >= 0 else 1, _build_rect()).size()
+		text = "Aquí no alcanza a ningún corral que le sirva: acércalo a uno." if n == 0 else "Aquí ayuda a %d %s." % [n, "corral" if n == 1 else "corrales"]
+	_build_text.text = no if no != "" else text
+	world.view.show_build_ghost(type, _build_rect(), no == "")
 
 ## La puerta pasa al centro del siguiente lado.
 func _turn_gate() -> void:
@@ -217,7 +248,10 @@ func _turn_gate() -> void:
 func _confirm_build() -> void:
 	var b := _build
 	if b.is_empty(): return
-	if b["index"] >= 0: Game.herd.move(b["index"], b["center"], b["gate"])
+	if b["type"] != "":
+		if b["index"] >= 0: Game.builds.move(b["index"], b["center"])
+		elif Game.builds.place(b["type"], b["center"]): toast("Obra empezada: lista en %d horas" % int(Data.buildings[b["type"]]["hours"]), "construir")
+	elif b["index"] >= 0: Game.herd.move(b["index"], b["center"], b["gate"])
 	elif Game.herd.place(b["center"], b["gate"]):
 		Game.inventory.remove("kit_corral", 1)
 		Game.tools.equip("mano", false)
@@ -230,14 +264,14 @@ func _build_tap(e: InputEvent, at: Vector2) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		_build["drag"] = null
 		if not e.pressed: return
-		var p: Vector2i = t - HerdSystem.footprint(_build["center"]).position
-		var gate := HerdSystem.gate_from(p)
+		var p: Vector2i = t - _build_rect().position
+		var gate := HerdSystem.gate_from(p) if _build["type"] == "" else [] as Array[Vector2i]
 		if not gate.is_empty():
 			_build["gate"] = gate
 			Sfx.play("clic")
 		else:
 			# Dentro: se arrastra desde donde se tocó. Fuera: salta hasta ahí.
-			if not Rect2i(0, 0, HerdSystem.SIZE, HerdSystem.SIZE).has_point(p): _build["center"] = t
+			if not Rect2i(Vector2i.ZERO, _build_rect().size).has_point(p): _build["center"] = t
 			_build["drag"] = t - _build["center"]
 		_show_build()
 	elif e is InputEventMouseMotion and _build["drag"] != null and e.button_mask & MOUSE_BUTTON_MASK_LEFT and t - _build["drag"] != _build["center"]:
@@ -256,6 +290,7 @@ func _layout() -> void:
 	_root.get_node("btn_market").position = Vector2(b.x - 178, a.y)
 	_root.get_node("btn_map").position = Vector2(b.x - 272, a.y)
 	_root.get_node("btn_deals").position = Vector2(b.x - 366, a.y)
+	_root.get_node("btn_builder").position = Vector2(b.x - 460, a.y)
 	_root.get_node("date").position = a
 	_quest_box.position = a + Vector2(0, 86)
 	_region.position = Vector2(0, 170)
@@ -269,7 +304,7 @@ func _arrange() -> void:
 	_dev.position = _speed.position + Vector2(68, 0)
 	var money: Control = _root.get_node("money")
 	money.reset_size()
-	money.position = Vector2(_root.get_node("btn_deals").position.x - money.size.x - 16, date.position.y)
+	money.position = Vector2(_root.get_node("btn_builder").position.x - money.size.x - 16, date.position.y)
 	_quest_box.reset_size()
 	_info_box.reset_size()
 	var y := _quest_box.position.y + (_quest_box.size.y + 8 if _quest_box.visible else 0.0)
@@ -296,7 +331,7 @@ func _process(_delta: float) -> void:
 		var b := talk_buttons[i]
 		b.visible = i < _near.size() and _build.is_empty()
 		if b.visible:
-			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda"}[_near[i]["kind"]]
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral", "plot": "moneda", "build": "construir", "gate": "puerta"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
 	var plot := ""
 	for n in _near:
@@ -387,6 +422,9 @@ func interact(i := 0) -> void:
 func _do(what: Dictionary) -> void:
 	if what["kind"] == "refill":
 		if not Game.tools.refill(): toast("La regadera está llena", "")
+	elif what["kind"] == "gate":
+		Game.builds.toggle_gate(str_to_var(what["id"]))
+		Sfx.play("golpe")
 	elif what["kind"] == "trough":
 		var t: Vector2i = str_to_var(what["id"])
 		var i: int = Game.herd.tile_at[t]
@@ -415,6 +453,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_P: _open("market", "")
 		KEY_M: _open("map", "")
 		KEY_L: _open("deals", "")
+		KEY_C: _open("builder", "")
 		KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
 			_open("pause", "")

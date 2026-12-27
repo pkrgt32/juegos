@@ -25,7 +25,7 @@ func new_game() -> void:
 func get_tile(t: Vector2i) -> FarmTile: return tiles.get(t)
 
 func can_till(t: Vector2i) -> bool:
-	return not tiles.has(t) and Game.land.is_owned(t) and Game.world.is_arable(t) and not Game.land.is_path(t) and not Game.herd.tile_at.has(t) \
+	return not tiles.has(t) and Game.land.is_owned(t) and Game.world.is_arable(t) and not Game.land.is_path(t) and not Game.herd.tile_at.has(t) and not Game.builds.has(t) \
 		and _tillable_object(Game.world.object_at(t)) and t != Game.land.sign_tile(Game.land.parcel_at(t))
 
 ## Flores, hierba y hongos se quitan solos al arar; árboles y piedras no.

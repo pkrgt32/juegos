@@ -1,0 +1,22 @@
+{
+  "granero": {"name": "Granero", "size": 4, "hours": 20, "kind": "store", "desc": "Guarda cosechas y materiales. Todos tus graneros comparten lo guardado.", "levels": [
+    {"money": 500, "madera": 40, "piedra": 20, "slots": 24},
+    {"money": 900, "madera": 60, "piedra": 40, "slots": 48},
+    {"money": 2200, "madera": 120, "piedra": 100, "slots": 96}]},
+  "silo": {"name": "Silo", "size": 2, "hours": 12, "kind": "feed", "desc": "Llénalo de comida y él solo llena los comederos de los corrales cercanos.", "levels": [
+    {"money": 350, "madera": 20, "piedra": 30, "feed": 250, "range": 6},
+    {"money": 700, "madera": 30, "piedra": 60, "feed": 600, "range": 9},
+    {"money": 1600, "madera": 60, "piedra": 120, "feed": 1400, "range": 12}]},
+  "pozo": {"name": "Bomba de agua", "size": 1, "hours": 8, "kind": "water", "desc": "Llena tu regadera y, ella sola, los bebederos de los corrales cercanos.", "levels": [
+    {"money": 250, "madera": 5, "piedra": 30, "range": 4},
+    {"money": 500, "madera": 10, "piedra": 50, "range": 8},
+    {"money": 1100, "madera": 20, "piedra": 90, "range": 14}]},
+  "gallinero": {"name": "Gallinero", "size": 3, "hours": 12, "kind": "shelter", "species": ["gallina"], "desc": "Junto a un corral de gallinas: caben más, ponen más y se enferman menos.", "levels": [
+    {"money": 300, "madera": 40, "piedra": 10, "room": 6, "boost": 0.1, "range": 3},
+    {"money": 700, "madera": 60, "piedra": 30, "room": 10, "boost": 0.2, "range": 3},
+    {"money": 1500, "madera": 120, "piedra": 60, "room": 16, "boost": 0.35, "range": 3}]},
+  "establo": {"name": "Establo", "size": 4, "hours": 24, "kind": "shelter", "species": ["oveja", "cerdo", "vaca"], "desc": "Junto a un corral de ovejas, cerdos o vacas: caben más, producen más y se enferman menos.", "levels": [
+    {"money": 800, "madera": 60, "piedra": 40, "room": 4, "boost": 0.1, "range": 3},
+    {"money": 1500, "madera": 100, "piedra": 80, "room": 8, "boost": 0.2, "range": 3},
+    {"money": 3200, "madera": 180, "piedra": 150, "room": 14, "boost": 0.35, "range": 3}]}
+}

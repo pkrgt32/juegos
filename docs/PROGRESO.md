@@ -8,12 +8,19 @@
 | 4. Inventario y herramientas | Hecha: 8 herramientas y carretilla, 3 niveles. Falta desgaste |
 | 5. Ganadería y genética | Hecha: 4 especies, corral, cría con herencia. Pasa a prueba en teléfono |
 | 6. Economía | Hecha: oferta y demanda, eventos, pedidos, contratos, confianza y subastas |
-| 7. Terrenos y construcción | Comprar y vender terrenos hecho. Caminos y corral se colocan; falta el resto de edificios |
+| 7. Terrenos y construcción | Hecha: terrenos, ampliaciones, caminos, corrales, cinco edificios con niveles y cercas |
 | 8. Maquinaria | Pendiente |
 | 9. Industria | Pendiente |
 | 10. Progresión | Pendiente (hay misiones guiadas) |
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
+
+## 0.4.0: construcción (fase 7)
+- Granero (almacén común), silo (llena comederos), bomba de agua (llena bebederos y regadera), gallinero y establo (más espacio y producción, menos enfermedad). Tres niveles cada uno.
+- Las obras cuestan dinero, madera y piedra, y tardan horas. Se pueden mover, mejorar y quitar (devuelve la mitad del material).
+- Cercas que se pintan con el dedo, con puertas. Son barrera y adorno.
+- Los edificios propios se vuelven translúcidos cuando tapan al jugador.
+- Arrastrar el dedo rápido ya no deja casillas sin marcar.
 
 ## 0.3.2: corrales y voces
 - Oveja y vaca suenan con grabaciones reales (ver [créditos](CREDITOS.md)).

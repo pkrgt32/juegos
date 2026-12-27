@@ -106,10 +106,67 @@ def buildings():
         'cottage_g': house(3, 30, 24, lambda d: planks(W, d), R['roofg'], R['bark']),
         'barn': house(4, 34, 34, lambda d: planks(R['roofr'], d), R['roofb'], cr, chimney=False, barn=True),
     }
-    out['mill'] = mill(); out['forge'] = forge(out)
+    out['b_granero'] = house(4, 36, 36, lambda d: planks(R['roofr'], d), R['stone'], cr, chimney=False, barn=True)
+    out['b_establo'] = house(4, 28, 30, lambda d: planks(W, d), R['roofr'], R['bark'], chimney=False, barn=True)
+    out['b_gallinero'] = house(3, 26, 20, lambda d: planks(R['straw'], d, 4), R['roofg'], W, chimney=False)
+    out['b_silo'] = silo(); out['b_pozo'] = pump()
+    for n in (1, 2, 3, 4): out[f'obra_{n}'] = site(n)
+    out.update(fences()); out['mill'] = mill(); out['forge'] = forge(out)
     for k, r in (('stall_r', 'red'), ('stall_b', 'blue'), ('stall_g', 'leaf'), ('stall_y', 'yellow')): out[k] = stall(R[r])
     out.update(furniture()); return out
 
+def tube(c, cx, base, k, h, ramp, seam=9):
+    """Cilindro vertical con aros."""
+    for y in range(h):
+        for x in range(-k, k):
+            yy = base - y + math.sqrt(max(0, 1 - (x / k) ** 2)) * k * .45; l = int((.62 - x / k * .42) * 5) - (y % seam == 0)
+            c.p(cx + x, yy, ramp[max(0, min(4, l))])
+def silo():
+    c = C(72, 106, 36, 84); tube(c, 36, 84, 22, 8, R['stone'], 4); tube(c, 36, 77, 20, 50, R['steel'])
+    for i in range(16):
+        k = 21 * math.sqrt(1 - (i / 16) ** 2)
+        for x in range(int(-k), int(k) + 1):
+            for q in range(3): c.p(36 + x, 28 - i + math.sqrt(max(0, 1 - (x / (k + .1)) ** 2)) * k * .42 + q, R['roofr'][max(0, min(4, int((.6 - x / k * .4) * 5) - (i % 5 == 0)))])
+    c.rect(34, 8, 5, 5, R['steel'][3])
+    for y in range(36, 88, 4): c.rect(24, y, 6, 1, R['steel'][0])
+    c.rect(23, 34, 1, 56, R['steel'][0]); c.rect(30, 34, 1, 56, R['steel'][0]); c.rect(38, 80, 10, 12, W0(1)); c.rect(39, 81, 8, 11, W0(3))
+    c.outline(); c.shadow(26, 13); return c
+def pump():
+    c = C(36, 50, 18, 40); S = R['steel']; tube(c, 18, 40, 12, 7, R['stone'], 4); c.ball(18, 33, 12, 5.4, R['stone'], .3)
+    c.rect(15, 12, 6, 22, S[2]); c.rect(15, 12, 2, 22, S[4]); c.rect(20, 12, 1, 22, S[0]); c.rect(14, 9, 8, 4, R['red'][2]); c.rect(20, 18, 8, 3, S[2]); c.rect(26, 20, 2, 4, S[1]); c.rect(26, 25, 2, 6, R['water'][4]); c.line(15, 10, 6, 17, S[3], 2); c.rect(4, 16, 4, 3, R['red'][2])
+    return c.outline().shadow(14, 6)
+def site(n):
+    """Obra: base de tierra, postes, travesaños y material apilado."""
+    H = 14 + n * 6; c = C(n * 32 + 24, n * 16 + H + 26, n * 16 + 12, H + 12); W = R['wood']; dirt = R['dirt']
+    side = lambda i: (lambda a, b: R['stone'][i]); wood = lambda i: (lambda a, b: W[i])
+    box(c, .08, .08, 0, n - .16, n - .16, 3, side(3), side(1), lambda a, b: dirt[3 if (int(a) * 7 + int(b) * 5) % 11 else 2])
+    e = n - .28
+    box(c, .12, .12, 3, .16, .16, H, wood(3), wood(1), wood(4)); box(c, .2, .12, H, e - .1, .12, 3, wood(3), wood(1), wood(4)); box(c, .12, .2, H, .12, e - .1, 3, wood(3), wood(1), wood(4))
+    box(c, e, .12, 3, .16, .16, H, wood(3), wood(1), wood(4)); box(c, .12, e, 3, .16, .16, H, wood(3), wood(1), wood(4))
+    if n > 1: box(c, n * .35, n * .4, 3, .9, .5, 5, planks(W, 0, 4), wood(1), lambda a, b: W[4 if int(b) % 4 else 2]); box(c, n * .65, n * .7, 3, .4, .4, 6, side(3), side(1), side(4))
+    box(c, e, e, 3, .16, .16, H, wood(3), wood(1), wood(4))
+    c.outline(); c.ay += n * 8; foot(c, n, .1); return c
+def fences():
+    """Cercas sueltas: un dibujo por combinación de vecinos (bits: -y, +x, +y, -x) y dos puertas abiertas."""
+    W = R['wood']; o = {}
+    def rail(c, x0, y0, x1, y1, zs=(5, 10)):
+        for z in zs:
+            for i in range(17):
+                u, v = x0 + (x1 - x0) * i / 16, y0 + (y1 - y0) * i / 16; x, y = 18 + (u - v) * 16, 26 + (u + v) * 8; c.p(x, y - z, W[4]); c.p(x, y - z + 1, W[3]); c.p(x, y - z + 2, W[1])
+    def post(c, u, v, h=14, top=4): x, y = int(18 + (u - v) * 16), int(26 + (u + v) * 8); c.rect(x - 1, y - h, 3, h + 1, W[3]); c.rect(x + 1, y - h, 1, h + 1, W[1]); c.rect(x - 1, y - h - 1, 2, 1, W[top])
+    D = ((0, -.5), (.5, 0), (0, .5), (-.5, 0))
+    for m in range(16):
+        c = C(36, 38, 18, 26)
+        for i in (0, 3): 
+            if m >> i & 1: rail(c, 0, 0, *D[i])
+        post(c, 0, 0)
+        for i in (1, 2):
+            if m >> i & 1: rail(c, 0, 0, *D[i])
+        if m in (0,): rail(c, -.2, 0, .2, 0)
+        o[f'valla_{m}'] = c.outline()
+    for name, (a, b, leaf) in {'puerta_x': ((-.44, 0), (.44, 0), (-.44, .5)), 'puerta_y': ((0, -.44), (0, .44), (.5, -.44))}.items():
+        c = C(44, 46, 18, 32); c.ay = 26; post(c, *a, h=17); rail(c, *a, *leaf, (3, 7, 11)); post(c, *b, h=17); o[name] = c.outline()
+    return o
 def mill():
     c = C(92, 120, 46, 100); ramp = R['cream']
     for y in range(62):
