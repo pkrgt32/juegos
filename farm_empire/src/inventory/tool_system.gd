@@ -1,0 +1,185 @@
+class_name ToolSystem
+extends GameModule
+## Herramientas: qué hace cada una sobre el terreno, su nivel y su alcance.
+
+const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pala", "mano"]
+
+var equipped := "azadon"
+var levels: Dictionary[String, int] = {}
+var can_water := 0
+var _hits: Dictionary[Vector2i, int] = {}
+
+func new_game() -> void:
+	equipped = "azadon"
+	levels.clear()
+	_hits.clear()
+	for id: String in Data.tools: levels[id] = 1
+	can_water = can_capacity()
+
+func level(id: String) -> int: return levels.get(id, 1)
+func can_capacity() -> int: return int(Data.tools["regadera"]["capacity"][level("regadera") - 1])
+func upgrade_cost(id: String) -> Dictionary:
+	return {} if level(id) >= int(Data.tools[id]["levels"]) else Data.upgrades[level(id) - 1]
+
+func upgrade(id: String) -> bool:
+	var c := upgrade_cost(id)
+	if c.is_empty(): return false
+	for mat: String in ["madera", "piedra"]:
+		if Game.inventory.count(mat) < int(c[mat]): return false
+	if not Game.pay(int(c["money"])): return false
+	for mat: String in ["madera", "piedra"]: Game.inventory.remove(mat, int(c[mat]))
+	levels[id] = level(id) + 1
+	if id == "regadera": can_water = can_capacity()
+	Events.deed.emit("upgrade", 1)
+	Events.inventory_changed.emit()
+	return true
+
+func equip(id: String) -> void:
+	equipped = id
+	Events.tool_changed.emit(id)
+
+func refill() -> bool:
+	if can_water >= can_capacity(): return false
+	can_water = can_capacity()
+	Events.inventory_changed.emit()
+	Sfx.play("agua")
+	return true
+
+## Casillas alcanzadas: 1, una fila de 3 o un cuadro de 3x3 hacia donde mira el jugador.
+func area(t: Vector2i, dir: Vector2i, id: String) -> Array[Vector2i]:
+	var lv := level(id) if id in ["azadon", "regadera", "hoz"] else 1
+	if lv == 1: return [t]
+	var side := Vector2i(-dir.y, dir.x) if dir.x == 0 or dir.y == 0 else Vector2i(dir.x, 0)
+	var ahead := dir if dir.x == 0 or dir.y == 0 else Vector2i(0, dir.y)
+	var out: Array[Vector2i] = []
+	for a in (1 if lv == 2 else 3):
+		for s in range(-1, 2): out.append(t + ahead * a + side * s)
+	return out
+
+## Usa lo equipado en la casilla. Devuelve {ok, msg}: msg explica por qué no se pudo.
+func use(t: Vector2i, dir: Vector2i) -> Dictionary:
+	var id := equipped
+	if Data.items.has(id): return _use_item(id, t)
+	var ok := false
+	var why := ""
+	for q in area(t, dir, id):
+		var r := _use_tool(id, q)
+		if r["ok"]: ok = true
+		elif q == t: why = r["msg"]
+	return _res(ok, "" if ok else why)
+
+func _use_tool(id: String, t: Vector2i) -> Dictionary:
+	var farm := Game.farm
+	var ft := farm.get_tile(t)
+	var obj := Game.world.object_at(t)
+	# Lo maduro se cosecha con cualquier herramienta menos la pala: evita cambiar a cada paso en el móvil.
+	if ft != null and ft.is_ripe() and id != "pala" and (id != "regadera" or ft.water > 0.9): return _harvest(t)
+	if obj != "" and Data.objects[obj].get("tool", "") == id: return _hit(t, obj)
+	match id:
+		"azadon":
+			if farm.till(t): return _done("till", "azada")
+			if ft != null: return _res(false, "Esta tierra ya está arada")
+			if not Game.land.is_owned(t): return _res(false, "Este terreno no es tuyo")
+			return _res(false, _blocked(obj))
+		"regadera":
+			if Game.world.feature(t) == WorldMap.F.WATER: return _res(refill(), "La regadera está llena")
+			if ft == null: return _res(false, "Solo se riega tierra arada")
+			if ft.water > 0.9: return _res(false, "Ya está húmeda")
+			if can_water <= 0: return _res(false, "Regadera vacía: llénala en un pozo o en el río")
+			can_water -= 1
+			farm.water(t)
+			Events.inventory_changed.emit()
+			return _done("water", "agua")
+		"hoz":
+			if farm.weed(t):
+				_give("hierba", 1, 0, t)
+				return _done("weed", "cosecha")
+			return _res(false, "Aquí no hay nada que cortar")
+		"pala":
+			if ft != null:
+				if ft.is_dead():
+					farm.remove_crop(t)
+					return _done("clear", "azada")
+				if ft.crop == "":
+					farm.untill(t)
+					return _done("untill", "azada")
+				if not Data.crops[ft.crop].has("regrow"): return _res(false, "Este cultivo sigue vivo")
+				if _count_hit(t) >= 3:
+					farm.remove_crop(t)
+					return _done("clear", "azada")
+				return _done("dig", "azada")
+			return _res(false, "Aquí no hay nada que excavar")
+		"hacha": return _res(false, "Aquí no hay nada que talar")
+	return _res(false, "No hay nada que recoger")
+
+func _use_item(id: String, t: Vector2i) -> Dictionary:
+	if Game.inventory.count(id) <= 0:
+		equip("mano")
+		return _res(false, "Ya no te queda")
+	var farm := Game.farm
+	var ft := farm.get_tile(t)
+	if ft != null and ft.is_ripe(): return _harvest(t)
+	if ft == null: return _res(false, "Primero ara la tierra")
+	var it: Dictionary = Data.items[id]
+	var ok := false
+	var why := ""
+	if it.has("crop"):
+		ok = farm.plant(t, it["crop"])
+		why = "Aquí ya hay un cultivo"
+	elif it["use"] == "fertilize":
+		ok = farm.fertilize(t)
+		why = "Esta tierra ya es muy fértil"
+	else:
+		ok = farm.cure(t)
+		why = "Este cultivo no está enfermo"
+	if not ok: return _res(false, why)
+	Game.inventory.remove(id, 1)
+	if Game.inventory.count(id) == 0: equip("mano")
+	return _done("plant" if it.has("crop") else "care", "siembra")
+
+func _harvest(t: Vector2i) -> Dictionary:
+	var crop: Dictionary = Data.crops[Game.farm.get_tile(t).crop]
+	if Game.inventory.room_for(crop["item"]) <= 0 and Game.inventory.stacks.size() >= Game.inventory.capacity():
+		return _res(false, "Mochila llena")
+	var h := Game.farm.harvest(t)
+	_give(h["item"], h["amount"], h["quality"], t)
+	return _done("harvest", "cosecha")
+
+func _hit(t: Vector2i, obj: String) -> Dictionary:
+	var o: Dictionary = Data.objects[obj]
+	if _count_hit(t) * level(equipped) < int(o.get("hits", 1)):
+		return _done("hit", "golpe")
+	_hits.erase(t)
+	Game.world.remove_object(t)
+	for item: String in o["drops"]:
+		_give(item, Game.rng.randi_range(int(o["drops"][item][0]), int(o["drops"][item][1])), 0, t)
+	return _done("clear_object", "caida" if o.get("tall", false) else "golpe")
+
+func _count_hit(t: Vector2i) -> int:
+	_hits[t] = _hits.get(t, 0) + 1
+	return _hits[t]
+
+func _give(item: String, n: int, q: int, t: Vector2i) -> void:
+	var left := Game.inventory.add(item, n, q)
+	if n > left:
+		Events.item_popup.emit(t, item, "+%d" % (n - left))
+		Events.deed.emit("get_" + item, n - left)
+	if left > 0: Events.toast.emit("Mochila llena: se perdieron %d de %s" % [left, Data.item_name(item)], "bolsa")
+
+func _blocked(obj: String) -> String:
+	if obj == "": return "Aquí no se puede arar"
+	var tool: String = Data.objects[obj].get("tool", "")
+	return "Estorba: %s%s" % [Data.objects[obj]["name"], "" if tool == "" else " (usa %s)" % Data.tools[tool]["name"].to_lower()]
+
+func _done(kind: String, sound: String) -> Dictionary:
+	Events.deed.emit(kind, 1)
+	Sfx.play(sound)
+	return _res(true, "")
+
+func _res(ok: bool, msg: String) -> Dictionary: return {"ok": ok, "msg": msg}
+
+func to_save() -> Dictionary: return {"equipped": equipped, "levels": levels, "can_water": can_water}
+func from_save(d: Dictionary) -> void:
+	levels.merge(d.get("levels", {}), true)
+	equipped = d.get("equipped", "azadon")
+	can_water = d.get("can_water", can_capacity())

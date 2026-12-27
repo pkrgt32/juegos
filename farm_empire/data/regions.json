@@ -1,0 +1,9 @@
+{
+  "pueblo": {"name": "Pueblo Encina", "centers": [[128, 128]], "weight": 0.75, "ground": "grass", "color": "9ccb52", "objects": {"flowers": 0.03, "oak": 0.02, "tallgrass": 0.02, "birch": 0.01}},
+  "agricola": {"name": "Valle Agrícola", "centers": [[128, 180], [150, 215]], "ground": "grass", "color": "7fbb4c", "objects": {"tallgrass": 0.05, "flowers": 0.025, "oak": 0.018, "bush": 0.01, "rock_1": 0.008}},
+  "bosque": {"name": "Bosque Umbrío", "centers": [[55, 195], [90, 235]], "ground": "forest", "color": "2c6b3f", "objects": {"forest": 0.17, "oak": 0.06, "pine": 0.05, "bush": 0.04, "mushroom": 0.03, "bush_berry": 0.012, "stump": 0.012, "tallgrass": 0.05}},
+  "ganadera": {"name": "Praderas del Este", "centers": [[200, 125], [215, 75]], "ground": "meadow", "color": "b2d85c", "objects": {"tallgrass": 0.12, "flowers": 0.05, "birch": 0.014, "bush": 0.006}},
+  "montana": {"name": "Sierra Alta", "centers": [[65, 55], [135, 45]], "ground": "highland", "color": "7a8490", "objects": {"rock_1": 0.06, "rock_2": 0.05, "rock_3": 0.022, "pine": 0.05, "snowpine": 0.02, "tallgrass": 0.02}},
+  "lagos": {"name": "Lagos Azules", "centers": [[50, 125]], "ground": "grass", "color": "62b2d3", "objects": {"birch": 0.05, "tallgrass": 0.07, "flowers": 0.04, "reeds": 0.04, "bush": 0.015}},
+  "especial": {"name": "Tierras Doradas", "centers": [[210, 205]], "ground": "fertile", "color": "e3b838", "objects": {"birch": 0.03, "flowers": 0.09, "tallgrass": 0.05, "oak": 0.012}}
+}

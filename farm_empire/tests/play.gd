@@ -1,0 +1,244 @@
+extends Node
+## Juega de verdad con toques simulados y guarda capturas en user://shots.
+## Uso: xvfb-run godot res://tests/play.tscn
+
+var main: Node
+var fails := 0
+var shot_n := 0
+## Parte a jugar (-- granja | menus | mundo): son independientes y pueden correr en paralelo.
+var part := "granja"
+
+func ok(c: bool, what: String) -> void:
+	print("  ok  " if c else "FALLA ", what)
+	if not c: fails += 1
+
+func frames(n: int) -> void:
+	for i in n: await get_tree().process_frame
+func secs(s: float) -> void: await get_tree().create_timer(s).timeout
+
+func shot(name_: String) -> void:
+	# Solo se dibuja alrededor de cada captura; sin GPU es lo más lento. Requiere --fixed-fps 60.
+	RenderingServer.render_loop_enabled = true
+	for i in 3: await RenderingServer.frame_post_draw
+	shot_n += 1
+	get_viewport().get_texture().get_image().save_png("user://shots/%s_%02d_%s.png" % [part, shot_n, name_])
+	RenderingServer.render_loop_enabled = false
+
+func touch(p: Vector2, down: bool, finger := 0) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = get_window().get_final_transform() * p
+	e.pressed = down
+	e.index = finger
+	Input.parse_input_event(e)
+func drag(p: Vector2, finger := 0) -> void:
+	var e := InputEventScreenDrag.new()
+	e.position = get_window().get_final_transform() * p
+	e.index = finger
+	Input.parse_input_event(e)
+func tap(p: Vector2, finger := 0) -> void:
+	touch(p, true, finger)
+	await frames(3)
+	touch(p, false, finger)
+	await frames(3)
+func mid(c: Control) -> Vector2: return c.get_global_rect().get_center()
+
+func find_button(text: String, node: Node = null) -> Button:
+	if node == null: node = main
+	for c in node.find_children("*", "Button", true, false):
+		if c.text.begins_with(text) and c.is_visible_in_tree() and not c.disabled: return c
+	return null
+func press(text: String) -> bool:
+	var b := find_button(text)
+	ok(b != null, "existe el botón " + text)
+	if b == null: return false
+	await tap(mid(b))
+	return true
+
+func pick_tool(id: String) -> void:
+	await tap(mid(main.hud.tools_button))
+	await frames(2)
+	for b: TouchButton in main.hud._strip.get_children():
+		if b.icon_id == id:
+			await tap(mid(b))
+			break
+	ok(Game.tools.equipped == id, "equipar " + id)
+
+func teleport(at: Vector2) -> void:
+	main.world.player.tpos = at
+	main.world.player.position = Iso.to_world(at)
+	main.world.player._sync()
+	main.world.camera.reset_smoothing()
+	await frames(25)
+
+func _ready() -> void:
+	RenderingServer.render_loop_enabled = false
+	if not OS.get_cmdline_user_args().is_empty(): part = OS.get_cmdline_user_args()[0]
+	Game.save_path = "user://play_%s.save" % part
+	for s: String in ["", ".bak"]: DirAccess.remove_absolute(Game.save_path + s)
+	DirAccess.make_dir_recursive_absolute("user://shots")
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await secs(1.0)
+	await shot("portada")
+	await press("Nueva partida")
+	await secs(1.0)
+	await call(part)
+	print("JUGADA %s: %d fallas" % [part, fails])
+	get_tree().quit(1 if fails > 0 else 0)
+
+func granja() -> void:
+	await shot("inicio")
+	var pl: Player = main.world.player
+	# caminar con el joystick
+	var from := pl.tpos
+	touch(Vector2(150, 580), true)
+	await frames(2)
+	drag(Vector2(230, 580))
+	await secs(0.6)
+	ok(pl.tpos.distance_to(from) > 0.8 and pl.facing == 2, "el joystick camina a la derecha")
+	# segundo dedo: usar la herramienta sin soltar el joystick
+	touch(mid(main.hud.use_button), true, 1)
+	await secs(0.5)
+	ok(main.hud.use_button.held and main.hud.stick.value != Vector2.ZERO, "dos dedos a la vez")
+	touch(mid(main.hud.use_button), false, 1)
+	touch(Vector2(230, 580), false)
+	await secs(0.5)
+	ok(main.hud.stick.value == Vector2.ZERO, "soltar detiene")
+	# arar tocando casillas cercanas
+	await teleport(Vector2(141.5, 161.5))
+	var tiles: Array[Vector2i] = []
+	for y in range(160, 164):
+		for x in range(140, 144):
+			if Game.farm.can_till(Vector2i(x, y)): tiles.append(Vector2i(x, y))
+	var before := Game.farm.tiles.size()
+	for t in tiles:
+		await tap(main.world.get_canvas_transform() * Iso.center(t))
+		await secs(0.4)
+	ok(Game.farm.tiles.size() - before >= 6, "arar tocando: %d" % (Game.farm.tiles.size() - before))
+	await pick_tool("semilla_trigo")
+	for t in tiles:
+		await tap(main.world.get_canvas_transform() * Iso.center(t))
+		await secs(0.4)
+	await pick_tool("regadera")
+	for t in tiles:
+		await tap(main.world.get_canvas_transform() * Iso.center(t))
+		await secs(0.4)
+	ok(Game.quests.index >= 3, "misiones de arar, sembrar y regar: %d" % Game.quests.index)
+	await shot("cultivo")
+	await tap(mid(main.hud.tools_button))
+	await shot("herramientas")
+	await tap(mid(main.hud.tools_button))
+	# muestrario de los 12 cultivos maduros
+	var i := 0
+	var keys := Data.crops.keys()
+	for t: Vector2i in Game.farm.tiles:
+		Game.farm.get_tile(t).plant(keys[i % 12])
+		Game.farm.get_tile(t).growth = 1.0 if i < 12 else 0.6
+		Events.tile_changed.emit(t)
+		i += 1
+	await frames(5)
+	await shot("maduros")
+	await pick_tool("hoz")
+	for t in tiles:
+		await tap(main.world.get_canvas_transform() * Iso.center(t))
+		await secs(0.4)
+	ok(Game.inventory.stacks.size() >= 9, "cosechar tocando: %d pilas" % Game.inventory.stacks.size())
+	# dormir en casa
+	await teleport(Vector2(135.0, 157.6))
+	var d := Game.clock.day()
+	ok(main.hud.talk_button.visible, "aparece el botón de interactuar")
+	await tap(mid(main.hud.talk_button))
+	await secs(2.0)
+	ok(Game.clock.day() == d + 1 and Game.clock.hour() == 6, "dormir lleva a la mañana")
+	ok(Game.pause_count == 0, "el juego sigue tras dormir")
+
+func menus() -> void:
+	Game.inventory.add("trigo", 40)
+	Game.inventory.add("fresa", 12, 2)
+	# vender en el pueblo
+	Game.clock._push(180)
+	await teleport(Vector2(134.0, 123.7))
+	await secs(0.6)
+	await shot("pueblo")
+	await tap(mid(main.hud.talk_button))
+	await secs(0.3)
+	await shot("vender")
+	var m := Game.money
+	var t0 := Game.clock.minutes
+	await press("1\n")
+	ok(Game.money > m, "vender suma dinero")
+	await secs(0.5)
+	ok(Game.clock.minutes == t0, "el tiempo se detiene en los menús")
+	main.panel().close()
+	await frames(3)
+	ok(main.hud._root.visible and Game.pause_count == 0, "cerrar el panel reanuda")
+	for k: String in ["inventory", "map", "market", "land", "pause"]:
+		main.open_panel(k, "")
+		await secs(0.3)
+		await shot(k)
+		main.panel().close()
+		await frames(3)
+	main.open_panel("npc", "rosa")
+	await frames(5)
+	await press("Comprar")
+	await frames(3)
+	await shot("comprar")
+	var seeds := Game.inventory.count("semilla_trigo")
+	await press("1\n")
+	ok(Game.inventory.count("semilla_trigo") == seeds + 1, "comprar una semilla")
+	main.panel().close()
+	await frames(3)
+	# comprar un terreno
+	Game.earn(5000)
+	main.open_panel("parcel", "p_vecina")
+	await frames(3)
+	await shot("letrero")
+	await press("Comprar por")
+	await press("Sí")
+	ok(Game.land.owned.has("p_vecina"), "comprar terreno desde el letrero")
+	main.panel().close()
+	await teleport(Vector2(132.0, 169.0))
+	await shot("terreno")
+
+func mundo() -> void:
+	await teleport(Vector2(128.5, 150.0))
+	touch(Vector2(150, 580), true)
+	await frames(2)
+	drag(Vector2(210, 520))
+	await secs(9.0)
+	touch(Vector2(210, 520), false)
+	await frames(2)
+	ok(main.world.player.tpos.y < 135.0, "caminar de la granja al pueblo: %s" % main.world.player.tpos)
+	var missing := 0
+	for c: Vector2i in main.world.view.wanted_chunks(main.world.view.view_rect()):
+		if not main.world.view.chunks.has(c) or main.world.view.chunks[c].rows < 16: missing += 1
+	ok(missing == 0, "no quedan huecos en pantalla al caminar")
+	for p: Array in [["bosque", 62, 195], ["lago", 71, 124], ["sierra", 124, 66], ["rio", 90, 127], ["doradas", 204, 201], ["praderas", 201, 128], ["molino", 126, 183]]:
+		await teleport(Vector2(p[1], p[2]))
+		await secs(0.4)
+		await shot(p[0])
+		ok(main.world.view.chunks.size() < 40, "%s: %d sectores en memoria" % [p[0], main.world.view.chunks.size()])
+	# noche, lluvia e invierno
+	Game.clock._push(60 * 13)
+	await teleport(Vector2(129.0, 131.0))
+	await secs(0.3)
+	await shot("noche")
+	Game.clock._push(60 * 12)
+	Game.weather.today = "lluvia"
+	await secs(0.3)
+	await shot("lluvia")
+	Game.clock.minutes = 1440.0 * 22 + 600
+	Game.weather.today = "nieve"
+	Events.season_changed.emit(3)
+	await secs(0.3)
+	await shot("invierno")
+	# salir y continuar
+	var money := Game.money
+	main.open_panel("pause", "")
+	await frames(3)
+	await press("Salir al inicio")
+	await secs(0.8)
+	await shot("portada_continuar")
+	await press("Continuar")
+	await secs(0.8)
+	ok(Game.money == money and Game.clock.season() == 3, "continuar conserva la partida")

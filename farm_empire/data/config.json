@@ -1,0 +1,17 @@
+{
+  "seed": 20417, "world_size": 256, "chunk_size": 16,
+  "day_seconds": 360, "start_hour": 7, "days_per_season": 7, "wake_hour": 6,
+  "start_money": 300, "player_start": [138.5, 159.5],
+  "start_items": {"semilla_trigo": 12, "semilla_zanahoria": 10, "fertilizante": 3},
+  "autosave_seconds": 60, "inventory_slots": 24, "stack": 99, "tree_regrow_days": 14,
+  "season_names": ["Primavera", "Verano", "Otoño", "Invierno"],
+  "weather": {
+    "names": {"sol": "Soleado", "nublado": "Nublado", "lluvia": "Lluvia", "tormenta": "Tormenta", "nieve": "Nieve"},
+    "odds": [
+      {"sol": 5, "nublado": 3, "lluvia": 3, "tormenta": 0.5},
+      {"sol": 7, "nublado": 2, "lluvia": 1, "tormenta": 1},
+      {"sol": 4, "nublado": 4, "lluvia": 3, "tormenta": 1},
+      {"sol": 3, "nublado": 3, "nieve": 5}
+    ]
+  }
+}

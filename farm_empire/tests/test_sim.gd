@@ -1,0 +1,309 @@
+extends Node
+## Pruebas de reglas. Uso: godot --headless res://tests/test_sim.tscn
+
+var fails := 0
+var checks := 0
+
+func ok(cond: bool, what: String) -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FALLA: ", what)
+
+func _ready() -> void:
+	Game.save_path = "user://test.save"
+	for m in get_method_list():
+		if m["name"].begins_with("test_"):
+			Game.new_game()
+			Game.running = false
+			call(m["name"])
+	for s: String in ["", ".bak", ".tmp"]: DirAccess.remove_absolute(Game.save_path + s)
+	print("PRUEBAS: %d comprobaciones, %d fallas" % [checks, fails])
+	get_tree().quit(1 if fails > 0 else 0)
+
+func free_tile() -> Vector2i:
+	var r := Game.land.rect("p_hogar")
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if Game.farm.can_till(Vector2i(x, y)): return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+func hours(n: int) -> void:
+	for i in n: Game.run_hours(Game.clock.skip_hour())
+
+func test_iso_roundtrip() -> void:
+	for t: Vector2 in [Vector2(0, 0), Vector2(5.25, 3.5), Vector2(200.9, 17.1)]:
+		ok(Iso.to_tile(Iso.to_world(t)).is_equal_approx(t), "iso ida y vuelta %s" % t)
+	ok(Actor.dir_index(Vector2.DOWN) == 0 and Actor.dir_index(Vector2.RIGHT) == 2 and Actor.dir_index(Vector2.UP) == 4 and Actor.dir_index(Vector2.LEFT) == 6, "direcciones")
+	for i in 8:
+		var w := Iso.to_world(Vector2(Actor.DIR_TILE[i]))
+		ok(Actor.dir_index(Vector2(w.x, w.y * 2)) == i, "la casilla de enfrente coincide con la dirección %d" % i)
+
+func test_data_refs() -> void:
+	for id: String in Data.crops:
+		ok(Data.items.has(Data.crops[id]["item"]) and Data.items.has("semilla_" + id), "cultivo " + id)
+		for s in 5: ok(Art.has("crop_%s_%d" % [id, s]), "sprite de %s etapa %d" % [id, s])
+	for id: String in Data.items: ok(Art.has("icon_" + id), "icono " + id)
+	for id: String in Data.objects:
+		for k: String in ["sprites", "autumn", "winter"]:
+			for s: String in Data.objects[id].get(k, []): ok(Art.has(s), "sprite de objeto " + s)
+	for id: String in Data.npcs:
+		ok(Art.has(str(Data.npcs[id]["look"]) + "_s_0"), "vecino " + id)
+		ok(not Actor.blocked(Vector2(Data.npcs[id]["at"][0], Data.npcs[id]["at"][1])), "vecino atrapado: " + id)
+		for s: String in Data.npcs[id].get("sells", []): ok(Data.items.has(s), "vende " + s)
+	for s: Array in Data.structures: ok(Art.has(s[0]) and Data.structure_types.has(s[0]), "estructura " + str(s[0]))
+
+func test_world_layout() -> void:
+	var seen := {}
+	for i in Data.structures.size():
+		var s: Array = Data.structures[i]
+		var n := int(Data.structure_types[s[0]]["size"])
+		for y in n:
+			for x in n:
+				var t := Vector2i(int(s[1]) + x, int(s[2]) + y)
+				ok(not seen.has(t), "edificios encimados %s %s" % [s[0], t])
+				seen[t] = true
+				ok(not Game.world.feature(t) in [WorldMap.F.WATER, WorldMap.F.ROAD, WorldMap.F.BRIDGE], "%s sobre camino o agua en %s" % [s[0], t])
+	for id: String in Data.parcels:
+		var r := Game.land.rect(id)
+		var arable := 0
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				if Game.world.is_arable(Vector2i(x, y)): arable += 1
+		ok(arable > r.get_area() * 0.75, "%s tiene poca tierra útil: %d de %d" % [id, arable, r.get_area()])
+		for other: String in Data.parcels: ok(other == id or not Game.land.rect(other).intersects(r), "parcelas encimadas %s %s" % [id, other])
+	var found := {}
+	for y in range(0, 256, 8):
+		for x in range(0, 256, 8): found[Game.world.region_at(Vector2i(x, y))] = true
+	ok(found.size() == 7, "las 7 regiones existen: %s" % [found.keys()])
+
+## Todo lo importante debe ser alcanzable a pie desde el inicio.
+func test_reachable() -> void:
+	var start := Iso.cell(Game.player_tile)
+	ok(not Actor.blocked(Game.player_tile), "el jugador empieza libre")
+	var seen := {start: true}
+	var queue: Array[Vector2i] = [start]
+	var i := 0
+	while i < queue.size():
+		var t := queue[i]
+		i += 1
+		for d in WorldView.NEIGHBORS:
+			var q := t + d
+			if seen.has(q) or Game.world.is_solid(q): continue
+			seen[q] = true
+			queue.append(q)
+	for id: String in Data.npcs: ok(seen.has(Iso.cell(Vector2(Data.npcs[id]["at"][0], Data.npcs[id]["at"][1]))), "no se puede llegar a " + id)
+	for id: String in Data.parcels: ok(seen.has(Game.land.sign_tile(id)), "no se puede llegar al letrero de " + id)
+	print("  casillas caminables conectadas: ", seen.size())
+
+func test_time_only_by_delta() -> void:
+	var before := Game.clock.minutes
+	OS.delay_msec(150)
+	ok(Game.clock.minutes == before, "el reloj no avanza solo")
+	Game.clock.advance(3600.0)
+	ok(Game.clock.minutes - before < 2.0, "un fotograma enorme no adelanta el tiempo")
+	var sum := 0
+	for k in 360 * 4: sum += Game.clock.advance(0.25).size()
+	ok(absi(sum - 24) <= 1, "un día dura day_seconds (horas: %d)" % sum)
+
+func test_farming_cycle() -> void:
+	var t := free_tile()
+	ok(not Game.farm.plant(t, "zanahoria"), "no se siembra sin arar")
+	ok(not Game.farm.can_till(Vector2i(128, 160)), "no se ara fuera de lo propio")
+	ok(Game.farm.till(t) and not Game.farm.till(t), "arar una sola vez")
+	ok(Game.farm.plant(t, "zanahoria"), "sembrar")
+	var stages := {}
+	for d in 60:
+		Game.farm.water(t)
+		stages[Game.farm.get_tile(t).stage()] = true
+		if Game.farm.get_tile(t).is_ripe(): break
+		hours(1)
+	ok(stages.size() == 5, "pasa por las 5 etapas: %s" % [stages.keys()])
+	var f := Game.farm.get_tile(t).fertility
+	var h := Game.farm.harvest(t)
+	ok(h.get("item", "") == "zanahoria" and h["amount"] >= 1, "cosecha")
+	ok(Game.farm.get_tile(t).fertility < f and Game.farm.get_tile(t).crop == "", "la cosecha gasta la tierra")
+	ok(Game.farm.harvest(t).is_empty(), "no se cosecha dos veces")
+
+func test_neglect_kills() -> void:
+	var t := free_tile()
+	Game.farm.till(t)
+	Game.farm.plant(t, "trigo")
+	for i in 400:
+		Game.weather.today = "sol"
+		Game.weather.tomorrow = "sol"
+		hours(1)
+	ok(Game.farm.get_tile(t).is_dead(), "sin agua se marchita")
+
+func test_watered_beats_dry_and_regrow() -> void:
+	var a := free_tile()
+	Game.farm.till(a)
+	var b := free_tile()
+	Game.farm.till(b)
+	Game.farm.plant(a, "fresa")
+	Game.farm.plant(b, "fresa")
+	for i in 30:
+		Game.weather.today = "sol"
+		Game.weather.tomorrow = "sol"
+		Game.farm.water(a)
+		hours(1)
+	ok(Game.farm.get_tile(a).growth > Game.farm.get_tile(b).growth * 1.2, "regar acelera")
+	Game.farm.get_tile(a).growth = 1.0
+	Game.farm.harvest(a)
+	ok(Game.farm.get_tile(a).crop == "fresa" and Game.farm.get_tile(a).growth < 1.0, "la fresa rebrota")
+
+func test_tools() -> void:
+	var t := free_tile()
+	Game.tools.equip("azadon")
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"], "azadón ara")
+	Game.tools.equip("semilla_trigo")
+	var n := Game.inventory.count("semilla_trigo")
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and Game.inventory.count("semilla_trigo") == n - 1, "sembrar gasta una semilla")
+	Game.tools.equip("regadera")
+	Game.tools.can_water = 0
+	ok(not Game.tools.use(t, Vector2i(1, 0))["ok"], "regadera vacía no riega")
+	Game.tools.refill()
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and Game.tools.can_water == 19, "regar gasta agua")
+	Game.tools.equip("pala")
+	ok(not Game.tools.use(t, Vector2i(1, 0))["ok"], "la pala no arranca un cultivo vivo")
+	Game.farm.get_tile(t).growth = 1.0
+	Game.tools.equip("hoz")
+	ok(Game.tools.use(t, Vector2i(1, 0))["ok"] and Game.inventory.count("trigo") > 0, "la hoz cosecha")
+	for lv: Array in [[1, 1], [2, 3], [3, 9]]:
+		Game.tools.levels["azadon"] = lv[0]
+		for d in Actor.DIR_TILE:
+			var got := {}
+			for q in Game.tools.area(t, d, "azadon"): got[q] = true
+			ok(got.size() == lv[1] and got.has(t), "alcance nivel %d hacia %s" % [lv[0], d])
+
+func test_chop_and_regrow() -> void:
+	var t := Vector2i(-1, -1)
+	for y in range(180, 200):
+		for x in range(40, 60):
+			if t.x < 0 and Game.world.object_at(Vector2i(x, y)) == "forest": t = Vector2i(x, y)
+	ok(t.x >= 0, "hay árboles en el bosque")
+	Game.tools.equip("hacha")
+	for i in 4: Game.tools.use(t, Vector2i(1, 0))
+	ok(Game.world.object_at(t) == "" and Game.inventory.count("madera") >= 4 and not Game.world.is_solid(t), "talar da madera y libera el paso")
+	hours(24 * 15)
+	ok(Game.world.object_at(t) == "forest", "el árbol vuelve a crecer")
+
+func test_market() -> void:
+	var p := Game.market.price("trigo")
+	Game.inventory.add("trigo", 90)
+	var money := Game.money
+	var q := Game.market.quote("tomas", "trigo", 60)
+	ok(q < Game.market.quote("tomas", "trigo", 1) * 60, "vender mucho abarata cada unidad")
+	ok(Game.market.sell("tomas", "trigo", 60) == q and Game.money == money + q and Game.inventory.count("trigo") == 30, "venta exacta")
+	ok(Game.market.price("trigo") < p * 0.75, "el precio cae")
+	ok(Game.market.sell("tomas", "trigo", 999) == 0, "no se vende lo que no se tiene")
+	ok(Game.market.quote("bruno", "tomate", 5) == 0, "el molinero no compra tomate")
+	var low := Game.market.price("trigo")
+	Game.market.event = ""
+	hours(24 * 6)
+	Game.market.event = ""
+	ok(Game.market.price("trigo") > low * 1.1, "el precio se recupera")
+	ok(Game.market.history["trigo"].size() == 7, "historial diario")
+	Game.market.event = "sequia"
+	var dry := Game.market.price("trigo")
+	Game.market.event = ""
+	ok(dry > Game.market.price("trigo"), "la sequía encarece")
+	hours(24 * 60)
+	for id in Game.market.goods():
+		var r := Game.market.price(id) / float(Data.items[id]["price"])
+		ok(r > 0.29 and r < 3.01 and is_finite(r), "precio estable de %s: %.2f" % [id, r])
+	Game.money = 0
+	ok(not Game.market.buy("semilla_maiz", 1) and Game.money == 0, "no se compra sin dinero")
+	ok(not Game.market.buy("semilla_maiz", -5), "cantidades negativas rechazadas")
+
+func test_no_buy_sell_loop() -> void:
+	for id: String in Data.npcs:
+		for s: String in Data.npcs[id].get("sells", []):
+			for other: String in Data.npcs: ok(Game.market.quote(other, s, 1) < Game.market.buy_price(s), "reventa infinita de " + s)
+
+func test_inventory() -> void:
+	Game.inventory.stacks.clear()
+	ok(Game.inventory.add("trigo", 99 * 24 + 5) == 5, "devuelve lo que no cabe")
+	ok(Game.inventory.add("papa", 1) == 1, "llena")
+	ok(not Game.inventory.remove("trigo", 99999) and Game.inventory.count("trigo") == 99 * 24, "retiro todo o nada")
+	ok(Game.inventory.remove("trigo", 150) and Game.inventory.count("trigo") == 99 * 24 - 150, "retiro entre pilas")
+
+func test_land() -> void:
+	var t := Game.land.rect("p_vecina").get_center()
+	ok(not Game.farm.can_till(t), "ajeno no se ara")
+	Game.money = 10
+	ok(not Game.land.buy("p_vecina"), "sin dinero no se compra")
+	Game.money = 100000
+	var c := Game.land.price("p_vecina")
+	ok(Game.land.buy("p_vecina") and Game.money == 100000 - c and Game.land.is_owned(t), "comprar")
+	ok(not Game.land.buy("p_vecina"), "no se compra dos veces")
+	ok(Game.land.sale_value("p_vecina") < c, "revender pierde dinero")
+	var tilled := 0
+	for x in 6: tilled += int(Game.farm.till(t + Vector2i(x - 3, 0)))
+	ok(tilled > 0 and Game.land.sell("p_vecina") and Game.farm.tiles.is_empty(), "vender limpia lo sembrado")
+	ok(not Game.land.sell("p_hogar"), "no se vende el único terreno")
+	for id: String in Data.parcels: print("  ", id, " $", Game.land.price(id))
+
+func test_save() -> void:
+	var t := free_tile()
+	Game.farm.till(t)
+	Game.farm.plant(t, "trigo")
+	Game.farm.water(t)
+	hours(30)
+	Game.money = 777
+	Game.player_tile = Vector2(140.5, 160.25)
+	Game.world.remove_object(Vector2i(50, 200))
+	Game.running = true
+	ok(Game.save_game() and Game.save_game(), "guardar dos veces")
+	var before := _snapshot()
+	Game.new_game()
+	ok(Game.load_game() and _snapshot() == before, "cargar restaura todo exactamente")
+	Game.running = false
+	hours(20)
+	var a := _snapshot()
+	Game.load_game()
+	Game.running = false
+	hours(20)
+	ok(_snapshot() == a, "tras cargar, el azar continúa igual")
+	var f := FileAccess.open(Game.save_path, FileAccess.WRITE)
+	f.store_string("basura")
+	f.close()
+	ok(Game.load_game() and Game.money == 777, "archivo dañado: usa el respaldo")
+	Game.running = false
+
+func _snapshot() -> String:
+	var d := {"money": Game.money, "p": Game.player_tile, "rng": Game.rng.state}
+	for k: String in Game.modules: d[k] = Game.modules[k].to_save()
+	return var_to_str(d)
+
+func test_quests() -> void:
+	for q: Dictionary in Data.quests: Events.deed.emit(q["deed"], int(q["n"]))
+	ok(Game.quests.current().is_empty(), "las misiones terminan")
+	Events.deed.emit("till", 1)
+
+## Un jugador promedio debe poder prosperar: simula 12 días cuidando 24 casillas.
+func test_balance() -> void:
+	var r := Game.land.rect("p_hogar")
+	var plot: Array[Vector2i] = []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if plot.size() < 24 and Game.farm.till(Vector2i(x, y)): plot.append(Vector2i(x, y))
+	for day in 12:
+		for t in plot:
+			var ft := Game.farm.get_tile(t)
+			if ft.is_dead(): Game.farm.remove_crop(t)
+			if ft.is_ripe():
+				var h := Game.farm.harvest(t)
+				Game.inventory.add(h["item"], h["amount"], h["quality"])
+			if ft.crop == "":
+				var s := "zanahoria" if Game.clock.season() == 0 else "girasol"
+				if Game.inventory.count("semilla_" + s) == 0: Game.market.buy("semilla_" + s, 5)
+				if Game.inventory.remove("semilla_" + s, 1): Game.farm.plant(t, s)
+			Game.farm.water(t)
+			Game.farm.weed(t)
+		for s in Game.inventory.stacks.duplicate():
+			var k := Game.market.affordable("tomas", s["id"], s["n"], s["q"])
+			if Game.market.multiplier("tomas", s["id"]) > 0 and k > 0: Game.market.sell("tomas", s["id"], k, s["q"])
+		hours(24)
+	print("  dinero tras 12 días: $", Game.money)
+	ok(Game.money > 700 and Game.money < 20000, "economía equilibrada: %d" % Game.money)

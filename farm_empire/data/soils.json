@@ -1,0 +1,7 @@
+{
+  "franco": {"name": "Franco", "retention": 1.0, "value": 1.0},
+  "arenoso": {"name": "Arenoso", "retention": 0.7, "value": 0.8},
+  "limoso": {"name": "Limoso", "retention": 1.35, "value": 1.15},
+  "humifero": {"name": "Humífero", "retention": 1.25, "value": 1.3},
+  "arcilloso": {"name": "Arcilloso", "retention": 1.5, "value": 0.85}
+}

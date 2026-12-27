@@ -1,0 +1,12 @@
+{
+  "rosa": {"name": "Rosa", "look": "rosa", "at": [122.5, 122], "role": "Tendera", "line": "Semillas frescas, corazón. Fíjate en la estación antes de sembrar.", "wander": 1.2, "sells": ["semilla_trigo", "semilla_zanahoria", "semilla_papa", "semilla_maiz", "semilla_tomate", "semilla_girasol", "semilla_algodon", "fertilizante", "remedio"], "buys": {"verdura": 0.85, "fruta": 0.85, "grano": 0.8, "fibra": 0.8, "material": 0.7}, "budget": 600},
+  "tomas": {"name": "Tomás", "look": "tomas", "at": [134.5, 122.5], "role": "Comprador del mercado", "line": "Compro toda tu cosecha al precio del día. Si traes mucho de lo mismo, baja.", "wander": 1, "buys": {"verdura": 1, "fruta": 1, "grano": 1, "fibra": 1, "material": 0.9}, "budget": 2500, "market": true},
+  "elena": {"name": "Elena", "look": "elena", "at": [122, 138.5], "role": "Agente de tierras", "line": "Hay buenos terrenos por todo el valle. Visítalos antes de comprar.", "wander": 1, "land": true},
+  "bruno": {"name": "Bruno", "look": "bruno", "at": [125.5, 184.8], "role": "Molinero", "line": "Para mi molino, el grano se paga mejor que en el pueblo.", "wander": 0.8, "buys": {"grano": 1.2}, "budget": 900},
+  "lia": {"name": "Lía", "look": "lia", "at": [72.8, 192], "role": "Recolectora", "line": "El bosque regala fruta a quien sabe mirar. Yo la compro.", "wander": 1, "buys": {"fruta": 1.25, "material": 1.05}, "sells": ["semilla_uva", "semilla_manzano", "semilla_fresa"], "budget": 1200},
+  "fermin": {"name": "Fermín", "look": "fermin", "at": [201, 126], "role": "Ganadero", "line": "Busco verdura y hierba para mis animales. Pronto venderé crías.", "wander": 1.5, "buys": {"verdura": 1.15, "material": 1.3}, "budget": 900},
+  "nadia": {"name": "Nadia", "look": "nadia", "at": [76.5, 125.8], "role": "Pescadora", "line": "El arroz ama el agua. Tengo semillas y siempre compro grano.", "wander": 1, "sells": ["semilla_arroz", "semilla_sandia", "remedio"], "buys": {"grano": 1.1, "verdura": 1.05}, "budget": 700},
+  "ulises": {"name": "Ulises", "look": "ulises", "at": [126.5, 65.5], "role": "Herrero", "line": "Tráeme madera y piedra y tus herramientas harán el triple.", "wander": 1, "smith": true, "buys": {"material": 1.25}, "budget": 600},
+  "vecino1": {"name": "Pablo", "look": "vecino1", "at": [128, 133], "role": "Vecino", "line": "Dicen que las Tierras Doradas dan las mejores cosechas.", "wander": 6, "all_day": true},
+  "vecino2": {"name": "Marta", "look": "vecino2", "at": [133, 128], "role": "Vecina", "line": "Si llueve no hace falta regar. ¡Ahorra agua!", "wander": 6}
+}

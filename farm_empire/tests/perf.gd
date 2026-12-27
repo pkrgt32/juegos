@@ -1,0 +1,37 @@
+extends Node
+## Mide lo más pesado de la simulación y de la carga del mundo.
+func _ready() -> void:
+	Game.save_path = "user://perf.save"
+	Game.new_game()
+	Game.running = false
+	for i in 2000:
+		var ft := FarmTile.new()
+		ft.plant("trigo")
+		Game.farm.tiles[Vector2i(i % 50 + 130, i / 50 + 150)] = ft
+	var t := Time.get_ticks_usec()
+	for i in 20: Game.farm.on_hour(i)
+	print("hora con 2000 cultivos: %.2f ms" % ((Time.get_ticks_usec() - t) / 20000.0))
+	Game.farm.tiles.clear()
+	var w := WorldScene.new()
+	add_child(w)
+	var total := 0
+	var worst := 0
+	for i in 30:
+		var c := Vector2i(i % 6 + 2, i / 6 + 9)
+		w.view._unload_chunk(c) if w.view.chunks.has(c) else null
+		t = Time.get_ticks_usec()
+		w.view._begin_chunk(c)
+		var done := false
+		while not done:
+			t = Time.get_ticks_usec()
+			done = w.view._build_rows(c, WorldView.ROWS_PER_FRAME)
+			var d := Time.get_ticks_usec() - t
+			total += d
+			worst = maxi(worst, d)
+	print("cargar un sector: %.2f ms en total, peor fotograma %.2f ms" % [total / 30000.0, worst / 1000.0])
+	t = Time.get_ticks_usec()
+	Game.running = true
+	Game.save_game()
+	print("guardar: %.2f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	print("memoria: %.1f MB, nodos: %d" % [OS.get_static_memory_usage() / 1048576.0, get_tree().get_node_count()])
+	get_tree().quit()

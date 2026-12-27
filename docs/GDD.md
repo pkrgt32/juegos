@@ -1,0 +1,50 @@
+# Farm Empire: documento de diseño
+
+## Visión
+Heredas una finca pequeña en un valle abierto y la conviertes en un negocio. Cada decisión (qué sembrar, dónde, a quién vender y qué terreno comprar) ocurre en el mundo y tiene consecuencias.
+
+**Pilares**
+1. *Se hace en el terreno, no en el menú.* Arar, regar, talar y cosechar se ven y cambian el mundo.
+2. *Todo se conecta.* Clima, suelo, calidad, oferta y precio son la misma cadena.
+3. *Explorar paga.* Cada región tiene un comprador, recursos y tierras distintas.
+4. *Respeta el tiempo del jugador.* Nada avanza con el juego cerrado.
+
+## Ciclo de juego
+- **Minuto:** arar, sembrar, regar, cosechar.
+- **Día (6 min, configurable):** cuidar cultivos, vender al mejor comprador, dormir.
+- **Estación (7 días):** cambian cultivos posibles, clima y precios.
+- **Largo plazo:** comprar tierras, mejorar herramientas y, en próximas fases, ganado, máquinas e industria.
+
+## Mundo
+256 x 256 casillas continuas, unos 80 s de punta a punta en línea recta.
+
+| Región | Atractivo | Vecino |
+|---|---|---|
+| Pueblo Encina | Tienda, mercado, tierras | Rosa, Tomás, Elena |
+| Valle Agrícola | Finca inicial y dos lotes | Bruno paga +20% el grano |
+| Bosque Umbrío | Madera, bayas, suelo humífero | Lía paga +25% la fruta; vende uva y manzano |
+| Praderas del Este | Terreno grande y abierto | Fermín paga +15% la verdura |
+| Sierra Alta | Piedra | Ulises mejora herramientas |
+| Lagos Azules | Agua, vega fértil | Nadia vende arroz y sandía |
+| Tierras Doradas | Fertilidad de hasta 95% | Zona avanzada, aún sin comerciante |
+
+Nueve parcelas con precio según tamaño, fertilidad, agua, acceso, suelo y un índice que cambia cada día.
+
+## Agricultura
+- **Crecimiento por hora** = agua x fertilidad x malezas x temporada x salud.
+- La tierra se seca según la estación y el tipo de suelo; la lluvia riega.
+- La cosecha gasta fertilidad. Se recupera con fertilizante o descanso.
+- **Calidad** (normal, buena, excelente: x1, x1.25, x1.6) según el cuidado promedio, la fertilidad y la salud.
+- Sin agua, enfermo o fuera de temporada, el cultivo pierde salud hasta marchitarse.
+- Fresa, tomate, uva y manzano vuelven a producir.
+
+## Economía
+Precio = base x (demanda / oferta)^0.8, entre x0.3 y x3. Vender sube la oferta, así que cada unidad abarata la siguiente; la región la absorbe en unos días. Fuera de temporada hay escasez. Seis eventos mueven categorías enteras. Cada comprador tiene gustos y dinero diario limitado, lo que obliga a repartir ventas y diversificar.
+
+## Diseño previsto para las próximas fases
+- **Ganadería (5):** cada animal es un individuo con dos copias por gen (tamaño, producción, fertilidad, resistencia, color). La cría toma una copia al azar de cada progenitor, con mutación pequeña. Fermín vende los primeros ejemplares.
+- **Contratos y subastas (6):** pedidos con fecha y recompensa; subastas de animales y tierras.
+- **Construcción (7):** colocación libre por casillas en terrenos propios, con capacidad y mejoras.
+- **Maquinaria (8):** vehículos que se conducen y trabajan franjas usando las mismas reglas que las herramientas.
+- **Industria (9):** recetas en datos; cada edificio procesa por horas del juego.
+- **Progresión (10):** cinco especializaciones alimentadas por las mismas acciones que ya registran las misiones.

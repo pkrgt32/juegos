@@ -1,0 +1,87 @@
+class_name LandPanel
+extends GamePanel
+## Terrenos: lista general (oficina) o detalle de uno (letrero).
+
+var parcel := ""
+var from_list := false
+
+func _init(id := "") -> void:
+	parcel = id
+	from_list = id == ""
+	super("Terrenos")
+
+func build() -> void:
+	if parcel == "": _list()
+	else: _detail()
+
+func _list() -> void:
+	content.add_child(UiKit.label("Los precios cambian cada día. Índice de hoy: %d%%" % int(Game.land.price_index * 100), 27))
+	var v := UiKit.column(8)
+	content.add_child(UiKit.scroll(v))
+	for id: String in Data.parcels:
+		var r := UiKit.row(12)
+		var mine := Game.land.owned.has(id)
+		r.add_child(UiKit.icon("casa" if mine else "moneda", 40))
+		var c := UiKit.column(0)
+		c.add_child(UiKit.label(Data.parcels[id]["name"], 40))
+		c.add_child(UiKit.label("%s · %d casillas · fertilidad %d%%" % [_region(id), Game.land.rect(id).get_area(), int(Data.parcels[id]["fertility"] * 100)], 27))
+		r.add_child(UiKit.grow(c))
+		r.add_child(UiKit.label("Tuyo" if mine else UiKit.money(Game.land.price(id)), 40, UiKit.GREEN if mine else UiKit.BROWN))
+		r.add_child(UiKit.button("Ver", func() -> void:
+			parcel = id
+			rebuild()))
+		v.add_child(UiKit.inset(r))
+
+func _region(id: String) -> String:
+	return Data.regions[Game.world.region_at(Game.land.rect(id).get_center())]["name"]
+
+func _detail() -> void:
+	var p: Dictionary = Data.parcels[parcel]
+	var r := Game.land.rect(parcel)
+	var mine := Game.land.owned.has(parcel)
+	content.add_child(UiKit.label(p["name"], 40))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 12)
+	var acc := float(p["access"])
+	for d: Array in [["Región", _region(parcel)], ["Tamaño", "%d x %d" % [r.size.x, r.size.y]], ["Fertilidad", "%d%%" % int(p["fertility"] * 100)], ["Suelo", Game.land.soil(parcel)["name"]],
+			["Agua", "%d%%" % int(p["water"] * 100)], ["Acceso", "Muy bueno" if acc > 0.8 else "Regular" if acc > 0.5 else "Difícil"], ["Casillas libres", str(_buildable())], ["Valor de venta", UiKit.money(Game.land.sale_value(parcel))]]:
+		grid.add_child(UiKit.label(d[0], 27, Color("8a5b40")))
+		grid.add_child(UiKit.label(d[1], 40))
+	content.add_child(UiKit.inset(grid))
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_child(gap)
+	content.add_child(UiKit.label("Tienes " + UiKit.money(Game.money), 40, UiKit.GREEN))
+	var row := UiKit.row(16)
+	if from_list: row.add_child(UiKit.button("Volver", func() -> void:
+		parcel = ""
+		rebuild()))
+	if mine:
+		var b := UiKit.button("Vender por " + UiKit.money(Game.land.sale_value(parcel)), func() -> void:
+			confirm("¿Vender %s? Perderás lo que tengas sembrado ahí." % p["name"], func() -> void:
+				Game.land.sell(parcel)
+				Sfx.play("moneda")
+				rebuild()))
+		b.disabled = Game.land.owned.size() <= 1
+		row.add_child(b)
+		if b.disabled: row.add_child(UiKit.label("Es tu único terreno: no puedes venderlo.", 27))
+	else:
+		var price := Game.land.price(parcel)
+		var b := UiKit.button("Comprar por " + UiKit.money(price), func() -> void:
+			confirm("¿Comprar %s por %s?" % [p["name"], UiKit.money(price)], func() -> void:
+				if Game.land.buy(parcel): Sfx.play("logro")
+				rebuild()), true)
+		b.disabled = Game.money < price
+		row.add_child(b)
+		if b.disabled: row.add_child(UiKit.label("Te faltan " + UiKit.money(price - Game.money), 27, UiKit.RED))
+	content.add_child(row)
+
+func _buildable() -> int:
+	var n := 0
+	var r := Game.land.rect(parcel)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if Game.world.is_arable(Vector2i(x, y)) and Game.world.object_at(Vector2i(x, y)) == "": n += 1
+	return n

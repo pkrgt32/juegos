@@ -1,0 +1,204 @@
+class_name WorldMap
+extends GameModule
+## Consulta del mundo: qué hay en cada casilla. El terreno sale de los datos y la semilla,
+## así que no se guarda ni se carga entero; solo se guardan los cambios del jugador.
+
+enum T { GRASS, MEADOW, FOREST, HIGHLAND, FERTILE, ROAD, SAND, ROCK, SNOW, PAVE, BRIDGE, WATER }
+enum F { NONE, ROAD, WATER, BRIDGE, PAVE }
+const GROUND_IDS := {"grass": T.GRASS, "meadow": T.MEADOW, "forest": T.FOREST, "highland": T.HIGHLAND, "fertile": T.FERTILE}
+const NATURAL: Array[int] = [T.GRASS, T.MEADOW, T.FOREST, T.HIGHLAND, T.FERTILE]
+
+var size := 256
+var chunk_size := 16
+var seed_value := 1
+## Casilla -> hora absoluta en la que se quitó el objeto natural.
+var removed: Dictionary[Vector2i, int] = {}
+var discovered: Dictionary[Vector2i, bool] = {}
+var visited_regions: Dictionary[String, bool] = {}
+## Casilla -> índice en Data.structures.
+var structure_at: Dictionary[Vector2i, int] = {}
+
+var _features := PackedByteArray()
+var _centers: Array = []
+var _warp := FastNoiseLite.new()
+var _detail := FastNoiseLite.new()
+var _regrow := 0
+
+func _init() -> void:
+	size = int(Data.config["world_size"])
+	chunk_size = int(Data.config["chunk_size"])
+	seed_value = int(Data.config["seed"])
+	_regrow = int(Data.config["tree_regrow_days"]) * 24
+	_warp.seed = seed_value
+	_warp.frequency = 0.03
+	_detail.seed = seed_value + 9
+	_detail.frequency = 0.09
+	for id: String in Data.regions:
+		for c: Array in Data.regions[id]["centers"]:
+			_centers.append([Vector2(c[0], c[1]), id, float(Data.regions[id].get("weight", 1.0))])
+	_features.resize(size * size)
+	_stamp_features()
+	for i in Data.structures.size():
+		var s: Array = Data.structures[i]
+		var n := int(Data.structure_types[s[0]]["size"])
+		for y in n:
+			for x in n: structure_at[Vector2i(int(s[1]) + x, int(s[2]) + y)] = i
+
+func new_game() -> void:
+	removed.clear()
+	discovered.clear()
+	visited_regions.clear()
+
+# --- consultas ---
+
+func in_bounds(t: Vector2i) -> bool:
+	return t.x >= 0 and t.y >= 0 and t.x < size and t.y < size
+
+func chunk_of(t: Vector2i) -> Vector2i:
+	return Vector2i(floori(float(t.x) / chunk_size), floori(float(t.y) / chunk_size))
+
+func feature(t: Vector2i) -> int:
+	return _features[t.y * size + t.x] if in_bounds(t) else F.NONE
+
+func region_at(t: Vector2i) -> String:
+	var p := Vector2(t) + Vector2(_warp.get_noise_2d(t.x, t.y), _warp.get_noise_2d(t.x + 500, t.y)) * 14.0
+	var best := ""
+	var best_d := INF
+	for c: Array in _centers:
+		var d: float = p.distance_squared_to(c[0]) / (c[2] * c[2])
+		if d < best_d:
+			best_d = d
+			best = c[1]
+	return best
+
+func terrain(t: Vector2i) -> int:
+	match feature(t):
+		F.ROAD: return T.ROAD
+		F.WATER: return T.WATER
+		F.BRIDGE: return T.BRIDGE
+		F.PAVE: return T.PAVE
+	var n := _detail.get_noise_2d(t.x, t.y)
+	if n > -0.15:
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if feature(t + d) == F.WATER: return T.SAND
+	var id := region_at(t)
+	if id == "montana":
+		if n > 0.28: return T.ROCK
+		if t.x + t.y < 105 + n * 40.0: return T.SNOW
+	return GROUND_IDS[Data.regions[id]["ground"]]
+
+## Tipo de objeto natural en la casilla, o "" si está libre.
+func object_at(t: Vector2i) -> String:
+	if removed.has(t) or not in_bounds(t): return ""
+	return natural_object(t)
+
+func natural_object(t: Vector2i) -> String:
+	if structure_at.has(t): return ""
+	var f := feature(t)
+	var r := roll(t, 1)
+	if f == F.WATER: return "lily" if r < 0.015 else ""
+	if f != F.NONE: return ""
+	var density := 1.0
+	var parcel: String = Game.land.parcel_at(t)
+	if parcel != "":
+		density = 0.25 if Data.parcels[parcel].get("clear", false) else 0.6
+		if t == Game.land.sign_tile(parcel): return ""
+	elif near_structure(t): return ""
+	# Los bosques crecen en manchas: hay claros por los que caminar.
+	var clump := 0.55 + _detail.get_noise_2d(t.x * 1.7, t.y * 1.7) * 1.6
+	var table: Dictionary = Data.regions[region_at(t)]["objects"]
+	for id: String in table:
+		var solid: bool = Data.objects[id].get("solid", false)
+		r -= float(table[id]) * density * (clampf(clump, 0.05, 1.5) if solid else 1.0)
+		if r < 0.0: return id
+	return ""
+
+func near_structure(t: Vector2i) -> bool:
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+		if structure_at.has(t + d): return true
+	return false
+
+func is_solid(t: Vector2i) -> bool:
+	if not in_bounds(t): return true
+	if feature(t) == F.WATER or structure_at.has(t): return true
+	var id := object_at(t)
+	return id != "" and Data.objects[id].get("solid", false)
+
+func is_arable(t: Vector2i) -> bool:
+	return in_bounds(t) and not structure_at.has(t) and terrain(t) in NATURAL
+
+func remove_object(t: Vector2i) -> void:
+	removed[t] = Game.clock.absolute_hour()
+	Events.object_changed.emit(t)
+
+func discover(t: Vector2i) -> void:
+	var c := chunk_of(t)
+	for y in range(-1, 2):
+		for x in range(-1, 2): discovered[c + Vector2i(x, y)] = true
+	var id := region_at(t)
+	if not visited_regions.has(id):
+		visited_regions[id] = true
+		Events.deed.emit("region", 1)
+
+## Los árboles y hierbas vuelven con el tiempo, menos en tus tierras.
+func on_day(_day: int) -> void:
+	var now := Game.clock.absolute_hour()
+	for t: Vector2i in removed.keys():
+		if now - removed[t] < _regrow or Game.land.is_owned(t): continue
+		var id := natural_object(t)
+		if id != "" and Data.objects[id].get("regrow", false) and Vector2(t).distance_to(Game.player_tile) > 3.0:
+			removed.erase(t)
+			Events.object_changed.emit(t)
+
+## Azar fijo por casilla (0..1), independiente de la versión del motor.
+func roll(t: Vector2i, salt: int) -> float:
+	var h := (t.x * 374761393 + t.y * 668265263 + (seed_value + salt * 7919) * 2147483647) & 0xffffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff
+	h = ((h ^ (h >> 16)) * 2246822519) & 0xffffffff
+	return float((h ^ (h >> 13)) & 0xffffff) / 16777216.0
+
+# --- construcción de ríos, lagos, caminos y plazas ---
+
+func _stamp_features() -> void:
+	var d: Dictionary = Data.terrain
+	for r: Dictionary in d["rivers"]: _stamp_line(r["points"], r["width"], F.WATER, 5.0)
+	for l: Dictionary in d["lakes"]:
+		var c := Vector2(l["at"][0], l["at"][1])
+		var rad := Vector2(l["r"][0], l["r"][1])
+		for y in range(int(c.y - rad.y * 1.4), int(c.y + rad.y * 1.4) + 1):
+			for x in range(int(c.x - rad.x * 1.4), int(c.x + rad.x * 1.4) + 1):
+				if ((Vector2(x, y) - c) / rad).length() < 1.0 + _detail.get_noise_2d(x, y) * 0.5: _put(Vector2i(x, y), F.WATER)
+	for r: Dictionary in d["roads"]: _stamp_line(r["points"], r["width"], F.ROAD, 1.0)
+	for p: Dictionary in d["plazas"]:
+		var c := Vector2(p["at"][0], p["at"][1])
+		for y in range(c.y - p["r"], c.y + p["r"] + 1):
+			for x in range(c.x - p["r"], c.x + p["r"] + 1):
+				if Vector2(x, y).distance_to(c) <= p["r"]: _put(Vector2i(x, y), F.PAVE)
+
+func _stamp_line(points: Array, width: float, kind: int, wobble: float) -> void:
+	for i in points.size() - 1:
+		var a := Vector2(points[i][0], points[i][1])
+		var b := Vector2(points[i + 1][0], points[i + 1][1])
+		var steps := int(a.distance_to(b) * 2.0)
+		var side := (b - a).normalized().orthogonal()
+		for s in steps + 1:
+			var p := a.lerp(b, float(s) / steps)
+			p += side * _warp.get_noise_2d(p.x * 1.6, p.y * 1.6) * wobble
+			var w := width + _detail.get_noise_2d(p.x, p.y) * 0.5
+			for y in range(floori(p.y - w), ceili(p.y + w) + 1):
+				for x in range(floori(p.x - w), ceili(p.x + w) + 1):
+					if Vector2(x, y).distance_to(p) <= w: _put(Vector2i(x, y), kind)
+
+func _put(t: Vector2i, kind: int) -> void:
+	if not in_bounds(t): return
+	var i := t.y * size + t.x
+	if kind == F.ROAD and _features[i] in [F.WATER, F.BRIDGE]: kind = F.BRIDGE
+	_features[i] = kind
+
+func to_save() -> Dictionary:
+	return {"removed": removed, "discovered": discovered, "visited": visited_regions}
+
+func from_save(d: Dictionary) -> void:
+	removed.assign(d.get("removed", {}))
+	discovered.assign(d.get("discovered", {}))
+	visited_regions.assign(d.get("visited", {}))

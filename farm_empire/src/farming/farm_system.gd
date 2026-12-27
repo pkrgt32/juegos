@@ -1,0 +1,163 @@
+class_name FarmSystem
+extends GameModule
+## Agricultura: tierra, agua, fertilidad, malezas, enfermedad y crecimiento hora a hora.
+
+const DRY := 0.15
+const EVAPORATION := 0.034
+const SEASON_HEAT := [1.0, 1.35, 0.9, 0.6]
+
+var tiles: Dictionary[Vector2i, FarmTile] = {}
+
+func new_game() -> void: tiles.clear()
+
+func get_tile(t: Vector2i) -> FarmTile: return tiles.get(t)
+
+func can_till(t: Vector2i) -> bool:
+	return not tiles.has(t) and Game.land.is_owned(t) and Game.world.is_arable(t) \
+		and Game.world.object_at(t) == "" and t != Game.land.sign_tile(Game.land.parcel_at(t))
+
+func till(t: Vector2i) -> bool:
+	if not can_till(t): return false
+	var ft := FarmTile.new()
+	ft.fertility = float(Data.parcels[Game.land.parcel_at(t)]["fertility"])
+	if Game.weather.is_raining(): ft.water = 1.0
+	tiles[t] = ft
+	_changed(t)
+	return true
+
+func untill(t: Vector2i) -> void:
+	tiles.erase(t)
+	_changed(t)
+
+func plant(t: Vector2i, crop: String) -> bool:
+	var ft := get_tile(t)
+	if ft == null or ft.crop != "": return false
+	ft.plant(crop)
+	_changed(t)
+	return true
+
+func water(t: Vector2i) -> bool:
+	var ft := get_tile(t)
+	if ft == null or ft.water > 0.9: return false
+	ft.water = 1.0
+	_changed(t)
+	return true
+
+func fertilize(t: Vector2i) -> bool:
+	var ft := get_tile(t)
+	if ft == null or ft.fertility >= 0.98: return false
+	ft.fertility = minf(1.0, ft.fertility + 0.35)
+	_changed(t)
+	return true
+
+func cure(t: Vector2i) -> bool:
+	var ft := get_tile(t)
+	if ft == null or not ft.sick or ft.is_dead(): return false
+	ft.sick = false
+	_changed(t)
+	return true
+
+func weed(t: Vector2i) -> bool:
+	var ft := get_tile(t)
+	if ft == null or ft.weeds < 0.2: return false
+	ft.weeds = 0.0
+	_changed(t)
+	return true
+
+func remove_crop(t: Vector2i) -> void:
+	var ft := get_tile(t)
+	if ft == null: return
+	ft.plant("")
+	_changed(t)
+
+## Devuelve {item, amount, quality} o {} si no hay nada maduro. Las perennes vuelven a brotar.
+func harvest(t: Vector2i) -> Dictionary:
+	var ft := get_tile(t)
+	if ft == null or not ft.is_ripe(): return {}
+	var c: Dictionary = Data.crops[ft.crop]
+	var base := Game.rng.randi_range(int(c["yield"][0]), int(c["yield"][1]))
+	var amount := maxi(1, roundi(base * (0.5 + 0.5 * ft.health) * (0.7 + 0.6 * ft.fertility)))
+	var score := 0.45 * ft.care_average() + 0.35 * ft.fertility + 0.2 * ft.health + Game.rng.randf_range(-0.08, 0.08)
+	var out := {"item": c["item"], "amount": amount, "quality": 2 if score > 0.86 else 1 if score > 0.7 else 0}
+	ft.fertility = maxf(0.05, ft.fertility - float(c["drain"]))
+	if c.has("regrow"):
+		ft.growth = float(c["regrow"])
+		ft.care = 0.0
+		ft.hours = 0
+	else: ft.plant("")
+	_changed(t)
+	return out
+
+func on_hour(_hour: int) -> void:
+	var raining := Game.weather.is_raining()
+	var heat: float = SEASON_HEAT[Game.clock.season()]
+	for t: Vector2i in tiles: _tick(t, tiles[t], raining, heat)
+
+func _tick(t: Vector2i, ft: FarmTile, raining: bool, heat: float) -> void:
+	var look := _look(ft)
+	if raining: ft.water = 1.0
+	else: ft.water = maxf(0.0, ft.water - EVAPORATION * heat / Game.land.water_retention(t))
+	ft.weeds = minf(1.0, ft.weeds + Game.rng.randf() * 0.007)
+	if ft.crop == "":
+		ft.fertility = minf(1.0, ft.fertility + 0.0006)
+	elif not ft.is_dead(): _grow(ft, raining)
+	if look != _look(ft): _changed(t)
+
+func _grow(ft: FarmTile, raining: bool) -> void:
+	var c: Dictionary = Data.crops[ft.crop]
+	var in_season: bool = float(Game.clock.season()) in c["seasons"]
+	var enough := ft.water >= float(c.get("min_water", DRY))
+	var rate := 1.0 if enough else 0.25
+	rate *= 0.65 + 0.7 * ft.fertility
+	rate *= 1.0 - 0.6 * ft.weeds
+	if not in_season: rate *= 0.0 if c.get("hardy", false) else 0.2
+	if ft.sick: rate *= 0.4
+	ft.growth = minf(1.0, ft.growth + rate / (float(c["days"]) * 24.0))
+	ft.hours += 1
+	ft.care += (0.5 if enough else 0.0) + 0.3 * (1.0 - ft.weeds) + (0.0 if ft.sick else 0.2)
+	var risk := 0.0004 + (0.0012 if ft.weeds > 0.6 else 0.0) + (0.0005 if raining else 0.0)
+	if not ft.sick and Game.rng.randf() < risk: ft.sick = true
+	var harm := 0.0
+	if ft.water <= 0.0: harm += 0.015
+	if ft.sick: harm += 0.012
+	if not in_season and not c.get("hardy", false): harm += 0.012
+	ft.health = maxf(0.0, ft.health - harm) if harm > 0.0 else minf(1.0, ft.health + 0.01)
+
+## Solo se redibuja la casilla cuando cambia algo que se ve.
+func _look(ft: FarmTile) -> int:
+	return (ft.stage() if ft.crop != "" else 7) + (8 if ft.water > DRY else 0) + (16 if ft.sick else 0) + (32 if ft.is_dead() else 0) + 64 * weed_level(ft)
+
+static func weed_level(ft: FarmTile) -> int: return 0 if ft.weeds < 0.3 else 1 if ft.weeds < 0.65 else 2
+
+func tilled_in(r: Rect2i) -> int:
+	var n := 0
+	for t: Vector2i in tiles:
+		if r.has_point(t): n += 1
+	return n
+
+func clear_rect(r: Rect2i) -> void:
+	for t: Vector2i in tiles.keys():
+		if r.has_point(t): untill(t)
+
+func describe(t: Vector2i) -> String:
+	var ft := get_tile(t)
+	if ft == null: return ""
+	var s := "Tierra arada"
+	if ft.is_dead(): s = "Cultivo marchito: usa la pala"
+	elif ft.crop != "":
+		s = "%s %s" % [Data.crops[ft.crop]["name"], "listo" if ft.is_ripe() else "%d%%" % int(ft.growth * 100)]
+		if ft.sick: s += " · enfermo"
+		if not (float(Game.clock.season()) in Data.crops[ft.crop]["seasons"]): s += " · fuera de temporada"
+	return "%s\nAgua %d%%  Fertilidad %d%%  Maleza %d%%" % [s, int(ft.water * 100), int(ft.fertility * 100), int(ft.weeds * 100)]
+
+func _changed(t: Vector2i) -> void: Events.tile_changed.emit(t)
+
+func to_save() -> Dictionary:
+	var d := {}
+	for t: Vector2i in tiles: d[t] = tiles[t].to_dict()
+	return {"tiles": d}
+
+func from_save(d: Dictionary) -> void:
+	tiles.clear()
+	var saved: Dictionary = d.get("tiles", {})
+	for t: Vector2i in saved: tiles[t] = FarmTile.from_dict(saved[t])

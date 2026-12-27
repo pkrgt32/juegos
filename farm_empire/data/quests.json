@@ -1,0 +1,56 @@
+[
+ {
+  "text": "Usa el azadón para arar 6 casillas",
+  "deed": "till",
+  "n": 6,
+  "money": 20
+ },
+ {
+  "text": "Siembra 6 semillas (botón de herramientas)",
+  "deed": "plant",
+  "n": 6,
+  "money": 20
+ },
+ {
+  "text": "Riega 6 casillas",
+  "deed": "water",
+  "n": 6,
+  "money": 30
+ },
+ {
+  "text": "Cosecha 6 cultivos maduros (duerme en tu casa para pasar la noche)",
+  "deed": "harvest",
+  "n": 6,
+  "money": 50
+ },
+ {
+  "text": "Vende 10 productos. Tomás está en el pueblo, al norte",
+  "deed": "sell",
+  "n": 10,
+  "money": 80
+ },
+ {
+  "text": "Consigue 20 de madera con el hacha",
+  "deed": "get_madera",
+  "n": 20,
+  "money": 80
+ },
+ {
+  "text": "Descubre 4 regiones caminando",
+  "deed": "region",
+  "n": 4,
+  "money": 150
+ },
+ {
+  "text": "Compra tu segundo terreno",
+  "deed": "buy_land",
+  "n": 1,
+  "money": 300
+ },
+ {
+  "text": "Mejora una herramienta con Ulises, en la sierra",
+  "deed": "upgrade",
+  "n": 1,
+  "money": 300
+ }
+]

@@ -1,0 +1,366 @@
+class_name WorldView
+extends Node2D
+## Dibuja el mundo por sectores alrededor de la cámara. Los sectores se arman por filas, unas pocas por
+## fotograma, y se liberan los que quedan lejos; en memoria nunca está el mundo completo.
+
+const ATLAS_W := 32
+const ATLAS_H := 20
+const ROW_WATER := 11
+const ROW_EDGE := {"grass": 12, "forest": 13, "snow": 14, "bank": 15}
+const ROW_SOIL := 16
+const NEIGHBORS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+const LOAD_MARGIN := 90.0
+const UNLOAD_MARGIN := 420.0
+const ROWS_PER_FRAME := 3
+
+class Chunk:
+	var node: Node2D
+	## Filas ya construidas; un sector se arma en varios fotogramas para no dar tirones.
+	var rows := 0
+	var objects: Dictionary[Vector2i, Sprite2D] = {}
+	var crops: Dictionary[Vector2i, Node2D] = {}
+
+var ground: TileMapLayer
+var edges: TileMapLayer
+var soil: TileMapLayer
+var entities: Node2D
+var cursor: Sprite2D
+var camera: Camera2D
+var chunks: Dictionary[Vector2i, Chunk] = {}
+## Luces nocturnas activas (se encienden según la hora).
+var lights: Array[Sprite2D] = []
+var _decor: Dictionary[Vector2i, String] = {}
+var _building := Vector2i(-1, -1)
+var _faded: Array[Vector2i] = []
+var _light_material := CanvasItemMaterial.new()
+
+func _ready() -> void:
+	_light_material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var set_ := _make_tileset()
+	ground = _layer(set_)
+	edges = _layer(set_)
+	soil = _layer(set_)
+	cursor = Sprite2D.new()
+	cursor.texture = Art.GROUND
+	cursor.region_enabled = true
+	cursor.offset = Vector2(0, 2)
+	add_child(cursor)
+	entities = Node2D.new()
+	entities.y_sort_enabled = true
+	add_child(entities)
+	_rebuild_decor()
+	Events.tile_changed.connect(_on_tile_changed)
+	Events.object_changed.connect(_on_object_changed)
+	Events.season_changed.connect(func(_s: int) -> void: reload_all())
+	Events.land_changed.connect(_on_land_changed)
+
+func _layer(set_: TileSet) -> TileMapLayer:
+	var l := TileMapLayer.new()
+	l.tile_set = set_
+	# La casilla (0,0) del TileMap se centra en (16, 8); Iso la centra en (0, 8).
+	l.position = Vector2(-Iso.HALF_W, 0)
+	l.collision_enabled = false
+	l.navigation_enabled = false
+	add_child(l)
+	return l
+
+func _make_tileset() -> TileSet:
+	var ts := TileSet.new()
+	ts.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
+	ts.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
+	ts.tile_size = Vector2i(32, 16)
+	var src := TileSetAtlasSource.new()
+	src.texture = Art.GROUND
+	src.texture_region_size = Vector2i(ATLAS_W, ATLAS_H)
+	ts.add_source(src, 0)
+	var add := func(c: Vector2i) -> void:
+		src.create_tile(c)
+		src.get_tile_data(c, 0).texture_origin = Vector2i(0, -2)
+	for row in ROW_WATER:
+		for v in 4: add.call(Vector2i(v, row))
+	src.create_tile(Vector2i(0, ROW_WATER))
+	src.set_tile_animation_columns(Vector2i(0, ROW_WATER), 4)
+	src.set_tile_animation_frames_count(Vector2i(0, ROW_WATER), 4)
+	src.set_tile_animation_speed(Vector2i(0, ROW_WATER), 2.5)
+	src.get_tile_data(Vector2i(0, ROW_WATER), 0).texture_origin = Vector2i(0, -2)
+	for kind: String in ROW_EDGE:
+		for m in range(1, 16): add.call(Vector2i(m, ROW_EDGE[kind]))
+	for v in 8: add.call(Vector2i(v, ROW_SOIL))
+	return ts
+
+# --- sectores ---
+
+func chunk_bounds(c: Vector2i) -> Rect2:
+	var n := Game.world.chunk_size
+	var o := Vector2(c * n)
+	var top := Iso.to_world(o)
+	return Rect2(top.x - n * Iso.HALF_W, top.y, n * 32.0, n * 16.0)
+
+func view_rect() -> Rect2:
+	var s := get_viewport_rect().size / camera.zoom
+	return Rect2(camera.get_screen_center_position() - s * 0.5, s)
+
+func wanted_chunks(view: Rect2) -> Array[Vector2i]:
+	var n := Game.world.chunk_size
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for p: Vector2 in [view.position, view.end, Vector2(view.position.x, view.end.y), Vector2(view.end.x, view.position.y)]:
+		var t := Iso.to_tile(p) / n
+		lo = lo.min(t)
+		hi = hi.max(t)
+	var out: Array[Vector2i] = []
+	var last := Game.world.size / n - 1
+	for y in range(maxi(0, floori(lo.y)), mini(last, floori(hi.y)) + 1):
+		for x in range(maxi(0, floori(lo.x)), mini(last, floori(hi.x)) + 1):
+			if chunk_bounds(Vector2i(x, y)).intersects(view): out.append(Vector2i(x, y))
+	return out
+
+func load_visible_now() -> void:
+	for c in wanted_chunks(view_rect().grow(LOAD_MARGIN)): _load_chunk(c)
+
+func reload_all() -> void:
+	for c: Vector2i in chunks.keys(): _unload_chunk(c)
+	load_visible_now()
+
+func _process(_delta: float) -> void:
+	var view := view_rect()
+	var center := view.get_center()
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	# Las copas y tejados sobresalen hacia arriba: hace falta más margen por debajo.
+	var need := view.grow(LOAD_MARGIN)
+	for c in wanted_chunks(need):
+		if chunks.has(c): continue
+		var d := chunk_bounds(c).get_center().distance_squared_to(center)
+		if d < best_d:
+			best_d = d
+			best = c
+	if _building.x < 0 and best.x >= 0:
+		_begin_chunk(best)
+		_building = best
+	if _building.x >= 0 and _build_rows(_building, ROWS_PER_FRAME): _building = Vector2i(-1, -1)
+	var keep := view.grow(UNLOAD_MARGIN)
+	for c: Vector2i in chunks.keys():
+		if not chunk_bounds(c).intersects(keep):
+			_unload_chunk(c)
+			break
+	_fade_occluders()
+
+func _load_chunk(c: Vector2i) -> void:
+	if not chunks.has(c): _begin_chunk(c)
+	_build_rows(c, Game.world.chunk_size)
+	if _building == c: _building = Vector2i(-1, -1)
+
+func _begin_chunk(c: Vector2i) -> void:
+	var ch := Chunk.new()
+	ch.node = Node2D.new()
+	ch.node.y_sort_enabled = true
+	entities.add_child(ch.node)
+	chunks[c] = ch
+
+## Construye algunas filas; devuelve true cuando el sector está completo.
+func _build_rows(c: Vector2i, count: int) -> bool:
+	var ch := chunks[c]
+	var n := Game.world.chunk_size
+	var w := Game.world
+	var winter := Game.clock.season() == 3
+	var last := mini(n, ch.rows + count)
+	for y in range(ch.rows, last):
+		for x in n:
+			var t := c * n + Vector2i(x, y)
+			var k := _shown_terrain(t, winter)
+			if k == WorldMap.T.WATER: ground.set_cell(t, 0, Vector2i(0, ROW_WATER))
+			else: ground.set_cell(t, 0, Vector2i(int(w.roll(t, 2) * 4), k))
+			_set_edge(t, k, winter)
+			_make_object(ch, t)
+			_make_structure(ch, t)
+			if _decor.has(t): _make_decor(ch, t)
+			if Game.farm.tiles.has(t): _refresh_tile(ch, t)
+	ch.rows = last
+	return last >= n
+
+func _unload_chunk(c: Vector2i) -> void:
+	if _building == c: _building = Vector2i(-1, -1)
+	var n := Game.world.chunk_size
+	for y in n:
+		for x in n:
+			var t := c * n + Vector2i(x, y)
+			ground.erase_cell(t)
+			edges.erase_cell(t)
+			soil.erase_cell(t)
+	chunks[c].node.queue_free()
+	chunks.erase(c)
+	lights = lights.filter(func(l: Sprite2D) -> bool: return is_instance_valid(l) and not l.is_queued_for_deletion() and l.get_meta("chunk") != c)
+
+func _shown_terrain(t: Vector2i, winter: bool) -> int:
+	var k := Game.world.terrain(t)
+	return WorldMap.T.SNOW if winter and k in WorldMap.NATURAL else k
+
+## La hierba (o la nieve) invade un poco los caminos y la orilla cae sobre el agua.
+func _set_edge(t: Vector2i, k: int, winter: bool) -> void:
+	if k in WorldMap.NATURAL or k == WorldMap.T.SNOW or k == WorldMap.T.BRIDGE: return
+	var mask := 0
+	var kind := "bank"
+	for i in 4:
+		var o := _shown_terrain(t + NEIGHBORS[i], winter)
+		if k == WorldMap.T.WATER:
+			if o != WorldMap.T.WATER and o != WorldMap.T.BRIDGE and Game.world.in_bounds(t + NEIGHBORS[i]): mask |= 1 << i
+		elif o in WorldMap.NATURAL or o == WorldMap.T.SNOW:
+			mask |= 1 << i
+			kind = "snow" if o == WorldMap.T.SNOW else "forest" if o in [WorldMap.T.FOREST, WorldMap.T.HIGHLAND] else "grass"
+	if mask > 0: edges.set_cell(t, 0, Vector2i(mask, ROW_EDGE[kind]))
+
+# --- objetos, edificios y adornos ---
+
+func _place(ch: Chunk, sprite: Node2D, at: Vector2) -> void:
+	sprite.position = at
+	ch.node.add_child(sprite)
+
+func _make_object(ch: Chunk, t: Vector2i) -> void:
+	var id := Game.world.object_at(t)
+	if id == "": return
+	var o: Dictionary = Data.objects[id]
+	var list: Array = o["sprites"]
+	match Game.clock.season():
+		2: list = o.get("autumn", list)
+		3: list = o.get("winter", list)
+	if list.is_empty(): return
+	var r := Game.world.roll(t, 3)
+	var s := Art.sprite(list[int(r * list.size())])
+	if o.get("sway", false): s.material = Art.sway_material
+	var jitter := Vector2(roundf((Game.world.roll(t, 4) - 0.5) * 8), roundf((Game.world.roll(t, 5) - 0.5) * 4))
+	_place(ch, s, Iso.center(t) + jitter)
+	ch.objects[t] = s
+
+func _make_structure(ch: Chunk, t: Vector2i) -> void:
+	if not Game.world.structure_at.has(t): return
+	var s: Array = Data.structures[Game.world.structure_at[t]]
+	if Vector2i(int(s[1]), int(s[2])) != t: return
+	var type: Dictionary = Data.structure_types[s[0]]
+	var n := int(type["size"])
+	# Huella cuadrada + orden por el centro = profundidad correcta por los cuatro lados.
+	var at := Iso.to_world(Vector2(t) + Vector2(n, n) * 0.5)
+	var sp := Art.sprite(s[0])
+	_place(ch, sp, at)
+	if type.get("anim", "") == "blades":
+		var b := Blades.new()
+		b.position = Vector2(8, -68)
+		sp.add_child(b)
+	if type.get("light", false): _light(ch, t, at + Vector2(0, -32), 1.3)
+	elif n >= 3: _light(ch, t, at + Vector2(-n * 8, n * 3.0), 1.0)
+
+func _light(ch: Chunk, t: Vector2i, at: Vector2, scale_: float) -> void:
+	var g := Sprite2D.new()
+	g.texture = Art.tex("glow")
+	g.material = _light_material
+	g.scale = Vector2.ONE * scale_
+	g.z_index = 1
+	g.set_meta("chunk", Game.world.chunk_of(t))
+	_place(ch, g, at)
+	lights.append(g)
+
+func _make_decor(ch: Chunk, t: Vector2i) -> void:
+	_place(ch, Art.sprite(_decor[t]), Iso.center(t))
+
+## Letreros y postes que marcan los límites de cada propiedad.
+func _rebuild_decor() -> void:
+	_decor.clear()
+	for id: String in Data.parcels:
+		var mine := Game.land.owned.has(id)
+		var r := Game.land.rect(id).grow(1)
+		for x in range(r.position.x, r.end.x):
+			for y in range(r.position.y, r.end.y):
+				var ex := x == r.position.x or x == r.end.x - 1
+				var ey := y == r.position.y or y == r.end.y - 1
+				if not (ex or ey): continue
+				var t := Vector2i(x, y)
+				if Game.world.feature(t) != WorldMap.F.NONE or Game.world.structure_at.has(t): continue
+				if (ex and ey) or (ex and (y - r.position.y) % 4 == 0) or (ey and (x - r.position.x) % 4 == 0):
+					_decor[t] = "post" if mine else "post_sale"
+		_decor[Game.land.sign_tile(id)] = "sign_owned" if mine else "sign_sale"
+
+# --- cambios en vivo ---
+
+func _on_land_changed(id: String) -> void:
+	_rebuild_decor()
+	var r := Game.land.rect(id).grow(1)
+	for c: Vector2i in chunks.keys():
+		if r.intersects(Rect2i(c * Game.world.chunk_size, Vector2i.ONE * Game.world.chunk_size)):
+			_unload_chunk(c)
+			_load_chunk(c)
+
+func _on_object_changed(t: Vector2i) -> void:
+	var ch: Chunk = chunks.get(Game.world.chunk_of(t))
+	# Si su fila aún no se construye, ya saldrá con el estado nuevo.
+	if ch == null or posmod(t.y, Game.world.chunk_size) >= ch.rows: return
+	if ch.objects.has(t):
+		var s := ch.objects[t]
+		ch.objects.erase(t)
+		var tw := s.create_tween()
+		var tall := s.texture.get_height() > 45
+		if tall: tw.tween_property(s, "rotation", 1.5, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(s, "modulate:a", 0.0, 0.2)
+		tw.tween_callback(s.queue_free)
+	_make_object(ch, t)
+
+func shake_object(t: Vector2i) -> void:
+	var ch: Chunk = chunks.get(Game.world.chunk_of(t))
+	if ch == null or not ch.objects.has(t): return
+	var s := ch.objects[t]
+	var tw := s.create_tween()
+	for r: float in [0.07, -0.05, 0.0]: tw.tween_property(s, "rotation", r, 0.05)
+
+func _on_tile_changed(t: Vector2i) -> void:
+	var ch: Chunk = chunks.get(Game.world.chunk_of(t))
+	if ch != null: _refresh_tile(ch, t)
+
+func _refresh_tile(ch: Chunk, t: Vector2i) -> void:
+	if ch.crops.has(t):
+		ch.crops[t].queue_free()
+		ch.crops.erase(t)
+	var ft := Game.farm.get_tile(t)
+	if ft == null:
+		soil.erase_cell(t)
+		return
+	var v := int(Game.world.roll(t, 6) * 4) + (4 if ft.water > FarmSystem.DRY else 0)
+	soil.set_cell(t, 0, Vector2i(v, ROW_SOIL))
+	var weed := FarmSystem.weed_level(ft)
+	if ft.crop == "" and weed == 0: return
+	var holder := Node2D.new()
+	if weed > 0: holder.add_child(Art.sprite("weeds%d" % weed))
+	if ft.crop != "":
+		var s := Art.sprite("crop_withered" if ft.is_dead() else "crop_%s_%d" % [ft.crop, ft.stage()])
+		s.material = Art.sway_material
+		if ft.sick and not ft.is_dead(): s.modulate = Color(1.0, 0.86, 0.45)
+		holder.add_child(s)
+	_place(ch, holder, Iso.center(t))
+	ch.crops[t] = holder
+
+func pop_crop(t: Vector2i) -> void:
+	var ch: Chunk = chunks.get(Game.world.chunk_of(t))
+	if ch == null or not ch.crops.has(t): return
+	var h := ch.crops[t]
+	h.scale = Vector2(1.25, 0.7)
+	h.create_tween().tween_property(h, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## Árboles y peñascos que tapan al jugador se vuelven translúcidos.
+func _fade_occluders() -> void:
+	var here := Iso.cell(Game.player_tile)
+	var now: Array[Vector2i] = []
+	for d in range(1, 5):
+		for s: Vector2i in [Vector2i(d, d), Vector2i(d, d - 1), Vector2i(d - 1, d)]:
+			now.append(here + s)
+	for t in _faded:
+		if not t in now: _set_fade(t, 1.0)
+	for t in now: _set_fade(t, 0.45)
+	_faded = now
+
+func _set_fade(t: Vector2i, a: float) -> void:
+	var ch: Chunk = chunks.get(Game.world.chunk_of(t))
+	if ch == null or not ch.objects.has(t): return
+	var s := ch.objects[t]
+	if s.texture.get_height() > 40: s.self_modulate.a = a
+
+func show_cursor(t: Vector2i, color: int) -> void:
+	cursor.position = Iso.center(t)
+	cursor.region_rect = Rect2(color * ATLAS_W, (ROW_SOIL + 1) * ATLAS_H, ATLAS_W, ATLAS_H)

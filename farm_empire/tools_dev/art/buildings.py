@@ -1,0 +1,225 @@
+"""Edificios isométricos con caras texturizadas, puestos y mobiliario."""
+import random, math
+from pixel import *
+
+def planks(ramp, d=0, w=5):
+    def f(a, b):
+        k = int(a) % w
+        if k == 0: return ramp[max(0, 1 - d)]
+        return ramp[max(0, (3 if (int(a) // w) % 3 else 2) - d)] if (int(a) * 7 + int(b) * 3) % 23 else ramp[max(0, 2 - d)]
+    return f
+def plaster(ramp, d=0, base=6):
+    def f(a, b):
+        if b < base: 
+            return R['stone'][(3 if (int(a + (int(b) // 3) * 3) % 7) else 1) - (d > 0)] if int(b) % 3 else R['stone'][1]
+        return ramp[(3 if (int(a) * 5 + int(b) * 11) % 37 else 2) - d]
+    return f
+def shingle(ramp, d=0):
+    def f(a, b):
+        row = int(b) // 4
+        if int(b) % 4 == 0: return ramp[max(0, 1 - d)]
+        if int(a + row * 3) % 6 == 0: return ramp[max(0, 1 - d)]
+        return ramp[max(0, (3 if (row * 5 + int(a + row * 3) // 6 * 7) % 4 else 2) - d + (int(b) % 4 == 3))]
+    return f
+
+def house(n, wall_h, roof_h, wall, roof, frame, door=True, sign=None, chimney=True, barn=False):
+    W = n * 32 + 24; H = n * 16 + wall_h + roof_h + 24
+    # origen = esquina superior de la huella; el ancla final será el centro
+    c = C(W, H, W // 2, H - n * 16 - 6); o = .32; h = wall_h
+    wl, wr = wall(0), wall(1)
+    def win(f, spots, doorat=None, dw=11, dh=19, dark=0):
+        def g(a, b):
+            if doorat is not None and doorat <= a < doorat + dw and b < dh:
+                if a < doorat + 1 or a >= doorat + dw - 1 or b >= dh - 1: return frame[1 - 0]
+                if barn: 
+                    k = (a - doorat) / dw; q = b / dh
+                    if abs(k - q) < .09 or abs(1 - k - q) < .09: return R['cream'][4 - dark]
+                    return R['red'][2 - dark]
+                if int(a - doorat) == dw - 3 and int(b) == dh // 2: return R['yellow'][3]
+                return R['wood'][(2 if int(a) % 3 else 1)]
+            for s in spots:
+                if s <= a < s + 9 and 12 <= b < 22:
+                    x, y = int(a - s), int(b - 12)
+                    if x in (0, 8) or y in (0, 9): return frame[3 - dark]
+                    if x == 4 or y == 5: return frame[2 - dark]
+                    return R['blue'][4] if (x + y) % 7 in (0, 1) else R['blue'][3 - dark]
+                if s - 1 <= a < s + 10 and 10 <= b < 12: return R['wood'][3 - dark]
+            if b >= h - 2 or a < 1.5 or a > n * 18 - 2: return frame[2 - dark]
+            return f(a, b)
+        return g
+    L = n * 18
+    # techo trasero, paredes, hastial y techo frontal, en orden de pintor
+    quad3(c, (-o, n / 2, h + roof_h), (n + 2 * o, 0, 0), (0, -n / 2 - o, -roof_h * (1 + o / (n / 2))), L, 22, shingle(roof, 1))
+    quad3(c, (0, n, 0), (n, 0, 0), (0, 0, h), L, h, win(wl, [6, L - 16], L / 2 - 6 if door else None, 13 if not barn else 20, 20 if not barn else 24, 0))
+    quad3(c, (n, n, 0), (0, -n, 0), (0, 0, h), L, h, win(wr, [8, L - 18], dark=1))
+    def gable(a, b):
+        t = 1 - abs(a / L - .5) * 2
+        if b / roof_h > t: return None
+        if b / roof_h > t - .12: return frame[1]
+        if (a - L / 2) ** 2 + (b - roof_h * .38) ** 2 < 12: return R['blue'][2] if (a - L / 2) ** 2 + (b - roof_h * .38) ** 2 < 7 else frame[3]
+        return wr(a, b + 7)
+    quad3(c, (n, n, h), (0, -n, 0), (0, 0, roof_h), L, roof_h, gable)
+    sl = roof_h * (1 + o / (n / 2)); 
+    # canto del alero, bajo el borde
+    quad3(c, (-o, n + o, h + roof_h - sl - 2), (n + 2 * o, 0, 0), (0, 0, 3), L, 3, lambda a, b: frame[1])
+    quad3(c, (n + o, n + o, h + roof_h - sl - 2), (0, -n / 2 - o, sl), (0, 0, 3), L, 3, lambda a, b: frame[2])
+    quad3(c, (n + o, -o, h + roof_h - sl - 2), (0, n / 2 + o, sl), (0, 0, 3), L, 3, lambda a, b: frame[2])
+    quad3(c, (-o, n + o, h + roof_h - sl), (n + 2 * o, 0, 0), (0, -n / 2 - o, sl), L + 8, 30 if n > 3 else 24, shingle(roof, 0))
+    if chimney:
+        px, py, z = n * .3, n * .62, h + roof_h * .72
+        box(c, px, py, z - 6, .42, .42, 17, lambda a, b: R['stone'][3 if int(b) % 4 else 1], lambda a, b: R['stone'][2 if int(b) % 4 else 1], lambda a, b: R['stone'][0])
+    if sign:
+        x = int(c.ax + (n * .5 - n) * 16) ; y = int(c.ay + (n * .5 + n) * 8 - 27) + 0
+        y -= 2; c.rect(x - 8, y - 6, 17, 13, R['wood'][1]); c.rect(x - 7, y - 5, 15, 11, R['cream'][4]); sign(c, x, y)
+    c.outline()
+    c.ay += n * 8  # ancla en el centro de la huella
+    foot(c, n)
+    return c
+
+def foot(c, n, ext=.35):
+    """Sombra con la forma de la huella."""
+    for y in range(c.h):
+        for x in range(c.w):
+            if c.a[y, x, 3] == 0:
+                px, py = (x + .5 - c.ax) / 16, (y + .5 - c.ay) / 8
+                a, b = (px + py) / 2, (py - px) / 2
+                if -n / 2 <= a <= n / 2 + ext and -n / 2 <= b <= n / 2 + ext: c.a[y, x] = (25, 22, 50, 80)
+
+def box(c, x, y, z, w, d, h, fl, fr, ft):
+    quad3(c, (x, y + d, z), (w, 0, 0), (0, 0, h), w * 18, h, fl)
+    quad3(c, (x + w, y + d, z), (0, -d, 0), (0, 0, h), d * 18, h, fr)
+    quad3(c, (x, y, z + h), (w, 0, 0), (0, d, 0), w * 18, d * 18, ft)
+
+def sg_bag(c, x, y): c.ball(x, y, 4, 4, R['leaf'], .1); c.rect(x, y - 5, 1, 3, R['wood'][2])
+def sg_coin(c, x, y): c.ball(x, y, 4, 4, R['yellow'], .15)
+def sg_map(c, x, y): c.rect(x - 4, y - 3, 9, 7, R['grass'][3]); c.line(x - 4, y + 2, x + 4, y - 2, R['blue'][2], 1); c.p(x, y - 2, R['red'][2])
+
+def buildings():
+    W = R['wood']; cr = R['cream']
+    out = {
+        'farmhouse': house(4, 33, 30, lambda d: planks(R['cream'], d), R['roofr'], W),
+        'store': house(4, 33, 28, lambda d: plaster(cr, d), R['roofg'], W, sign=sg_bag),
+        'market': house(4, 33, 28, lambda d: plaster(cr, d), R['roofr'], W, sign=sg_coin, chimney=False),
+        'office': house(4, 34, 28, lambda d: plaster(R['stone'], d), R['roofb'], W, sign=sg_map),
+        'cottage_r': house(3, 30, 24, lambda d: plaster(cr, d), R['roofr'], W),
+        'cottage_b': house(3, 30, 24, lambda d: plaster(cr, d), R['roofb'], W),
+        'cottage_g': house(3, 30, 24, lambda d: planks(W, d), R['roofg'], R['bark']),
+        'barn': house(4, 34, 34, lambda d: planks(R['roofr'], d), R['roofb'], cr, chimney=False, barn=True),
+    }
+    out['mill'] = mill(); out['forge'] = forge(out)
+    for k, r in (('stall_r', 'red'), ('stall_b', 'blue'), ('stall_g', 'leaf'), ('stall_y', 'yellow')): out[k] = stall(R[r])
+    out.update(furniture()); return out
+
+def mill():
+    c = C(92, 120, 46, 100); ramp = R['cream']
+    for y in range(62):
+        k = 25 - y * .16; cy = 100 - y
+        for x in range(int(-k), int(k)):
+            yy = cy + math.sqrt(max(0, 1 - (x / k) ** 2)) * k * .42
+            l = .5 - x / k * .42; t = max(0, min(4, int(l * 5)))
+            if y < 8: col = R['stone'][max(0, min(4, t))] if (x + (y // 3) * 4) % 7 and y % 3 else R['stone'][1]
+            else: col = ramp[t] if (x * 5 + y * 11) % 41 else ramp[max(0, t - 1)]
+            c.p(46 + x, yy, col)
+    for i in range(22):
+        k = 19 * (1 - i / 22) + 1
+        for x in range(int(-k), int(k) + 1):
+            for q in range(3):
+                yy = 41 - i * 1.2 + math.sqrt(max(0, 1 - (x / (k + .1)) ** 2)) * k * .42 + q
+                c.p(46 + x, yy - 2, R['roofb'][max(0, min(4, int((.55 - x / k * .4) * 5 - (i % 4 == 0))))])
+    c.rect(36, 91, 11, 18, W0(1)); c.rect(37, 92, 9, 17, W0(2)); c.rect(40, 70, 7, 8, W0(3)); c.rect(41, 71, 5, 6, R['blue'][3])
+    c.outline(); c.shadow(29, 14); return c
+def W0(i): return R['wood'][i]
+
+def blades(f):
+    c = C(84, 84, 42, 42)
+    for k in range(4):
+        a = f * math.pi / 8 + k * math.pi / 2
+        ux, uy = math.cos(a), math.sin(a); vx, vy = -uy, ux
+        for d in range(4, 40):
+            for s in range(0, 9):
+                if d < 10 and s > 1: continue
+                x, y = 42 + ux * d + vx * s, 42 + uy * d * 1 + vy * s
+                col = R['wood'][1] if s < 2 else R['wood'][2] if d % 7 == 0 or s == 8 else R['cream'][4]
+                c.p(x, y, col); c.p(x + .5, y + .5, col)
+    c.ball(42, 42, 3.5, 3.5, R['wood']); return c.outline()
+
+def forge(_):
+    c = house(4, 33, 26, lambda d: plaster(R['stone'], d, 0), R['bark'], R['wood'], sign=lambda c, x, y: (c.rect(x - 4, y - 2, 9, 3, R['steel'][2]), c.rect(x - 1, y + 1, 3, 2, R['steel'][1]), c.rect(x - 3, y + 3, 7, 1, R['steel'][1])))
+    return c
+
+def stall(ramp):
+    n = 2; c = C(88, 72, 44, 72 - 32 - 5); W = R['wood']
+    for x, y in ((0.1, .1), (1.9, .1)): box(c, x - .06, y, 0, .12, .12, 32, lambda a, b: W[2], lambda a, b: W[1], lambda a, b: W[3])
+    box(c, .15, 1.05, 0, 1.7, .6, 12, planks(W, 0, 6), planks(W, 1, 6), lambda a, b: W[4] if int(b) % 4 else W[3])
+    r = random.Random(3)
+    for i, k in enumerate(('red', 'orange', 'leaf', 'yellow', 'purple')):
+        x = .35 + i * .33
+        for q in range(4):
+            px = c.ax + (x - 1.3) * 16 + r.uniform(-3, 3); py = c.ay + (x + 1.3) * 8 - 13 - q % 2 * 2
+            c.ball(px, py, 2, 2, R[k], .15)
+    for x, y in ((.1, 1.9), (1.9, 1.9)): box(c, x - .06, y - .1, 0, .12, .12, 26, lambda a, b: W[2], lambda a, b: W[1], lambda a, b: W[3])
+    def cloth(d): return lambda a, b: (ramp if int(a / 6) % 2 else R['white'])[3 - d]
+    quad3(c, (-.12, -.05, 36), (2.24, 0, 0), (0, 2.2, -10), 42, 30, cloth(0))
+    quad3(c, (-.12, 2.15, 21), (2.24, 0, 0), (0, 0, 5), 42, 5, lambda a, b: None if b < 2 and int(a) % 6 in (0, 5) else cloth(1)(a, b))
+    c.outline(); c.ay += 16; foot(c, 2, .1); return c
+
+def furniture():
+    W = R['wood']; out = {}
+    c = C(36, 44, 18, 34)
+    for y in range(11):
+        for x in range(-11, 11):
+            yy = 34 - y + math.sqrt(max(0, 1 - (x / 11) ** 2)) * 5; t = max(0, min(4, int((.55 - x / 11 * .4) * 5)))
+            c.p(18 + x, yy, R['stone'][t] if (x + (y // 4) * 3) % 6 and y % 4 else R['stone'][1])
+    c.ball(18, 23, 11, 5, R['stone'], .3); c.ball(18, 23.5, 8, 3.4, R['water'], -.2)
+    c.rect(7, 6, 2, 20, W[2]); c.rect(27, 6, 2, 20, W[1]); c.rect(8, 11, 20, 2, W[3]); c.rect(17, 12, 1, 8, R['straw'][3]); c.rect(15, 18, 6, 4, W[3]); c.rect(15, 19, 6, 1, R['steel'][2])
+    for i in range(8): c.rect(18 - 6 - i, 1 + i, 12 + i * 2, 1, R['roofr'][3 if i % 3 else 1])
+    out['well'] = c.outline().shadow(14, 6)
+    # fuente 2x2
+    c = C(64, 58, 32, 40)
+    for y in range(8):
+        for x in range(-27, 27):
+            yy = 41 - y + math.sqrt(max(0, 1 - (x / 27) ** 2)) * 11; t = max(0, min(4, int((.6 - x / 27 * .4) * 5)))
+            c.p(32 + x, yy, R['stone'][t] if (x + (y // 4) * 4) % 9 else R['stone'][1])
+    c.ball(32, 33, 27, 12, R['stone'], .35); c.ball(32, 33.5, 23, 9.5, R['water'], -.12)
+    c.rect(29, 14, 6, 20, R['stone'][3]); c.rect(33, 14, 2, 20, R['stone'][1]); c.ball(32, 15, 10, 4.5, R['stone'], .2); c.ball(32, 14.5, 7, 2.8, R['water'], .1); c.rect(31, 6, 2, 8, R['water'][4])
+    for x, y in ((-5, 9), (5, 9), (-9, 17), (9, 17), (-10, 23), (10, 23), (-3, 6), (3, 6)): c.rect(32 + x, y, 1, 4, R['water'][4])
+    out['fountain'] = c.outline().shadow(31, 14)
+    c = C(20, 46, 10, 41); c.rect(9, 12, 3, 30, R['steel'][1]); c.rect(9, 12, 1, 30, R['steel'][2]); c.rect(7, 39, 7, 3, R['steel'][0]); c.rect(6, 4, 9, 9, R['steel'][1]); c.rect(7, 5, 7, 7, R['yellow'][4]); c.rect(9, 6, 2, 5, R['white'][4]); c.rect(5, 3, 11, 2, R['steel'][2]); c.rect(9, 1, 3, 2, R['steel'][2])
+    out['lamp'] = c.outline().shadow(6, 3)
+    for name, ramp in (('sign_sale', R['cream']), ('sign_owned', R['leaf'])):
+        c = C(30, 34, 15, 29); c.rect(14, 14, 3, 16, W[2]); c.rect(16, 14, 1, 16, W[1]); c.rect(3, 4, 24, 13, W[1]); c.rect(4, 5, 22, 11, ramp[3])
+        if name == 'sign_sale': c.ball(15, 10.5, 4, 4, R['yellow'], .1); c.rect(14, 8, 2, 5, R['yellow'][0]); c.rect(5, 6, 4, 1, ramp[1]); c.rect(21, 6, 4, 1, ramp[1])
+        else: c.poly([(15, 6), (9, 11), (21, 11)], R['cream'][4]); c.rect(11, 11, 9, 4, R['cream'][4]); c.rect(14, 12, 3, 3, W[2])
+        out[name] = c.outline().shadow(7, 3)
+    for name, ramp in (('post', R['wood']), ('post_sale', R['stone'])):
+        c = C(10, 18, 5, 14); c.rect(3, 3, 4, 12, ramp[3]); c.rect(5, 3, 2, 12, ramp[1]); c.rect(3, 2, 4, 2, ramp[4])
+        if name == 'post': c.rect(3, 6, 4, 2, R['red'][3])
+        out[name] = c.outline().shadow(5, 2.4)
+    # cercas: tramo a lo largo de x y de y (una casilla)
+    for name in ('fence_x', 'fence_y'):
+        c = C(36, 34, 18, 24)
+        def g(t): return (18 + (t - .5) * 16, 24 + (t - .5) * 8)
+        for z in (5, 10):
+            for i in range(17): 
+                x, y = g(i / 16); c.p(x, y - z, W[4]); c.p(x, y - z + 1, W[3]); c.p(x, y - z + 2, W[1])
+        for t in (.12, .88): x, y = g(t); c.rect(x - 1, y - 13, 3, 14, W[3]); c.rect(x + 1, y - 13, 1, 14, W[1]); c.p(x, y - 14, W[4])
+        c.outline()
+        if name == 'fence_y': c.flip()
+        out[name] = c
+    c = C(26, 28, 13, 20)
+    c.ax, c.ay = 13, 12; box(c, 0, 0, 0, .95, .95, 13, planks(W, 0, 4), planks(W, 1, 4), lambda a, b: W[4] if int(a) % 4 else W[2]); c.ay = 20
+    out['crate'] = c.outline().shadow(12, 6)
+    c = C(22, 28, 11, 22)
+    for y in range(16):
+        k = 7 + (1 if 3 < y < 12 else 0)
+        for x in range(-k, k):
+            yy = 22 - y + math.sqrt(max(0, 1 - (x / k) ** 2)) * 3; c.p(11 + x, yy, R['steel'][2] if y in (3, 12) else W[max(0, min(4, int((.6 - x / k * .4) * 5) - (x % 4 == 0)))])
+    c.ball(11, 7, 7, 3, W, .2); out['barrel'] = c.outline().shadow(9, 4.5)
+    c = C(36, 34, 18, 25); c.ball(18, 18, 14, 10, R['straw'], .02, random.Random(2), .1); c.rect(9, 9, 1, 18, R['straw'][0]); c.rect(25, 10, 1, 17, R['straw'][0]); out['hay'] = c.outline(R['straw'][0]).shadow(16, 7)
+    c = C(40, 30, 20, 20); c.ax, c.ay = 15, 14
+    box(c, 0, 0, 5, 1.2, .5, 2, lambda a, b: W[3], lambda a, b: W[2], lambda a, b: W[4] if int(b) % 4 else W[2]); 
+    for x, y in ((0, .45), (1.1, .45), (1.1, .05)): box(c, x, y, 0, .1, .1, 5, lambda a, b: W[1], lambda a, b: W[1], lambda a, b: W[1])
+    c.ax, c.ay = 20, 21; out['bench'] = c.outline()
+    c = C(28, 44, 14, 38); c.rect(13, 14, 2, 25, W[2]); c.rect(4, 18, 20, 2, W[3]); c.rect(8, 17, 12, 13, R['blue'][2]); c.rect(8, 17, 4, 13, R['blue'][3]); c.rect(3, 17, 5, 4, R['red'][2]); c.rect(20, 17, 5, 4, R['red'][1]); c.ball(14, 11, 5, 5, R['cream'], .1); c.p(12, 11, INK); c.p(15, 11, INK); c.rect(6, 7, 17, 2, R['straw'][2]); c.rect(10, 2, 9, 5, R['straw'][3]); c.rect(10, 6, 9, 1, R['red'][2])
+    out['scarecrow'] = c.outline().shadow(6, 3)
+    return out

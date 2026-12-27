@@ -1,0 +1,30 @@
+# Arquitectura
+
+La simulación no conoce la pantalla. Los módulos de `Game` son objetos puros que se prueban sin gráficos; el mundo y la interfaz los leen y reaccionan a señales de `Events`.
+
+    data/*.json ─> Data ─> Game (módulos) ─> Events ─> mundo visible · interfaz · sonido
+
+| Carpeta | Contenido |
+|---|---|
+| `src/autoload` | `Data`, `Events`, `Art` (atlas), `Settings`, `Game`, `Sfx` |
+| `src/core` | Reloj, clima, guardado seguro, base `GameModule` |
+| `src/world` | Mapa lógico, dibujo por sectores, personajes, clima visual |
+| `src/farming`, `inventory`, `economy`, `land`, `quests` | Un sistema por carpeta |
+| `src/ui` | HUD táctil y paneles |
+| `data` | Contenido configurable |
+| `tools_dev` | Generadores de sprites y audio (no van en el APK) |
+| `tests` | Reglas, partida jugada con toques simulados y rendimiento |
+
+## Decisiones
+- **Tiempo:** `GameClock.advance(delta)` es la única vía. Nadie consulta la hora del sistema y un fotograma largo se limita a 0.25 s, así que cerrar o minimizar no adelanta nada.
+- **Mapa:** el terreno se calcula desde la semilla y `terrain.json`; solo se guardan los cambios. Se dibuja por sectores de 16x16, tres filas por fotograma.
+- **Colisión por casillas** en vez de motor físico: barata y predecible.
+- **Profundidad:** Y-sort. Los edificios tienen huella cuadrada y se ordenan por su centro, lo que da el orden correcto por los cuatro lados.
+- **Un solo atlas** y renderizador Compatibility, para agrupar dibujos en gama baja.
+- **Guardado:** temporal, verificación, reemplazo y copia `.bak`. Automático cada 60 s, al dormir, al minimizar y al salir.
+
+## Cómo ampliar
+- **Cultivo, objeto, vecino, terreno o evento:** añadir la entrada en su JSON. Un cultivo necesita además sus 5 sprites (`tools_dev/art/plants.py`) y su icono.
+- **Sistema nuevo:** clase que extiende `GameModule` y una línea en `Game._ready()`. Ya recibe horas, días, guardado y carga.
+- **Regenerar arte y audio:** `python3 tools_dev/art/build.py` y `python3 tools_dev/audio.py` (Pillow, numpy, ffmpeg).
+- **Mapa más grande:** `world_size` en `config.json`.

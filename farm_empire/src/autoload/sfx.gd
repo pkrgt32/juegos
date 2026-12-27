@@ -1,0 +1,49 @@
+extends Node
+## Sonido: efectos con voces reutilizadas y ambiente según hora y clima.
+
+const NAMES: Array[String] = ["paso", "azada", "agua", "siembra", "cosecha", "golpe", "caida", "moneda", "clic", "error", "logro"]
+const LOOPS: Array[String] = ["musica", "dia", "noche", "lluvia"]
+
+var _streams := {}
+var _voices: Array[AudioStreamPlayer] = []
+var _loops := {}
+var _next := 0
+
+func _ready() -> void:
+	for n in NAMES: _streams[n] = load("res://assets/audio/%s.wav" % n)
+	for i in 6:
+		var v := AudioStreamPlayer.new()
+		add_child(v)
+		_voices.append(v)
+	for n in LOOPS:
+		var p := AudioStreamPlayer.new()
+		var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
+		s.loop = true
+		p.stream = s
+		p.volume_db = -6.0 if n == "musica" else -4.0
+		add_child(p)
+		_loops[n] = p
+	Events.hour_passed.connect(func(_h: int) -> void: refresh())
+	Events.weather_changed.connect(func(_w: String) -> void: refresh())
+	Events.game_loaded.connect(refresh)
+
+func play(id: String) -> void:
+	if not Settings.sounds or not _streams.has(id): return
+	var v := _voices[_next]
+	_next = (_next + 1) % _voices.size()
+	v.stream = _streams[id]
+	v.pitch_scale = randf_range(0.94, 1.06)
+	v.play()
+
+func refresh() -> void:
+	var on := Settings.sounds and Game.running
+	var rain := Game.weather.is_raining()
+	_loop("musica", Settings.music)
+	_loop("lluvia", on and rain)
+	_loop("dia", on and not rain and not Game.clock.is_night())
+	_loop("noche", on and not rain and Game.clock.is_night())
+
+func _loop(id: String, on: bool) -> void:
+	var p: AudioStreamPlayer = _loops[id]
+	if on and not p.playing: p.play()
+	elif not on and p.playing: p.stop()

@@ -1,0 +1,23 @@
+@warning_ignore_start("unused_signal")
+extends Node
+## Bus de eventos: los sistemas avisan aquí y la interfaz, el mundo o el sonido reaccionan.
+
+signal hour_passed(hour: int)
+signal day_passed(day: int)
+signal season_changed(season: int)
+signal weather_changed(weather: String)
+signal tile_changed(tile: Vector2i)
+signal object_changed(tile: Vector2i)
+signal land_changed(parcel_id: String)
+signal inventory_changed
+signal money_changed(money: int)
+signal market_changed
+signal tool_changed(id: String)
+signal quest_changed
+signal region_entered(id: String)
+## Algo que el jugador logró: lo usan las misiones y, más adelante, la experiencia.
+signal deed(kind: String, amount: int)
+signal toast(text: String, icon: String)
+signal item_popup(tile: Vector2i, icon: String, text: String)
+signal game_loaded
+signal saved

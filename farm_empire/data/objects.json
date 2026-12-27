@@ -1,0 +1,18 @@
+{
+  "oak": {"sprites": ["oak_1", "oak_2"], "solid": true, "tall": true, "sway": true, "tool": "hacha", "hits": 4, "drops": {"madera": [4, 6]}, "regrow": true, "name": "Roble", "autumn": ["autumn_1"], "winter": ["dead_1"]},
+  "birch": {"sprites": ["birch_1", "birch_2"], "solid": true, "tall": true, "sway": true, "tool": "hacha", "hits": 3, "drops": {"madera": [3, 4]}, "regrow": true, "name": "Abedul", "winter": ["dead_1"]},
+  "forest": {"sprites": ["forest_1", "forest_2"], "solid": true, "tall": true, "sway": true, "tool": "hacha", "hits": 4, "drops": {"madera": [4, 7]}, "regrow": true, "name": "Encino"},
+  "pine": {"sprites": ["pine_1", "pine_2"], "solid": true, "tall": true, "sway": true, "tool": "hacha", "hits": 4, "drops": {"madera": [4, 6]}, "regrow": true, "name": "Pino", "winter": ["snowpine_1", "snowpine_2"]},
+  "snowpine": {"sprites": ["snowpine_1", "snowpine_2"], "solid": true, "tall": true, "sway": true, "tool": "hacha", "hits": 4, "drops": {"madera": [4, 6]}, "regrow": true, "name": "Pino nevado"},
+  "bush": {"sprites": ["bush", "bush_dark"], "name": "Arbusto", "sway": true, "solid": true, "tool": "hoz", "hits": 2, "drops": {"hierba": [2, 4]}, "regrow": true},
+  "bush_berry": {"sprites": ["bush_berry"], "name": "Fresal silvestre", "sway": true, "solid": true, "tool": "mano", "hits": 1, "drops": {"fresa": [1, 3]}, "regrow": true},
+  "rock_1": {"sprites": ["rock_1"], "name": "Piedra", "solid": true, "tool": "pala", "hits": 2, "drops": {"piedra": [1, 3]}},
+  "rock_2": {"sprites": ["rock_2"], "name": "Roca", "solid": true, "tool": "pala", "hits": 4, "drops": {"piedra": [4, 6]}},
+  "rock_3": {"sprites": ["rock_3"], "name": "Peñasco", "solid": true, "tall": true, "tool": "pala", "hits": 8, "drops": {"piedra": [9, 14]}},
+  "stump": {"sprites": ["stump"], "name": "Tocón", "solid": true, "tool": "pala", "hits": 3, "drops": {"madera": [1, 2]}},
+  "tallgrass": {"sprites": ["tallgrass"], "name": "Hierba alta", "sway": true, "tool": "hoz", "hits": 1, "drops": {"hierba": [1, 2]}, "regrow": true},
+  "reeds": {"sprites": ["reeds"], "name": "Juncos", "sway": true},
+  "lily": {"sprites": ["lily"], "name": "Nenúfar"},
+  "mushroom": {"sprites": ["mushroom"], "name": "Hongos"},
+  "flowers": {"sprites": ["flower_r", "flower_y", "flower_p", "flower_w"], "name": "Flores", "sway": true, "winter": []}
+}

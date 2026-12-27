@@ -1,0 +1,126 @@
+extends Node
+## Coordina portada, mundo, interfaz y paneles. La lógica del juego vive en Game.
+
+var world: WorldScene
+var hud: Hud
+var fx_layer: CanvasLayer
+var ui_layer: CanvasLayer
+var fader: ColorRect
+var title: TitleScreen
+var _map_ready := false
+
+func _ready() -> void:
+	fx_layer = CanvasLayer.new()
+	add_child(fx_layer)
+	ui_layer = CanvasLayer.new()
+	ui_layer.layer = 2
+	add_child(ui_layer)
+	var top := CanvasLayer.new()
+	top.layer = 3
+	add_child(top)
+	fader = ColorRect.new()
+	fader.color = Color("231a2b")
+	fader.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fader.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(fader)
+	show_title()
+
+func show_title() -> void:
+	Game.running = false
+	_clear()
+	Game.preview()
+	_make_world()
+	world.player.visible = false
+	title = TitleScreen.new()
+	title.start.connect(start_game)
+	ui_layer.add_child(title)
+	Sfx.refresh()
+	_fade_in()
+
+func start_game(fresh: bool) -> void:
+	_clear()
+	if fresh or not Game.load_game():
+		if not fresh: push_warning("La partida guardada no se pudo leer")
+		Game.new_game()
+	_make_world()
+	hud = Hud.new()
+	hud.world = world
+	hud.open_panel.connect(open_panel)
+	ui_layer.add_child(hud)
+	_fade_in()
+
+func _clear() -> void:
+	for n: Node in [world, hud, title]:
+		if n != null and is_instance_valid(n):
+			n.get_parent().remove_child(n)
+			n.queue_free()
+	for l: CanvasLayer in [fx_layer, ui_layer]: UiKit.clear(l)
+	hud = null
+	title = null
+
+func _make_world() -> void:
+	world = WorldScene.new()
+	add_child(world)
+	fx_layer.add_child(WeatherFx.new())
+
+func _process(_delta: float) -> void:
+	if not _map_ready: _map_ready = MapPanel.prepare(1)
+
+func panel() -> GamePanel:
+	for c in ui_layer.get_children():
+		if c is GamePanel and not c.is_queued_for_deletion(): return c
+	return null
+
+func open_panel(kind: String, id: String) -> void:
+	if panel() != null: return
+	var p: GamePanel
+	match kind:
+		"inventory": p = InventoryPanel.new()
+		"map": p = MapPanel.new()
+		"market": p = MarketPanel.new()
+		"parcel", "land": p = LandPanel.new(id)
+		"npc": p = LandPanel.new() if Data.npcs[id].get("land", false) else ShopPanel.new(id)
+		"sleep":
+			_sleep()
+			return
+		"pause":
+			p = PausePanel.new()
+			(p as PausePanel).quit_to_title.connect(func() -> void:
+				Game.save_game()
+				show_title())
+	ui_layer.add_child(p)
+	hud.set_controls_visible(false)
+	p.tree_exited.connect(_on_panel_closed)
+
+func _on_panel_closed() -> void:
+	if hud == null or not is_instance_valid(hud) or not is_inside_tree(): return
+	hud.set_controls_visible(true)
+	world.set_zoom(Settings.zoom)
+
+func _sleep() -> void:
+	Game.pause_count += 1
+	var tw := create_tween()
+	tw.tween_property(fader, "modulate:a", 1.0, 0.5)
+	tw.tween_callback(func() -> void:
+		Game.sleep_until_morning()
+		Events.toast.emit("Buenos días. Hoy: %s" % Game.weather.display_name().to_lower(), Game.weather.today))
+	tw.tween_interval(0.3)
+	tw.tween_property(fader, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(func() -> void: Game.pause_count -= 1)
+
+func _fade_in() -> void:
+	fader.modulate.a = 1.0
+	create_tween().tween_property(fader, "modulate:a", 0.0, 0.7)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel"): _back()
+
+## Botón Atrás de Android: cierra el panel, abre la pausa o sale desde la portada.
+func _back() -> void:
+	var p := panel()
+	if p != null: p.close()
+	elif hud != null: open_panel("pause", "")
+	else: get_tree().quit()

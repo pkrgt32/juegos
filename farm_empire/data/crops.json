@@ -1,0 +1,14 @@
+{
+  "trigo": {"name": "Trigo", "item": "trigo", "days": 3, "seasons": [0, 2], "yield": [3, 5], "drain": 0.16},
+  "maiz": {"name": "Maíz", "item": "maiz", "days": 4, "seasons": [1], "yield": [3, 4], "drain": 0.16},
+  "papa": {"name": "Papa", "item": "papa", "days": 2.5, "seasons": [0], "yield": [2, 4], "drain": 0.16},
+  "tomate": {"name": "Tomate", "item": "tomate", "days": 3.5, "seasons": [1], "yield": [2, 4], "drain": 0.08, "regrow": 0.6},
+  "zanahoria": {"name": "Zanahoria", "item": "zanahoria", "days": 1.5, "seasons": [0, 2], "yield": [1, 3], "drain": 0.16},
+  "arroz": {"name": "Arroz", "item": "arroz", "days": 4, "seasons": [1], "yield": [3, 5], "drain": 0.16, "min_water": 0.5},
+  "fresa": {"name": "Fresa", "item": "fresa", "days": 3, "seasons": [0], "yield": [2, 3], "drain": 0.08, "regrow": 0.55},
+  "sandia": {"name": "Sandía", "item": "sandia", "days": 5, "seasons": [1], "yield": [1, 2], "drain": 0.16},
+  "algodon": {"name": "Algodón", "item": "algodon", "days": 5, "seasons": [1, 2], "yield": [2, 4], "drain": 0.16},
+  "girasol": {"name": "Girasol", "item": "girasol", "days": 3, "seasons": [1, 2], "yield": [1, 2], "drain": 0.16},
+  "uva": {"name": "Uva", "item": "uva", "days": 6, "seasons": [1, 2], "yield": [3, 5], "drain": 0.08, "regrow": 0.6, "hardy": true},
+  "manzano": {"name": "Manzano", "item": "manzana", "days": 10, "seasons": [0, 1, 2], "yield": [5, 8], "drain": 0.08, "regrow": 0.75, "hardy": true}
+}
