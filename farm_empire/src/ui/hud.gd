@@ -108,6 +108,7 @@ func _tag(child: Control) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UiKit.box("tag", 9, 12))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(child)
 	_root.add_child(p)
 	return p
@@ -136,6 +137,7 @@ func _build_info() -> void:
 	_needs.position = Vector2(8, 6)
 	_needs_box.pressed.connect(func() -> void: _open("help", ""))
 	Events.tile_changed.connect(func(_t: Vector2i) -> void: _needs_dirty = true)
+	Events.herd_changed.connect(func() -> void: _needs_dirty = true)
 	_info = UiKit.hud_label("", 27)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info_box = _tag(_info)
@@ -195,7 +197,7 @@ func _process(_delta: float) -> void:
 		var b := talk_buttons[i]
 		b.visible = i < _near.size()
 		if b.visible:
-			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa"}[_near[i]["kind"]]
+			var icon: String = {"npc": "hablar", "sleep": "luna", "refill": "gota", "parcel": "mapa", "corral": "kit_corral"}[_near[i]["kind"]]
 			if b.icon_id != icon: b.icon_id = icon
 	_arrow.queue_redraw()
 	if _needs_dirty: _refresh_needs()
@@ -225,13 +227,15 @@ func _refresh_needs() -> void:
 	_needs_dirty = false
 	UiKit.clear(_needs)
 	var sum := Game.farm.summary()
-	for n: String in ["listo", "agua", "maleza", "enfermo", "marchito"]:
+	var cattle := Game.herd.summary()
+	for n: String in cattle: sum[n] = sum.get(n, 0) + cattle[n]
+	for n: String in ["listo", "agua", "hambre", "maleza", "enfermo", "marchito"]:
 		if not sum.has(n): continue
 		var pic := UiKit.icon("gota", 48)
 		pic.texture = Art.tex("pin_" + n)
 		_needs.add_child(pic)
 		_needs.add_child(UiKit.label("%d " % sum[n], 27))
-	_needs_box.visible = not sum.is_empty()
+	_needs_box.visible = _needs.get_child_count() > 0
 	var s := Vector2(_needs.get_combined_minimum_size().x + 16, 60)
 	_needs.reset_size()
 	_needs_box.custom_minimum_size = s
@@ -272,6 +276,12 @@ func interact(i := 0) -> void:
 func _do(what: Dictionary) -> void:
 	if what["kind"] == "refill":
 		if not Game.tools.refill(): toast("La regadera está llena", "")
+	elif what["kind"] == "trough":
+		var t: Vector2i = str_to_var(what["id"])
+		var i: int = Game.herd.tile_at[t]
+		if t - Game.herd.corrals[i]["at"] == HerdSystem.FOOD_SPOT: HerdPanel.feed(i)
+		else: HerdPanel.give_water(i)
+	elif what["kind"] == "animal" and Game.herd.animals[int(what["id"])].ready: HerdPanel.take(Game.herd.animals[int(what["id"])])
 	else: _open(what["kind"], what["id"])
 
 func _on_world_tap(e: InputEvent) -> void:
@@ -301,6 +311,8 @@ func toast(text: String, icon: String) -> void:
 	if _toasts.get_child_count() >= 3: _toasts.get_child(0).free()
 	var r := UiKit.row(8)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	# Un aviso no debe tapar los toques al mundo.
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if icon != "": r.add_child(UiKit.icon(icon, 36))
 	r.add_child(UiKit.hud_label(text, 40))
 	var p := PanelContainer.new()

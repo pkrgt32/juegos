@@ -51,3 +51,6 @@ if __name__ == '__main__':
     x = np.zeros(int(SR * 6)); 
     for k in range(9): s = int(rng.uniform(0, 5.2) * SR); c = seq(*[(i * .09, tone(rng.uniform(2400, 3600), .08, 'sin', 2, rng.uniform(-.2, .3))) for i in range(rng.integers(2, 5))]); x[s:s + len(c)] += c[:len(x) - s] * rng.uniform(.3, 1)
     save('dia', x, .16, True); save('noche', night(), .3, True); save('musica', music(), .5, True)
+    def voice(f, d, wob=0, rate=0, kind='sq', slide=0): x = t(d); s = tone(f, d, kind, 1, slide); return np.convolve(s * (1 - wob * (np.sin(2 * np.pi * rate * x) > 0)), np.ones(5) / 5, 'same')
+    save('gallina', seq((0, voice(620, .09, slide=.2)), (.13, voice(600, .08)), (.25, voice(680, .22, slide=.35))), .3); save('oveja', voice(330, .55, .45, 17, slide=-.1), .3)
+    save('cerdo', seq((0, voice(120, .14, .8, 45)), (.2, voice(135, .2, .8, 45, slide=-.2))), .35); save('vaca', seq((0, voice(125, .95, .12, 24, slide=-.22))), .4)

@@ -12,6 +12,12 @@ func _ready() -> void:
 	for i in 20: Game.farm.on_hour(i)
 	print("hora con 2000 cultivos: %.2f ms" % ((Time.get_ticks_usec() - t) / 20000.0))
 	Game.farm.tiles.clear()
+	for i in 10: Game.herd.corrals.append({"at": Vector2i(134 + i * 7, 180), "food": 50.0, "water": 50.0})
+	Game.herd._index_tiles()
+	for i in 120: Game.herd._join(Game.herd.random_animal(["gallina", "oveja", "vaca"][i % 3], "h"), i % 10)
+	t = Time.get_ticks_usec()
+	for i in 20: Game.herd.on_hour(i)
+	print("hora con 120 animales: %.2f ms" % ((Time.get_ticks_usec() - t) / 20000.0))
 	var w := WorldScene.new()
 	add_child(w)
 	var total := 0

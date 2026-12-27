@@ -9,6 +9,9 @@ signal weather_changed(weather: String)
 signal tile_changed(tile: Vector2i)
 signal object_changed(tile: Vector2i)
 signal land_changed(parcel_id: String)
+signal path_changed(tile: Vector2i)
+signal corral_changed(area: Rect2i)
+signal herd_changed
 signal inventory_changed
 signal money_changed(money: int)
 signal market_changed

@@ -1,0 +1,85 @@
+class_name Animal
+extends RefCounted
+## Un individuo: dos copias de cada gen, salud, peso y estado.
+
+const FIELDS: Array[String] = ["id", "species", "sex", "name", "age", "genes", "color", "weight", "health", "fed", "watered",
+	"sick", "timer", "ready", "preg", "mate", "rest", "sire", "dam", "generation", "corral"]
+
+var id := 0
+var species := "gallina"
+var sex := "h"
+var name := ""
+## Edad en horas.
+var age := 0
+## Gen -> [copia de un progenitor, copia del otro], de 0 a 1.
+var genes := {}
+## Dos copias del color. Manda la de número menor: la dorada (2) solo se ve si las dos lo son.
+var color: Array = [0, 0]
+var weight := 1.0
+var health := 1.0
+var fed := 1.0
+var watered := 1.0
+var sick := false
+var timer := 0.0
+var ready := false
+## Horas que faltan para el parto (0 = no espera cría).
+var preg := 0
+## Copia de los genes del padre, por si se vende antes del parto.
+var mate := {}
+## Horas de descanso antes de volver a cruzarse.
+var rest := 0
+var sire := 0
+var dam := 0
+var generation := 1
+var corral := -1
+
+func info() -> Dictionary: return Data.animals[species]
+func gene(k: String) -> float: return (float(genes[k][0]) + float(genes[k][1])) * 0.5
+func coat() -> int: return mini(int(color[0]), int(color[1]))
+func adult_hours() -> int: return int(float(info()["adult_days"]) * 24)
+func is_adult() -> bool: return age >= adult_hours()
+func is_old() -> bool: return age > int(info()["old_days"]) * 24
+func gives_product() -> bool: return info().has("product") and is_adult() and (sex == "h" or info().get("both", false))
+func kind_name() -> String: return info()[sex] if is_adult() else info()["baby"]
+func sprite(frame := 0) -> String: return "%s_%s_%d_%d" % [species, sex, coat(), frame]
+func growth() -> float: return minf(1.0, float(age) / adult_hours())
+func full_weight() -> float: return float(info()["weight"][1]) * (0.7 + 0.6 * gene("tamano"))
+
+## Lo que pide, de lo más a lo menos urgente.
+func needs() -> Array[String]:
+	var out: Array[String] = []
+	if sick: out.append("enfermo")
+	if fed < 0.4: out.append("hambre")
+	if watered < 0.4: out.append("agua")
+	if ready: out.append("listo")
+	if preg > 0: out.append("corazon")
+	return out
+
+func title() -> String: return "%s · %s, color %s" % [name, kind_name(), Data.coats[coat()]["name"]]
+
+func status() -> String:
+	var out: Array[String] = []
+	if sick: out.append("con enfermedad")
+	if fed < 0.4: out.append("con hambre")
+	if watered < 0.4: out.append("con sed")
+	if preg > 0: out.append("espera cría (%d h)" % preg)
+	if ready: out.append(Data.item_name(info()["product"]).to_lower() + " para recoger")
+	if out.is_empty(): out.append("creciendo %d%%" % int(growth() * 100) if not is_adult() else "mayor, produce menos" if is_old() else "está bien")
+	return ", ".join(out)
+
+func value() -> int:
+	var g := 0.0
+	for k: String in genes: g += gene(k)
+	var v := weight * float(info()["kg"]) * (0.7 + 0.6 * g / genes.size()) * float(Data.coats[coat()]["value"])
+	return maxi(1, int(v * (0.4 + 0.6 * health) * (0.6 if is_old() else 1.0)))
+
+func to_dict() -> Dictionary:
+	var d := {}
+	for f in FIELDS: d[f] = get(f)
+	return d
+
+static func from_dict(d: Dictionary) -> Animal:
+	var a := Animal.new()
+	for f in FIELDS:
+		if d.has(f): a.set(f, d[f])
+	return a

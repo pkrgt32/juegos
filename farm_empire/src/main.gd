@@ -81,6 +81,8 @@ func open_panel(kind: String, id: String) -> void:
 		"market": p = MarketPanel.new()
 		"parcel", "land": p = LandPanel.new(id)
 		"npc": p = LandPanel.new() if Data.npcs[id].get("land", false) else ShopPanel.new(id)
+		"corral": p = HerdPanel.new(int(id))
+		"animal": p = HerdPanel.new(-1, int(id))
 		"sleep":
 			_sleep()
 			return

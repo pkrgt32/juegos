@@ -90,7 +90,8 @@ func terrain(t: Vector2i) -> int:
 ## Tipo de objeto natural en la casilla, o "" si está libre.
 func object_at(t: Vector2i) -> String:
 	if removed.has(t) or not in_bounds(t): return ""
-	return natural_object(t)
+	var id := natural_object(t)
+	return "" if id != "" and Data.objects[id].get("soft", false) and Game.land.is_path(t) else id
 
 func natural_object(t: Vector2i) -> String:
 	if structure_at.has(t): return ""
@@ -120,7 +121,7 @@ func near_structure(t: Vector2i) -> bool:
 
 func is_solid(t: Vector2i) -> bool:
 	if not in_bounds(t): return true
-	if feature(t) == F.WATER or structure_at.has(t): return true
+	if feature(t) == F.WATER or structure_at.has(t) or Game.herd.is_solid(t): return true
 	var id := object_at(t)
 	return id != "" and Data.objects[id].get("solid", false)
 

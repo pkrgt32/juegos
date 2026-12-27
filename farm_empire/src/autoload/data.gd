@@ -16,6 +16,9 @@ var structures: Array
 var npcs: Dictionary
 var market_events: Dictionary
 var quests: Array
+var animals: Dictionary
+var genes: Dictionary
+var coats: Array
 
 func _init() -> void:
 	config = _load("config")
@@ -35,6 +38,11 @@ func _init() -> void:
 	npcs = _load("npcs")
 	market_events = _load("market_events")
 	quests = _load("quests")
+	animals = _load("animals")
+	genes = animals["_genes"]
+	coats = animals["_coats"]
+	animals.erase("_genes")
+	animals.erase("_coats")
 
 func item_name(id: String) -> String:
 	return items[id]["name"] if items.has(id) else id

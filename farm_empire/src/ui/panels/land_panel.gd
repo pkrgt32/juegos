@@ -46,7 +46,7 @@ func _detail() -> void:
 	grid.add_theme_constant_override("v_separation", 12)
 	var acc := float(p["access"])
 	for d: Array in [["Región", _region(parcel)], ["Tamaño", "%d x %d" % [r.size.x, r.size.y]], ["Fertilidad", "%d%%" % int(p["fertility"] * 100)], ["Suelo", Game.land.soil(parcel)["name"]],
-			["Agua", "%d%%" % int(p["water"] * 100)], ["Acceso", "Muy bueno" if acc > 0.8 else "Regular" if acc > 0.5 else "Difícil"], ["Casillas libres", str(_buildable())], ["Valor de venta", UiKit.money(Game.land.sale_value(parcel))]]:
+			["Agua", "%d%%" % int(p["water"] * 100)], ["Acceso", "Muy bueno" if acc > 0.8 else "Regular" if acc > 0.5 else "Difícil"], ["Para cultivar", str(_buildable())], ["Valor de venta", UiKit.money(Game.land.sale_value(parcel))]]:
 		grid.add_child(UiKit.label(d[0], 27, Color("8a5b40")))
 		grid.add_child(UiKit.label(d[1], 40))
 	content.add_child(UiKit.inset(grid))
@@ -64,9 +64,11 @@ func _detail() -> void:
 				Game.land.sell(parcel)
 				Sfx.play("moneda")
 				rebuild()))
-		b.disabled = Game.land.owned.size() <= 1
+		var pens := Game.herd.has_corral_in(r)
+		b.disabled = Game.land.owned.size() <= 1 or pens
 		row.add_child(b)
-		if b.disabled: row.add_child(UiKit.label("Es tu único terreno: no puedes venderlo.", 27))
+		if pens: row.add_child(UiKit.label("Quita primero el corral.", 27))
+		elif b.disabled: row.add_child(UiKit.label("Es tu único terreno: no puedes venderlo.", 27))
 	else:
 		var price := Game.land.price(parcel)
 		var b := UiKit.button("Comprar por " + UiKit.money(price), func() -> void:
@@ -83,5 +85,5 @@ func _buildable() -> int:
 	var r := Game.land.rect(parcel)
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
-			if Game.world.is_arable(Vector2i(x, y)) and Game.world.object_at(Vector2i(x, y)) == "": n += 1
+			if Game.world.is_arable(Vector2i(x, y)) and Game.world.object_at(Vector2i(x, y)) == "" and not (Game.land.is_path(Vector2i(x, y)) if Game.land.owned.has(parcel) else (x - r.position.x) % 6 == 0 or (y - r.position.y) % 5 == 0) and not Game.herd.tile_at.has(Vector2i(x, y)): n += 1
 	return n

@@ -9,7 +9,7 @@ La simulación no conoce la pantalla. Los módulos de `Game` son objetos puros q
 | `src/autoload` | `Data`, `Events`, `Art` (atlas), `Settings`, `Game`, `Sfx` |
 | `src/core` | Reloj, clima, guardado seguro, base `GameModule` |
 | `src/world` | Mapa lógico, dibujo por sectores, personajes, clima visual |
-| `src/farming`, `inventory`, `economy`, `land`, `quests` | Un sistema por carpeta |
+| `src/farming`, `livestock`, `inventory`, `economy`, `land`, `quests` | Un sistema por carpeta |
 | `src/ui` | HUD táctil y paneles |
 | `data` | Contenido configurable |
 | `tools_dev` | Generadores de sprites y audio (no van en el APK) |

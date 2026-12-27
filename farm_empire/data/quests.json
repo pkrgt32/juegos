@@ -25,14 +25,20 @@
  },
  {
   "text": "Sigue la flecha al Mercado del pueblo y vende 10 productos",
-  "at": [134, 122],
+  "at": [
+   134,
+   122
+  ],
   "deed": "sell",
   "n": 10,
   "money": 80
  },
  {
   "text": "Sigue la flecha al Bosque y consigue 20 de madera con el hacha",
-  "at": [93, 173],
+  "at": [
+   93,
+   173
+  ],
   "deed": "get_madera",
   "n": 20,
   "money": 80
@@ -45,22 +51,63 @@
  },
  {
   "text": "Compra tu segundo terreno. Hay uno en venta junto a tu finca",
-  "at": [132.5, 169.5],
+  "at": [
+   132.5,
+   169.5
+  ],
   "deed": "buy_land",
   "n": 1,
   "money": 300
  },
  {
   "text": "Toca las rocas junto a la Herrería y consigue 15 de piedra",
-  "at": [126, 65],
+  "at": [
+   126,
+   65
+  ],
   "deed": "get_piedra",
   "n": 15,
   "money": 100
  },
  {
   "text": "Mejora una herramienta en la Herrería de la sierra",
-  "at": [126, 65],
+  "at": [
+   126,
+   65
+  ],
   "deed": "upgrade",
+  "n": 1,
+  "money": 300
+ },
+ {
+  "text": "Sigue la flecha al Rancho, compra un corral y ármalo en tu terreno",
+  "at": [
+   201,
+   126
+  ],
+  "deed": "corral",
+  "n": 1,
+  "money": 200
+ },
+ {
+  "text": "Compra 2 animales a Fermín: hembra y macho",
+  "at": [
+   201,
+   126
+  ],
+  "deed": "buy_animal",
+  "n": 2,
+  "money": 150
+ },
+ {
+  "text": "Recoge 5 productos de tus animales",
+  "deed": "collect_animal",
+  "n": 5,
+  "money": 200
+ },
+ {
+  "text": "Cruza una pareja y consigue una cría",
+  "deed": "birth",
   "n": 1,
   "money": 300
  }

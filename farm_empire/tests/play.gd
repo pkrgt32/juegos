@@ -345,3 +345,110 @@ func mundo() -> void:
 	await press("Continuar")
 	await secs(0.8)
 	ok(Game.money == money and Game.clock.season() == 3, "continuar conserva la partida")
+
+func corral() -> void:
+	await shot("caminos")
+	# quitar y poner camino tocando
+	await teleport(Vector2(139.5, 160.5))
+	main.world.player.cancel()
+	Game.tools.equip("camino")
+	var t := Vector2i(138, 161)
+	ok(Game.land.is_path(t), "pasillo de camino en la finca")
+	await tap(main.world.get_canvas_transform() * Iso.center(t))
+	await secs(0.6)
+	ok(not Game.land.is_path(t), "tocar quita el camino")
+	await tap(main.world.get_canvas_transform() * Iso.center(t))
+	await secs(0.6)
+	ok(Game.land.is_path(t), "tocar otra vez lo pone")
+	# armar el corral
+	var spot := Vector2i(-1, -1)
+	var r := Game.land.rect("p_hogar")
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if Game.herd.why_not_place(Vector2i(x, y)) == "" and Vector2(x, y).distance_to(Vector2(142, 161)) < Vector2(spot).distance_to(Vector2(142, 161)): spot = Vector2i(x, y)
+	Game.inventory.add("kit_corral", 1)
+	await teleport(Vector2(spot) + Vector2(0.5, 5.5))
+	Game.tools.equip("kit_corral")
+	await frames(3)
+	await shot("colocar")
+	await tap(main.world.get_canvas_transform() * Iso.center(spot))
+	await secs(2.5)
+	ok(not Game.herd.tile_at.is_empty() and Game.inventory.count("kit_corral") == 0, "tocar arma el corral")
+	# comprar con los botones
+	Game.earn(20000)
+	main.open_panel("npc", "fermin")
+	await frames(4)
+	await press("Animales")
+	await frames(4)
+	await shot("rancho")
+	var first := Game.herd.offers[0]
+	await press(UiKit.money(Game.herd.price(first)))
+	await frames(4)
+	ok(Game.herd.animals.size() == 1, "comprar un animal")
+	main.panel().close()
+	await frames(4)
+	for a: Animal in Game.herd.offers.duplicate():
+		if a.species in ["gallina", "vaca", "oveja"]: Game.herd.buy(a)
+	# llenar comedero y bebedero tocándolos
+	Game.inventory.add("pienso", 12)
+	Game.tools.refill()
+	var o: Vector2i = Game.herd.corrals[0]["at"]
+	for p: Vector2i in [HerdSystem.FOOD_SPOT, HerdSystem.WATER_SPOT]:
+		await tap(main.world.get_canvas_transform() * (Iso.center(o + p) - Vector2(0, 5)))
+		await secs(3.0)
+	ok(Game.herd.corrals[0]["food"] > 20.0 and Game.herd.corrals[0]["water"] > 20.0, "tocar llena comedero y bebedero: %s" % [Game.herd.corrals[0]])
+	await shot("corral")
+	# tocar un animal con producto lo recoge; sin producto abre su ficha
+	var a: Animal = null
+	for b: Animal in Game.herd.animals.values():
+		if b.gives_product(): a = b
+	a.ready = true
+	Events.herd_changed.emit()
+	await frames(3)
+	var item: String = a.info()["product"]
+	var n: AnimalNode = main.world.herd[a.id]
+	# despeja a los demás para que el toque sea al elegido
+	for id: int in main.world.herd:
+		if id != a.id: main.world.herd[id].tpos = Vector2(o) + Vector2(1.6, 4.4)
+		if id != a.id: main.world.herd[id].position = Iso.to_world(main.world.herd[id].tpos)
+		main.world.herd[id]._wait = 99.0
+	n.tpos = Vector2(o) + Vector2(4.4, 2.6)
+	n.position = Iso.to_world(n.tpos)
+	await frames(2)
+	await tap(main.world.get_canvas_transform() * (n.position - Vector2(0, n.height() * 0.4)))
+	await secs(3.0)
+	ok(Game.inventory.count(item) > 0 and not a.ready, "tocar el animal recoge " + item)
+	await tap(main.world.get_canvas_transform() * (n.position - Vector2(0, n.height() * 0.4)))
+	await secs(1.5)
+	ok(main.panel() is HerdPanel and main.panel().animal == a, "tocar el animal abre su ficha")
+	await shot("ficha")
+	await press("Cruzar")
+	await frames(4)
+	await shot("cruza")
+	await press("Volver")
+	await press("Ver corral")
+	await frames(4)
+	await shot("lista")
+	main.panel().close()
+	await frames(4)
+	main.open_panel("inventory", "")
+	await frames(4)
+	await shot("mochila")
+	main.panel().close()
+	# crías y avisos en el mundo
+	await frames(4)
+	var hen: Animal = null
+	for b: Animal in Game.herd.animals.values():
+		if b.species == "gallina" and b.sex == "h": hen = b
+	hen.mate = {"id": 1, "genes": hen.genes, "color": hen.color, "generation": 1, "kin": false}
+	Game.herd._birth(hen)
+	a.fed = 0.1
+	Events.herd_changed.emit()
+	await secs(2.0)
+	await shot("crias")
+	# salir y continuar conserva todo
+	var count := Game.herd.animals.size()
+	Game.save_game()
+	main.start_game(false)
+	await secs(1.0)
+	ok(Game.herd.animals.size() == count and main.world.herd.size() == count, "continuar conserva los animales")

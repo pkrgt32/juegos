@@ -1,0 +1,8 @@
+{
+  "_coats": [{"name": "claro", "value": 1.0}, {"name": "café", "value": 1.15}, {"name": "dorado", "value": 1.8}],
+  "_genes": {"tamano": "Tamaño", "produccion": "Producción", "fertilidad": "Fertilidad", "resistencia": "Resistencia"},
+  "gallina": {"name": "Gallinas", "h": "Gallina", "m": "Gallo", "baby": "Pollito", "space": 1, "feed": 1, "adult_days": 2, "gestation_days": 2.5, "litter": [1, 3], "weight": [0.2, 2.5], "kg": 45, "product": "huevo", "every": 20, "yield": [1, 1], "old_days": 60},
+  "oveja": {"name": "Ovejas", "h": "Oveja", "m": "Carnero", "baby": "Cordero", "space": 2, "feed": 3, "adult_days": 4, "gestation_days": 3, "litter": [1, 2], "weight": [5, 60], "kg": 4.5, "product": "lana", "both": true, "every": 60, "yield": [1, 2], "old_days": 90},
+  "cerdo": {"name": "Cerdos", "h": "Cerda", "m": "Verraco", "baby": "Lechón", "space": 2, "feed": 4, "adult_days": 4, "gestation_days": 3, "litter": [2, 4], "weight": [2, 120], "kg": 1.4, "old_days": 80},
+  "vaca": {"name": "Vacas", "h": "Vaca", "m": "Toro", "baby": "Ternero", "space": 3, "feed": 5, "adult_days": 6, "gestation_days": 5, "litter": [1, 1], "weight": [35, 450], "kg": 1.5, "product": "leche", "every": 20, "yield": [1, 3], "old_days": 120}
+}

@@ -96,6 +96,7 @@ static func button(text: String, action: Callable, green := false, icon_id := ""
 		b.icon = Art.icon(icon_id)
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 40)
+		if text != "": b.custom_minimum_size.x = 84 + text.length() * 13
 		if text == "": b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.pressed.connect(func() -> void:
 		Sfx.play("clic")
@@ -144,6 +145,18 @@ static func stars(q: int) -> HBoxContainer:
 	var r := row(0)
 	for i in q: r.add_child(icon("estrella", 22))
 	return r
+
+## Barra de 0 a 1.
+static func bar(v: float, color: Color) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(120, 26)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		c.draw_rect(Rect2(Vector2.ZERO, c.size), INK)
+		c.draw_rect(Rect2(3, 3, c.size.x - 6, c.size.y - 6), Color("b59a7c"))
+		c.draw_rect(Rect2(3, 3, (c.size.x - 6) * clampf(v, 0.0, 1.0), c.size.y - 6), color))
+	return c
 
 static func money(n: int) -> String:
 	var s := str(absi(n))

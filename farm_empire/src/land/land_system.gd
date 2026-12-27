@@ -5,6 +5,8 @@ extends GameModule
 var owned: Dictionary[String, bool] = {}
 ## Índice del mercado inmobiliario; sube y baja un poco cada día.
 var price_index := 1.0
+## Casillas donde el jugador puso (true) o quitó (false) camino.
+var path_edits: Dictionary[Vector2i, bool] = {}
 var _last := ""
 var _rects: Dictionary[String, Rect2i] = {}
 
@@ -15,6 +17,7 @@ func _init() -> void:
 
 func new_game() -> void:
 	owned.clear()
+	path_edits.clear()
 	price_index = 1.0
 	for id: String in Data.parcels:
 		if Data.parcels[id].get("owned", false): owned[id] = true
@@ -32,6 +35,28 @@ func parcel_at(t: Vector2i) -> String:
 
 func is_owned(t: Vector2i) -> bool:
 	return owned.has(parcel_at(t))
+
+## Cada terreno propio viene repartido en bancales de 5 x 4 con pasillos de camino entre ellos.
+## El jugador puede cambiar cualquier casilla. En el camino no se cultiva.
+func is_path(t: Vector2i) -> bool:
+	var id := parcel_at(t)
+	if id == "" or not owned.has(id) or Game.farm.tiles.has(t) or Game.herd.tile_at.has(t): return false
+	var on := false
+	if path_edits.has(t): on = path_edits[t]
+	else:
+		var p := t - _rects[id].position
+		on = p.x % 6 == 0 or p.y % 5 == 0
+	return on and Game.world.is_arable(t)
+
+## Donde se puede poner o quitar camino.
+func can_edit_path(t: Vector2i) -> bool:
+	return is_owned(t) and Game.world.is_arable(t) and not Game.farm.tiles.has(t) and not Game.herd.tile_at.has(t) and t != sign_tile(parcel_at(t)) and not Game.world.is_solid(t)
+
+func set_path(t: Vector2i, on: bool) -> bool:
+	if not can_edit_path(t) or is_path(t) == on: return false
+	path_edits[t] = on
+	Events.path_changed.emit(t)
+	return true
 
 ## Talar, segar o picar: solo en lo propio o en zona silvestre (bosque y sierra) que nadie vende.
 func can_clear(t: Vector2i) -> bool:
@@ -73,7 +98,7 @@ func buy(id: String) -> bool:
 	return true
 
 func sell(id: String) -> bool:
-	if not owned.has(id) or owned.size() <= 1: return false
+	if not owned.has(id) or owned.size() <= 1 or Game.herd.has_corral_in(_rects[id]): return false
 	Game.earn(sale_value(id))
 	owned.erase(id)
 	Game.farm.clear_rect(_rects[id])
@@ -83,7 +108,8 @@ func sell(id: String) -> bool:
 func on_day(_day: int) -> void:
 	price_index = clampf(price_index + Game.rng.randf_range(-0.03, 0.034), 0.75, 1.6)
 
-func to_save() -> Dictionary: return {"owned": owned, "index": price_index}
+func to_save() -> Dictionary: return {"owned": owned, "index": price_index, "paths": path_edits}
 func from_save(d: Dictionary) -> void:
 	owned.assign(d.get("owned", owned))
 	price_index = d.get("index", 1.0)
+	path_edits.assign(d.get("paths", {}))

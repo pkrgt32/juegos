@@ -6,6 +6,7 @@
   "hacha": {"name": "Hacha", "levels": 3, "desc": "Tala árboles: da madera."},
   "pico": {"name": "Pico", "levels": 3, "desc": "Pica rocas: da piedra."},
   "pala": {"name": "Pala", "levels": 3, "desc": "Saca tocones y cultivos."},
+  "camino": {"name": "Camino", "levels": 1, "desc": "Pone o quita camino en tu terreno."},
   "carretilla": {"name": "Carretilla", "levels": 3, "passive": true, "capacity": [0, 12, 24], "desc": "Más espacio para cargar."},
   "_upgrades": [{"money": 400, "madera": 20, "piedra": 15}, {"money": 1500, "madera": 50, "piedra": 50}]
 }

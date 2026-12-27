@@ -30,6 +30,9 @@ var camera: Camera2D
 var chunks: Dictionary[Vector2i, Chunk] = {}
 ## Luces nocturnas activas (se encienden según la hora).
 var lights: Array[Sprite2D] = []
+## Comederos y bebederos a la vista.
+var troughs: Dictionary[Vector2i, Sprite2D] = {}
+var _footprint: Polygon2D
 var _decor: Dictionary[Vector2i, String] = {}
 var _building := Vector2i(-1, -1)
 var _faded: Array[Vector2i] = []
@@ -46,6 +49,8 @@ func _ready() -> void:
 	cursor.region_enabled = true
 	cursor.offset = Vector2(0, 2)
 	add_child(cursor)
+	_footprint = Polygon2D.new()
+	add_child(_footprint)
 	entities = Node2D.new()
 	entities.y_sort_enabled = true
 	add_child(entities)
@@ -55,6 +60,9 @@ func _ready() -> void:
 	Events.object_changed.connect(_on_object_changed)
 	Events.season_changed.connect(func(_s: int) -> void: reload_all())
 	Events.land_changed.connect(_on_land_changed)
+	Events.corral_changed.connect(func(r: Rect2i) -> void: _reload_area(r.grow(1)))
+	Events.herd_changed.connect(_refresh_troughs)
+	Events.path_changed.connect(_on_path_changed)
 
 func _layer(set_: TileSet) -> TileMapLayer:
 	var l := TileMapLayer.new()
@@ -164,17 +172,14 @@ func _begin_chunk(c: Vector2i) -> void:
 func _build_rows(c: Vector2i, count: int) -> bool:
 	var ch := chunks[c]
 	var n := Game.world.chunk_size
-	var w := Game.world
 	var winter := Game.clock.season() == 3
 	var last := mini(n, ch.rows + count)
 	for y in range(ch.rows, last):
 		for x in n:
 			var t := c * n + Vector2i(x, y)
-			var k := _shown_terrain(t, winter)
-			if k == WorldMap.T.WATER: ground.set_cell(t, 0, Vector2i(0, ROW_WATER))
-			else: ground.set_cell(t, 0, Vector2i(int(w.roll(t, 2) * 4), k))
-			_set_edge(t, k, winter)
+			_draw_ground(t, winter)
 			_make_object(ch, t)
+			_make_corral(ch, t)
 			_make_structure(ch, t)
 			if _decor.has(t): _make_decor(ch, t)
 			if Game.farm.tiles.has(t): _refresh_tile(ch, t)
@@ -194,13 +199,22 @@ func _unload_chunk(c: Vector2i) -> void:
 	chunks.erase(c)
 	lights = lights.filter(func(l: Sprite2D) -> bool: return is_instance_valid(l) and not l.is_queued_for_deletion() and l.get_meta("chunk") != c)
 
+func _draw_ground(t: Vector2i, winter: bool) -> void:
+	var k := _shown_terrain(t, winter)
+	ground.set_cell(t, 0, Vector2i(0, ROW_WATER) if k == WorldMap.T.WATER else Vector2i(int(Game.world.roll(t, 2) * 4), k))
+	_set_edge(t, k, winter)
+
 func _shown_terrain(t: Vector2i, winter: bool) -> int:
+	if Game.land.is_path(t): return WorldMap.T.ROAD
+	if Game.herd.tile_at.has(t): return WorldMap.T.SAND
 	var k := Game.world.terrain(t)
 	return WorldMap.T.SNOW if winter and k in WorldMap.NATURAL else k
 
 ## La hierba (o la nieve) invade un poco los caminos y la orilla cae sobre el agua.
 func _set_edge(t: Vector2i, k: int, winter: bool) -> void:
-	if k in WorldMap.NATURAL or k == WorldMap.T.SNOW or k == WorldMap.T.BRIDGE: return
+	if k in WorldMap.NATURAL or k == WorldMap.T.SNOW or k == WorldMap.T.BRIDGE:
+		edges.erase_cell(t)
+		return
 	var mask := 0
 	var kind := "bank"
 	for i in 4:
@@ -211,6 +225,7 @@ func _set_edge(t: Vector2i, k: int, winter: bool) -> void:
 			mask |= 1 << i
 			kind = "snow" if o == WorldMap.T.SNOW else "forest" if o in [WorldMap.T.FOREST, WorldMap.T.HIGHLAND] else "grass"
 	if mask > 0: edges.set_cell(t, 0, Vector2i(mask, ROW_EDGE[kind]))
+	else: edges.erase_cell(t)
 
 # --- objetos, edificios y adornos ---
 
@@ -252,6 +267,31 @@ func _make_structure(ch: Chunk, t: Vector2i) -> void:
 		sp.add_child(b)
 	if type.get("light", false): _light(ch, t, at + Vector2(0, -32), 1.3)
 	elif n >= 3: _light(ch, t, at + Vector2(-n * 8, n * 3.0), 1.0)
+
+## Cerca, comedero y bebedero.
+func _make_corral(ch: Chunk, t: Vector2i) -> void:
+	if not Game.herd.tile_at.has(t): return
+	var c: Dictionary = Game.herd.corrals[Game.herd.tile_at[t]]
+	var p: Vector2i = t - c["at"]
+	var id := ""
+	if p == HerdSystem.FOOD_SPOT: id = "comedero_%d" % int(c["food"] > 0.0)
+	elif p == HerdSystem.WATER_SPOT: id = "bebedero_%d" % int(c["water"] > 0.0)
+	elif HerdSystem.is_fence(p):
+		var last := HerdSystem.SIZE - 1
+		var corner := [Vector2i(0, 0), Vector2i(last, 0), Vector2i(last, last), Vector2i(0, last)].find(p)
+		id = "fence_c%d" % corner if corner >= 0 else "fence_x" if p.y == 0 or p.y == last else "fence_y"
+	if id == "": return
+	var s := Art.sprite(id)
+	_place(ch, s, Iso.center(t))
+	if p == HerdSystem.FOOD_SPOT or p == HerdSystem.WATER_SPOT: troughs[t] = s
+
+func _refresh_troughs() -> void:
+	for t: Vector2i in troughs.keys():
+		if not is_instance_valid(troughs[t]) or not Game.herd.tile_at.has(t): troughs.erase(t)
+		else:
+			var c: Dictionary = Game.herd.corrals[Game.herd.tile_at[t]]
+			var food: bool = t - c["at"] == HerdSystem.FOOD_SPOT
+			Art.apply(troughs[t], "comedero_%d" % int(c["food"] > 0.0) if food else "bebedero_%d" % int(c["water"] > 0.0))
 
 ## El nombre va sobre la puerta: así se ve aunque el tejado quede fuera de la pantalla.
 func _name_tag(over: Sprite2D, text: String, n: int) -> void:
@@ -307,6 +347,9 @@ func _rebuild_decor() -> void:
 	_decor.clear()
 	for id: String in Data.parcels:
 		var mine := Game.land.owned.has(id)
+		_decor[Game.land.sign_tile(id)] = "sign_owned" if mine else "sign_sale"
+		# En lo propio los pasillos ya marcan el límite: los postes solo señalan lo que está en venta.
+		if mine: continue
 		var r := Game.land.rect(id).grow(1)
 		for x in range(r.position.x, r.end.x):
 			for y in range(r.position.y, r.end.y):
@@ -316,14 +359,21 @@ func _rebuild_decor() -> void:
 				var t := Vector2i(x, y)
 				if Game.world.feature(t) != WorldMap.F.NONE or Game.world.structure_at.has(t): continue
 				if (ex and ey) or (ex and (y - r.position.y) % 4 == 0) or (ey and (x - r.position.x) % 4 == 0):
-					_decor[t] = "post" if mine else "post_sale"
-		_decor[Game.land.sign_tile(id)] = "sign_owned" if mine else "sign_sale"
+					_decor[t] = "post_sale"
 
 # --- cambios en vivo ---
 
 func _on_land_changed(id: String) -> void:
 	_rebuild_decor()
-	var r := Game.land.rect(id).grow(1)
+	_reload_area(Game.land.rect(id).grow(1))
+
+func _on_path_changed(t: Vector2i) -> void:
+	var winter := Game.clock.season() == 3
+	for q: Vector2i in [t] + NEIGHBORS.map(func(d: Vector2i) -> Vector2i: return t + d):
+		if chunks.has(Game.world.chunk_of(q)): _draw_ground(q, winter)
+	_on_object_changed(t)
+
+func _reload_area(r: Rect2i) -> void:
 	for c: Vector2i in chunks.keys():
 		if r.intersects(Rect2i(c * Game.world.chunk_size, Vector2i.ONE * Game.world.chunk_size)):
 			_unload_chunk(c)
@@ -429,3 +479,12 @@ func _set_fade(t: Vector2i, a: float) -> void:
 func show_cursor(t: Vector2i, color: int) -> void:
 	cursor.position = Iso.center(t)
 	cursor.region_rect = Rect2(color * ATLAS_W, (ROW_SOIL + 1) * ATLAS_H, ATLAS_W, ATLAS_H)
+
+## Sombra verde o roja de lo que se va a construir.
+func show_footprint(r: Rect2i, fits: bool) -> void:
+	_footprint.visible = r.has_area()
+	if not r.has_area(): return
+	var a := Vector2(r.position)
+	var b := Vector2(r.end)
+	_footprint.polygon = PackedVector2Array([Iso.to_world(a), Iso.to_world(Vector2(b.x, a.y)), Iso.to_world(b), Iso.to_world(Vector2(a.x, b.y))])
+	_footprint.color = Color(0.6, 0.95, 0.4, 0.45) if fits else Color(0.9, 0.25, 0.2, 0.45)

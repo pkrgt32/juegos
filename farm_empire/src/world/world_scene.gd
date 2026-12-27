@@ -11,6 +11,7 @@ var camera: Camera2D
 signal reached(what: Dictionary)
 
 var npcs: Dictionary[String, Npc] = {}
+var herd: Dictionary[int, AnimalNode] = {}
 var _tint: CanvasModulate
 ## Lugar o vecino tocado hacia el que camina el jugador.
 var _visit := {}
@@ -35,10 +36,12 @@ func _ready() -> void:
 	_tint = CanvasModulate.new()
 	add_child(_tint)
 	Events.item_popup.connect(_popup)
+	Events.herd_changed.connect(_update_herd)
 	camera.reset_smoothing()
 	camera.force_update_scroll()
 	view.load_visible_now()
 	_update_npcs()
+	_update_herd()
 	_update_light()
 	player._sync()
 
@@ -51,6 +54,7 @@ func _process(delta: float) -> void:
 	if _npc_wait <= 0.0:
 		_npc_wait = 0.5
 		_update_npcs()
+		_update_herd()
 	_critter_wait -= delta
 	if _critter_wait <= 0.0:
 		_critter_wait = randf_range(3.0, 7.0)
@@ -86,6 +90,20 @@ func _update_npcs() -> void:
 			npcs[id].queue_free()
 			npcs.erase(id)
 
+func _update_herd() -> void:
+	for id: int in herd.keys():
+		var a: Animal = Game.herd.animals.get(id)
+		if a != null and view.chunks.has(Game.world.chunk_of(Game.herd.corrals[a.corral]["at"])): herd[id].refresh()
+		else:
+			herd[id].queue_free()
+			herd.erase(id)
+	for id: int in Game.herd.animals:
+		if herd.has(id) or not view.chunks.has(Game.world.chunk_of(Game.herd.corrals[Game.herd.animals[id].corral]["at"])): continue
+		var n := AnimalNode.new()
+		view.entities.add_child(n)
+		n.setup(Game.herd.animals[id])
+		herd[id] = n
+
 func _spawn_critter() -> void:
 	if Game.clock.is_night() or Game.weather.is_raining() or get_tree().get_node_count_in_group("critter") > 6: return
 	var c := Critter.new()
@@ -112,7 +130,8 @@ func interactables() -> Array[Dictionary]:
 		for x in range(-2, 3):
 			var t := here + Vector2i(x, y)
 			var d := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(player.tpos)
-			if Game.world.structure_at.has(t):
+			if Game.herd.tile_at.has(t): _offer(found, "corral", str(Game.herd.tile_at[t]), "Corral", d)
+			elif Game.world.structure_at.has(t):
 				var w := structure_action(Game.world.structure_at[t])
 				if not w.is_empty(): _offer(found, w["kind"], w["id"], w["name"], d)
 			else:
@@ -135,6 +154,18 @@ func structure_action(index: int) -> Dictionary:
 
 ## Tocar un vecino o un edificio con uso camina hasta él y lo abre. Devuelve false si ahí no hay ninguno.
 func visit(at: Vector2) -> bool:
+	if Game.tools.equipped != "kit_corral":
+		for t: Vector2i in view.troughs:
+			if at.distance_to(Iso.center(t) - Vector2(0, 4)) < 11.0:
+				_start_visit({"kind": "trough", "id": var_to_str(t)}, Vector2(t) + Vector2(0.5, 0.5), 1.6)
+				return true
+		for id: int in herd:
+			var n := herd[id]
+			if at.distance_to(n.position - Vector2(0, n.height() * 0.4)) < maxf(12.0, n.height() * 0.55):
+				_start_visit({"kind": "animal", "id": str(id)}, n.tpos, 1.6)
+				n.called = true
+				Sfx.play(n.animal.species)
+				return true
 	for id: String in npcs:
 		var n := npcs[id]
 		if n.is_available() and at.distance_to(n.position + Vector2(0, -15)) < 17.0:
@@ -150,11 +181,23 @@ func visit(at: Vector2) -> bool:
 	return true
 
 func _start_visit(what: Dictionary, at: Vector2, reach: float) -> void:
+	for n: AnimalNode in herd.values(): n.called = false
 	player.go_to(at, reach)
 	_visit = what
 
 func _check_visit() -> void:
 	if _visit.is_empty(): return
+	if _visit["kind"] in ["animal", "trough"]:
+		var goal := Vector2.INF
+		if _visit["kind"] == "trough": goal = Vector2(str_to_var(_visit["id"]) as Vector2i) + Vector2(0.5, 0.5)
+		elif herd.has(int(_visit["id"])): goal = herd[int(_visit["id"])].tpos
+		if goal != Vector2.INF and goal.distance_to(player.tpos) < 2.0:
+			var w := _visit
+			_visit = {}
+			player.cancel()
+			for n: AnimalNode in herd.values(): n.called = false
+			reached.emit(w)
+			return
 	for w in interactables():
 		if w["kind"] == _visit["kind"] and w["id"] == _visit["id"]:
 			_visit = {}

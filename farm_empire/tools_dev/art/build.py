@@ -3,7 +3,7 @@ import json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import tiles, plants, buildings, people, icons, ui
+import tiles, plants, buildings, people, icons, ui, animals
 from pixel import *
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'sprites')
 CROPS = ['trigo', 'maiz', 'papa', 'tomate', 'zanahoria', 'arroz', 'fresa', 'sandia', 'algodon', 'girasol', 'uva', 'manzano']
@@ -52,6 +52,7 @@ def g_icons():
             d = math.hypot(x + .5 - 32, y + .5 - 32) / 32
             if d < 1: c.a[y, x] = (255, 214, 140, int(150 * (1 - round(d * 9) / 9) ** 1.3) if d < .95 else 0)
     o['glow'] = c; return o
+def g_animals(): return {**animals.sprites(), **animals.icons_()}
 def run(f): return f()
 
 def pack(sprites, width=1024, pad=4):
@@ -67,7 +68,7 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); sprites = {}
     with ProcessPoolExecutor() as ex:
         g = ex.submit(ground_sheet)
-        for part in ex.map(run, [g_trees, g_crops, g_build, g_people, g_icons]): sprites.update(part)
+        for part in ex.map(run, [g_trees, g_crops, g_build, g_people, g_icons, g_animals]): sprites.update(part)
         g.result()
     im, meta = pack(sprites); im.save(f'{OUT}/atlas.png')
     json.dump(meta, open(f'{OUT}/atlas.json', 'w'), separators=(',', ':'), sort_keys=True)

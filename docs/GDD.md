@@ -38,11 +38,16 @@ Nueve parcelas con precio según tamaño, fertilidad, agua, acceso, suelo y un �
 - Sin agua, enfermo o fuera de temporada, el cultivo pierde salud hasta marchitarse.
 - Fresa, tomate, uva y manzano vuelven a producir.
 
+## Ganadería
+- **Individuo:** edad, peso, salud, comida, agua, enfermedad y dos copias por gen (tamaño, producción, fertilidad, resistencia y color).
+- **Cría:** toma una copia al azar de cada progenitor, con mutación pequeña. Los parientes dan crías menos fértiles y resistentes. El dorado solo se ve con dos copias y vale 80% más.
+- **Corral:** 12 de espacio (gallina 1, oveja y cerdo 2, vaca 3). La lluvia llena el bebedero.
+- **Descuido:** primero avisa, luego baja la salud; un animal aguanta varios días sin comida ni agua.
+
 ## Economía
 Precio = base x (demanda / oferta)^0.8, entre x0.3 y x3. Vender sube la oferta, así que cada unidad abarata la siguiente; la región la absorbe en unos días. Fuera de temporada hay escasez. Seis eventos mueven categorías enteras. Cada comprador tiene gustos y dinero diario limitado, lo que obliga a repartir ventas y diversificar.
 
 ## Diseño previsto para las próximas fases
-- **Ganadería (5):** cada animal es un individuo con dos copias por gen (tamaño, producción, fertilidad, resistencia, color). La cría toma una copia al azar de cada progenitor, con mutación pequeña. Fermín vende los primeros ejemplares.
 - **Contratos y subastas (6):** pedidos con fecha y recompensa; subastas de animales y tierras.
 - **Construcción (7):** colocación libre por casillas en terrenos propios, con capacidad y mejoras.
 - **Maquinaria (8):** vehículos que se conducen y trabajan franjas usando las mismas reglas que las herramientas.

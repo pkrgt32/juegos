@@ -2,7 +2,7 @@ class_name ToolSystem
 extends GameModule
 ## Herramientas: qué hace cada una sobre el terreno, su nivel y su alcance.
 
-const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pico", "pala", "mano"]
+const TOOLS: Array[String] = ["azadon", "regadera", "hoz", "hacha", "pico", "pala", "camino", "mano"]
 
 const BAR_SIZE := 6
 
@@ -15,6 +15,8 @@ var levels: Dictionary[String, int] = {}
 var can_water := 0
 ## Lo que se usó en el último golpe (puede no ser lo equipado): se dibuja en la mano.
 var last_used := "azadon"
+## Lo que hace la herramienta Camino en este trazo: poner o quitar.
+var path_mode := true
 var _hits: Dictionary[Vector2i, int] = {}
 
 func _init() -> void: Events.inventory_changed.connect(sync_bar)
@@ -61,8 +63,9 @@ func _slot_to_replace() -> int:
 	# Primero cede una semilla o insumo, luego una herramienta; siempre lo menos usado.
 	var best_score := 1 << 30
 	for i in bar.size():
-		var score := _recent.find(bar[i]) + (0 if Data.items.has(bar[i]) else 100)
-		if score < best_score:
+		# Azadón y regadera son lo de todos los días: ceden al final.
+		var score := _recent.find(bar[i]) + (0 if Data.items.has(bar[i]) else 200 if bar[i] in ["azadon", "regadera"] else 100)
+		if score <= best_score:
 			best_score = score
 			best = i
 	return best
@@ -99,7 +102,7 @@ func area(t: Vector2i, dir: Vector2i, id: String) -> Array[Vector2i]:
 ## elegirla. El azadón ara directamente sobre lo blando.
 func tool_for(t: Vector2i) -> String:
 	var obj := Game.world.object_at(t)
-	if obj == "": return equipped
+	if obj == "" or equipped == "kit_corral": return equipped
 	var o: Dictionary = Data.objects[obj]
 	if not o.has("tool") or (equipped == "azadon" and o.get("soft", false)): return equipped
 	return o["tool"]
@@ -139,6 +142,8 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 				return _done("till", "azada")
 			if ft != null: return _res(false, "Esta tierra ya está arada")
 			if not Game.land.is_owned(t): return _res(false, "Este terreno no es tuyo")
+			if Game.herd.tile_at.has(t): return _res(false, "Aquí está el corral")
+			if Game.land.is_path(t): return _res(false, "Esto es camino. Para cultivar aquí, quítalo con la herramienta Camino")
 			return _res(false, _blocked(obj))
 		"regadera":
 			if is_water_source(t): return _res(refill(), "La regadera está llena")
@@ -154,6 +159,10 @@ func _use_tool(id: String, t: Vector2i) -> Dictionary:
 				_give("hierba", 1, 0, t)
 				return _done("weed", "cosecha")
 			return _res(false, "Aquí no hay nada que cortar")
+		"camino":
+			if Game.land.set_path(t, path_mode): return _done("path", "azada")
+			if not Game.land.is_owned(t): return _res(false, "Este terreno no es tuyo")
+			return _res(false, "Ahí hay tierra arada: quítala con la pala" if ft != null else "" if Game.land.can_edit_path(t) else "Ahí no se puede poner camino")
 		"pala":
 			if ft != null:
 				if ft.crop == "":
@@ -173,6 +182,14 @@ func _use_item(id: String, t: Vector2i) -> Dictionary:
 	if Game.inventory.count(id) <= 0:
 		equip("mano", false)
 		return _res(false, "Ya no te queda")
+	if id == "kit_corral":
+		var no := Game.herd.why_not_place(t)
+		if no != "": return _res(false, no)
+		Game.inventory.remove(id, 1)
+		equip("mano", false)
+		Game.herd.place(t)
+		Events.toast.emit("¡Corral listo! Toca el comedero y el bebedero para llenarlos", "kit_corral")
+		return _done("build", "caida")
 	var farm := Game.farm
 	var ft := farm.get_tile(t)
 	if ft != null and ft.is_ripe(): return _harvest(t)

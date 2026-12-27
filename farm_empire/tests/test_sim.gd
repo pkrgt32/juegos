@@ -51,6 +51,11 @@ func test_data_refs() -> void:
 		ok(Art.has(str(Data.npcs[id]["look"]) + "_s_0"), "vecino " + id)
 		ok(not Actor.blocked(Vector2(Data.npcs[id]["at"][0], Data.npcs[id]["at"][1])), "vecino atrapado: " + id)
 		for s: String in Data.npcs[id].get("sells", []): ok(Data.items.has(s), "vende " + s)
+	for id: String in Data.animals:
+		for s: String in ["h", "m"]:
+			for coat in 3:
+				for f in 3: ok(Art.has("%s_%s_%d_%d" % [id, s, coat, f]), "sprite de " + id)
+	for id: String in Data.tools: ok(Art.has("icon_" + id), "icono " + id)
 	for s: Array in Data.structures: ok(Art.has(s[0]) and Data.structure_types.has(s[0]), "estructura " + str(s[0]))
 
 func test_world_layout() -> void:
@@ -302,6 +307,196 @@ func test_old_save_gets_pick() -> void:
 	d["bar"] = ["azadon", "regadera", "hoz", "hacha", "semilla_trigo", "fertilizante"]
 	Game.tools.from_save(d)
 	ok(Game.tools.level("pico") == 2 and Game.tools.bar[5] == "pico" and "semilla_trigo" in Game.tools.bar, "partida vieja recibe el pico: %s" % [Game.tools.bar])
+
+func test_paths_and_beds() -> void:
+	for id: String in Data.parcels:
+		Game.land.owned[id] = true
+		var r := Game.land.rect(id)
+		var beds := 0
+		var paths := 0
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var t := Vector2i(x, y)
+				if Game.land.is_path(t):
+					paths += 1
+					if Game.farm.can_till(t): ok(false, "se ara el camino en %s" % t)
+				elif Game.world.is_arable(t): beds += 1
+		ok(beds > r.get_area() * 0.45 and paths > r.get_area() * 0.2, "%s: %d para cultivar, %d de camino" % [id, beds, paths])
+	var bed := free_tile()
+	Game.tools.equip("camino")
+	Game.tools.path_mode = true
+	ok(Game.tools.use(bed, Vector2i(1, 0))["ok"] and Game.land.is_path(bed) and not Game.farm.can_till(bed), "poner camino")
+	Game.tools.path_mode = false
+	ok(Game.tools.use(bed, Vector2i(1, 0))["ok"] and not Game.land.is_path(bed) and Game.farm.till(bed), "quitar camino y arar")
+	Game.tools.path_mode = true
+	ok(not Game.tools.use(bed, Vector2i(1, 0))["ok"], "no se pone camino sobre un cultivo")
+	# partida vieja: lo arado donde ahora hay pasillo se respeta
+	var aisle := Game.land.rect("p_hogar").position + Vector2i(6, 7)
+	Game.farm.tiles[aisle] = FarmTile.new()
+	ok(not Game.land.is_path(aisle) and Game.farm.plant(aisle, "trigo"), "tierra arada antes sigue sirviendo")
+
+func pen() -> Vector2i:
+	var r := Game.land.rect("p_hogar")
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if Game.herd.why_not_place(Vector2i(x, y)) == "":
+				Game.herd.place(Vector2i(x, y))
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+func couple(species: String) -> Array[Animal]:
+	var out: Array[Animal] = []
+	for s: String in ["h", "m"]:
+		var a := Game.herd.random_animal(species, s)
+		Game.herd._join(a, 0)
+		out.append(a)
+	return out
+
+func feed_all() -> void:
+	Game.herd.corrals[0]["food"] = 80.0
+	Game.herd.corrals[0]["water"] = 80.0
+
+func test_corral() -> void:
+	ok(Game.herd.why_not_place(Vector2i(128, 150)) != "", "no se pone fuera de lo propio")
+	var at := pen()
+	ok(at.x > 0, "cabe un corral en la finca inicial")
+	ok(Game.herd.why_not_place(at + Vector2i(2, 0)) != "", "no se enciman")
+	var o := HerdSystem.footprint(at).position
+	ok(Game.world.is_solid(o) and not Game.world.is_solid(o + Vector2i(2, 5)) and not Game.world.is_solid(o + Vector2i(2, 3)), "cerca con entrada")
+	ok(not PathFinder.find(Vector2(138.5, 159.5), Vector2(o) + Vector2(2.5, 3.5), 0.3).is_empty(), "se puede entrar caminando")
+	ok(not Game.farm.can_till(o + Vector2i(2, 3)), "no se ara dentro")
+	Game.land.owned["p_vecina"] = true
+	ok(not Game.land.sell("p_hogar"), "no se vende el terreno con corral")
+	Game.money = 100000
+	for k in 20:
+		for a: Animal in Game.herd.offers.duplicate(): Game.herd.buy(a)
+		Game.herd._new_offers()
+	ok(Game.herd.room(0) >= 0 and Game.herd.room(0) < 2 and Game.herd.animals.size() > 3, "se llena sin pasarse: %d" % Game.herd.animals.size())
+	ok(not Game.herd.remove_corral(0), "no se quita con animales")
+	for a: Animal in Game.herd.animals.values(): ok(Game.herd.sell(a) > 0 and Game.herd.interest[a.species] < 1.0 and Game.herd.sell(a) == 0, "vender una sola vez")
+	ok(Game.herd.remove_corral(0) and not Game.world.is_solid(o) and Game.inventory.count("kit_corral") == 1, "quitar corral vacío")
+
+func test_feeding_and_products() -> void:
+	pen()
+	var c := couple("vaca")
+	Game.inventory.add("hierba", 30)
+	ok(Game.herd.add_food(0) == 30 and Game.herd.corrals[0]["food"] == 30.0 and Game.inventory.count("hierba") == 0, "echar hierba")
+	Game.tools.can_water = 4
+	ok(Game.herd.add_water(0) == 4 and Game.tools.can_water == 0 and Game.herd.add_water(0) == 0, "echar agua gasta la regadera")
+	var got := 0
+	for d in 5:
+		feed_all()
+		hours(24)
+		for a: Animal in Game.herd.animals.values():
+			a.sick = false
+			if a.ready: got += Game.herd.collect(a)["amount"]
+	ok(got >= 5 and Game.inventory.count("leche") == got, "la vaca da leche: %d en 5 días" % got)
+	ok(not c[1].ready, "el toro no da leche")
+	# sin comida ni agua: primero avisa, después enferma, y tarda días en morir
+	Game.herd.corrals[0]["food"] = 0.0
+	Game.weather.today = "sol"
+	var alive := 0
+	while not Game.herd.animals.is_empty() and alive < 400:
+		Game.herd.corrals[0]["water"] = 0.0
+		Game.herd.on_hour(0)
+		alive += 1
+		if alive == 30: ok(c[0].needs().has("hambre"), "avisa que tiene hambre")
+	ok(alive > 60 and alive < 200, "aguanta %d horas sin nada" % alive)
+
+func test_genetics() -> void:
+	pen()
+	var c := couple("cerdo")
+	var f := c[0]
+	var m := c[1]
+	for k: String in Data.genes:
+		f.genes[k] = [0.2, 0.4]
+		m.genes[k] = [0.6, 0.8]
+	f.color = [0, 2]
+	m.color = [1, 2]
+	var mate := {"id": m.id, "genes": m.genes, "color": m.color, "generation": 1, "kin": false}
+	var mean := 0.0
+	var coats := {}
+	for i in 600:
+		var a := Game.herd.make_child(f, mate)
+		mean += a.gene("tamano") / 600.0
+		coats[a.coat()] = coats.get(a.coat(), 0) + 1
+	ok(absf(mean - 0.5) < 0.03, "la cría promedia a sus padres: %.2f" % mean)
+	ok(coats[2] > 100 and coats[2] < 200, "color oculto sale en 1 de cada 4: %s" % coats)
+	mate["kin"] = true
+	var weak := 0.0
+	for i in 300: weak += Game.herd.make_child(f, mate).gene("resistencia") / 300.0
+	ok(weak < mean - 0.1, "parientes: cría más débil")
+	# elegir a los mejores mejora la raza
+	var best := [0.4, 0.4]
+	for g in 8:
+		var kids: Array[Animal] = []
+		for i in 6: kids.append(Game.herd.make_child(f, {"id": 1, "genes": m.genes, "color": m.color, "generation": g, "kin": false}))
+		kids.sort_custom(func(a: Animal, b: Animal) -> bool: return a.gene("produccion") > b.gene("produccion"))
+		f = kids[0]
+		m = kids[1]
+	ok(f.gene("produccion") > 0.65, "seleccionar 8 generaciones mejora: %.2f" % f.gene("produccion"))
+
+func test_breeding() -> void:
+	pen()
+	for species: String in Data.animals:
+		for a: Animal in Game.herd.animals.values(): Game.herd.sell(a)
+		var c := couple(species)
+		ok(Game.herd.why_not_breed(c[1], c[0]) != "", "el orden hembra y macho importa")
+		var tries := 0
+		while c[0].preg == 0 and tries < 40:
+			c[0].rest = 0
+			c[1].rest = 0
+			Game.herd.breed(c[0], c[1])
+			tries += 1
+		ok(c[0].preg > 0 and Game.herd.why_not_breed(c[0], c[1]) != "", "%s espera cría" % species)
+		for d in 6:
+			feed_all()
+			hours(24)
+			for a: Animal in Game.herd.animals.values(): a.sick = false
+		var kids := Game.herd.animals.size() - 2
+		ok(kids >= 1 and Game.herd.room(0) >= 0, "%s: %d crías, espacio %d" % [species, kids, Game.herd.room(0)])
+		var kid: Animal = Game.herd.animals.values()[-1]
+		ok(kid.dam == c[0].id and kid.sire == c[1].id and kid.generation == 2 and HerdSystem.are_kin(kid, c[0]), "conoce a sus padres")
+		for d in 7:
+			feed_all()
+			hours(24)
+			for a: Animal in Game.herd.animals.values(): a.sick = false
+		ok(kid.is_adult() and kid.weight > kid.full_weight() * 0.9, "%s crece: %.1f kg de %.1f" % [species, kid.weight, kid.full_weight()])
+
+func test_herd_balance() -> void:
+	pen()
+	for species: String in Data.animals:
+		for a: Animal in Game.herd.animals.values(): Game.herd.sell(a)
+		var a := Game.herd.random_animal(species, "h")
+		var cost := Game.herd.price(a)
+		Game.herd._join(a, 0)
+		var made := 0.0
+		for d in 10:
+			feed_all()
+			for h in 24:
+				hours(1)
+				a.sick = false
+				if a.ready:
+					var got := Game.herd.collect(a)
+					made += got["amount"] * float(Data.items[got["item"]]["price"])
+		var food: float = a.info()["feed"] * 10 / 5.0 * 6.0
+		print("  %s cuesta $%d; en 10 días da $%d y come $%d" % [species, cost, made, food])
+		if a.info().has("product"): ok(made > food * 1.5 and made - food < cost * 3.0, "negocio razonable con " + species)
+
+func test_herd_save() -> void:
+	pen()
+	couple("oveja")
+	Game.land.set_path(free_tile(), true)
+	Game.running = true
+	ok(Game.save_game(), "guardar con animales")
+	var before := var_to_str(Game.herd.to_save()) + var_to_str(Game.land.to_save())
+	Game.new_game()
+	ok(Game.herd.animals.is_empty(), "partida nueva sin animales")
+	ok(Game.load_game() and var_to_str(Game.herd.to_save()) + var_to_str(Game.land.to_save()) == before, "cargar animales, corral y caminos")
+	hours(5)
+	Game.running = false
+	Game.herd.from_save({})
+	ok(Game.herd.animals.is_empty() and Game.herd.offers.size() > 0, "partida anterior a los animales")
 
 func test_bar() -> void:
 	var bar := Game.tools.bar

@@ -5,12 +5,14 @@ extends Actor
 const SPEED := 6.0
 const REACH := 2.3
 const SWING := 0.26
+## Con esto en la mano se trabaja justo la casilla señalada, sin ajustar a la de al lado.
+const EXACT: Array[String] = ["azadon", "camino", "kit_corral"]
 
 ## El jugador tomó el control con el joystick.
 signal steered
 
 var stick := Vector2.ZERO
-var holding := false
+var holding := false: set = _set_holding
 var view: WorldView
 ## Casillas tocadas pendientes de trabajar, en orden. El joystick las cancela.
 var queue: Array[Vector2i] = []
@@ -35,6 +37,11 @@ func _ready() -> void:
 	pose(0)
 	_hold_tool()
 
+## Al empezar a apretar se decide si el trazo pone o quita camino.
+func _set_holding(v: bool) -> void:
+	if v and not holding: Game.tools.path_mode = not Game.land.is_path(target())
+	holding = v
+
 func input_dir() -> Vector2:
 	var v := stick
 	if v == Vector2.ZERO:
@@ -55,7 +62,7 @@ func target() -> Vector2i:
 	if not queue.is_empty(): return queue[0]
 	var here := Iso.cell(tpos)
 	var front := here + DIR_TILE[facing]
-	if can_work(front): return front
+	if can_work(front) or Game.tools.equipped in EXACT: return front
 	for t: Vector2i in [here, here + DIR_TILE[(facing + 1) % 8], here + DIR_TILE[(facing + 7) % 8]]:
 		if can_work(t) and Game.tools.tool_for(t) == Game.tools.equipped: return t
 	return front
@@ -82,7 +89,9 @@ func _process(delta: float) -> void:
 		if holding and queue.is_empty(): use_tool()
 	if _busy <= 0.0: _hold_tool()
 	var t := Iso.cell(walk_goal) if walk_goal != Vector2.INF else target()
-	view.show_cursor(t, _cursor_color(t))
+	var color := _cursor_color(t)
+	view.show_cursor(t, color)
+	view.show_footprint(HerdSystem.footprint(t) if Game.tools.equipped == "kit_corral" else Rect2i(), color == 2)
 
 func _work_queue(delta: float) -> void:
 	var t := queue[0]
@@ -135,6 +144,7 @@ func stepped() -> void: Sfx.play("paso")
 ## Tocar una casilla la trabaja, caminando hasta ella si hace falta. Tocar otro lugar camina hacia allá.
 func tap(world_pos: Vector2) -> void:
 	var tp := Iso.to_tile(world_pos)
+	if queue.is_empty(): Game.tools.path_mode = not Game.land.is_path(Iso.cell(tp))
 	var t := _snap(tp)
 	# El dedo va al dibujo, no a su base: una roca gana siempre; un árbol, si detrás no hay trabajo.
 	var under := view.object_under(world_pos, can_work(t))
@@ -165,7 +175,7 @@ func paint(world_pos: Vector2) -> void:
 ## Al arar no se ajusta, para no abrir tierra donde no se pidió.
 func _snap(tp: Vector2) -> Vector2i:
 	var t := Iso.cell(tp)
-	if can_work(t) or Game.tools.equipped == "azadon": return t
+	if can_work(t) or Game.tools.equipped in EXACT: return t
 	var best := t
 	var best_d := 0.95
 	for y in range(-1, 2):
@@ -235,6 +245,8 @@ func _cursor_color(t: Vector2i) -> int:
 	var dead := ft != null and ft.is_dead()
 	if dead and id in ["azadon", "hoz", "mano"]: return 2
 	match id:
+		"camino": return 2 if Game.land.can_edit_path(t) and Game.land.is_path(t) != Game.tools.path_mode else 0
+		"kit_corral": return 2 if Game.herd.why_not_place(t) == "" else 1
 		"azadon": return 2 if Game.farm.can_till(t) else 0
 		"regadera":
 			if ToolSystem.is_water_source(t): return 2 if Game.tools.can_water < Game.tools.can_capacity() else 0

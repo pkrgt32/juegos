@@ -5,15 +5,24 @@
 | 1. Mundo, movimiento, cámara, colisiones, táctil | Hecha |
 | 2. Terrenos, interacción, parcelas | Hecha |
 | 3. Agricultura | Hecha |
-| 4. Inventario y herramientas | Hecha: 6 herramientas y carretilla, 3 niveles. Falta desgaste |
-| 5. Ganadería y genética | Pendiente |
+| 4. Inventario y herramientas | Hecha: 8 herramientas y carretilla, 3 niveles. Falta desgaste |
+| 5. Ganadería y genética | Hecha: 4 especies, corral, cría con herencia. Pasa a prueba en teléfono |
 | 6. Economía | Base hecha: oferta y demanda, eventos, historial, compradores. Faltan contratos, pedidos y subastas |
-| 7. Terrenos y construcción | Comprar y vender terrenos hecho. Falta construir |
+| 7. Terrenos y construcción | Comprar y vender terrenos hecho. Caminos y corral se colocan; falta el resto de edificios |
 | 8. Maquinaria | Pendiente |
 | 9. Industria | Pendiente |
 | 10. Progresión | Pendiente (hay misiones guiadas) |
 | 11. Interfaz, sonido, animación | Base hecha |
 | 12. Optimización y Android | El APK de prueba se genera. Falta probar en teléfonos reales |
+
+## 0.2.0: Fase 5, animales y genética
+- Corral de 6 x 6 que se arma en terreno propio, con cerca, entrada, comedero y bebedero.
+- Gallinas, ovejas, cerdos y vacas: individuos con edad, peso, salud, hambre, sed y enfermedad. Dan huevo, lana y leche, o se venden por peso.
+- Genética: dos copias por gen, herencia al azar, mutación, color recesivo dorado y efecto de cruzar parientes.
+- Fermín ofrece animales distintos cada día y compra los tuyos; vender muchos seguidos baja el precio.
+- Caminos: cada terreno propio se reparte en bancales con pasillos; la herramienta Camino los pone o quita. En el camino no se cultiva.
+- Los postes desaparecen al comprar el terreno.
+- Cuatro misiones nuevas.
 
 ## 0.1.5: pico y herramienta automática
 - Nueva herramienta: pico, para las rocas. Las partidas anteriores lo reciben en la barra.

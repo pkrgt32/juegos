@@ -31,10 +31,10 @@ func build() -> void:
 		list.add_theme_constant_override("v_separation", 8)
 		side.add_child(list)
 		for id: String in Data.tools:
+			if Data.tools[id].get("passive", false): continue
 			var b := UiKit.button(" %s\n nivel %d" % [Data.tools[id]["name"], Game.tools.level(id)], _take.bind(id), id in Game.tools.bar, id)
 			b.custom_minimum_size = Vector2(196, 84)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.disabled = Data.tools[id].get("passive", false)
 			list.add_child(b)
 
 func _slot(i: int) -> Control:

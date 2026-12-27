@@ -32,6 +32,9 @@ func build() -> void:
 	if d.has("buys"): pages.append(["Vender", _sell_page])
 	if d.has("sells"): pages.append(["Comprar", _buy_page])
 	if d.get("shop", false): pages.reverse()
+	if d.get("rancher", false):
+		pages.append(["Animales", _animals_page])
+		pages.append(["Tus animales", _my_animals_page])
 	if d.get("smith", false): pages.append(["Mejorar", _smith_page])
 	if pages.is_empty(): return
 	tab = clampi(tab, 0, pages.size() - 1)
@@ -130,3 +133,42 @@ func _smith_page() -> void:
 			rebuild(), true)
 		b.disabled = Game.money < int(c["money"]) or Game.inventory.count("madera") < int(c["madera"]) or Game.inventory.count("piedra") < int(c["piedra"])
 		r.add_child(b)
+
+func _animal_line(list: Control, a: Animal, detail: String, text: String, action: Callable) -> Button:
+	var r := UiKit.row(12)
+	r.add_child(HerdPanel.portrait(a, 80))
+	var c := UiKit.column(0)
+	c.add_child(UiKit.label(a.title(), 27))
+	c.add_child(UiKit.label(HerdPanel.gene_text(a), 27, Color("8a5b40")))
+	c.add_child(UiKit.label(detail, 27))
+	r.add_child(UiKit.grow(c))
+	var b := UiKit.button(text, action, true)
+	b.custom_minimum_size.x = 130
+	r.add_child(b)
+	list.add_child(UiKit.inset(r))
+	return b
+
+func _animals_page() -> void:
+	var list := _list()
+	list.add_child(UiKit.label("Cambian cada día. Fíjate en los genes: de 0 a 100, más alto es mejor.", 27))
+	for a: Animal in Game.herd.offers:
+		var full := Game.herd.corral_for(a.species) < 0
+		var info := a.info()
+		var gives := "Se vende por peso" if not info.has("product") else "Da " + Data.item_name(info["product"]).to_lower() if a.gives_product() else "Para criar"
+		var b := _animal_line(list, a, "Sin lugar: necesitas un corral con espacio" if full else "%s · ocupa %d de espacio" % [gives, int(info["space"])], UiKit.money(Game.herd.price(a)), func() -> void:
+			if Game.herd.buy(a):
+				Sfx.play(a.species)
+				Events.toast.emit("%s ya está en tu corral" % a.name, "corazon")
+			rebuild())
+		b.disabled = full or Game.money < Game.herd.price(a)
+
+func _my_animals_page() -> void:
+	var list := _list()
+	list.add_child(UiKit.label("Si vendes varios de la misma especie seguidos, el precio baja unos días.", 27))
+	for a: Animal in Game.herd.animals.values():
+		_animal_line(list, a, "%.1f kg · %s" % [a.weight, a.status()], UiKit.money(Game.herd.sale_value(a)), func() -> void:
+			confirm("¿Vender a %s por %s?" % [a.name, UiKit.money(Game.herd.sale_value(a))], func() -> void:
+				Game.herd.sell(a)
+				Sfx.play("moneda")
+				rebuild()))
+	if Game.herd.animals.is_empty(): list.add_child(UiKit.label("Todavía no tienes animales.", 40))

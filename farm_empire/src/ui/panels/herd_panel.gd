@@ -1,0 +1,181 @@
+class_name HerdPanel
+extends GamePanel
+## Corral (comida, agua y lista) y ficha de cada animal, con sus genes y la cruza.
+
+var corral := -1
+var animal: Animal
+var mating := false
+
+func _init(corral_ := -1, animal_id := 0) -> void:
+	corral = corral_
+	if animal_id > 0:
+		animal = Game.herd.animals[animal_id]
+		corral = animal.corral
+	super("Corral")
+
+func build() -> void:
+	if Game.herd.corrals[corral] == null: close()
+	elif animal == null: _corral()
+	elif mating: _mates()
+	else: _animal()
+
+static func portrait(a: Animal, s := 84) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = Art.tex(a.sprite())
+	r.custom_minimum_size = Vector2(s, s)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+static func gene_text(a: Animal) -> String:
+	var parts: Array[String] = []
+	for k: String in Data.genes: parts.append("%s %d" % [Data.genes[k], int(a.gene(k) * 100)])
+	return "  ".join(parts)
+
+func _supply(icon: String, name_: String, v: float, top: float, text: String, action: Callable) -> void:
+	var r := UiKit.row(14)
+	r.add_child(UiKit.icon(icon, 48))
+	var l := UiKit.label(name_, 40)
+	l.custom_minimum_size.x = 130
+	r.add_child(l)
+	r.add_child(UiKit.grow(UiKit.bar(v / top, Color("e6973c") if icon == "pienso" else Color("4274b5"))))
+	var b := UiKit.button(text, action, true)
+	b.custom_minimum_size.x = 250
+	r.add_child(b)
+	content.add_child(r)
+
+func _corral() -> void:
+	var c: Dictionary = Game.herd.corrals[corral]
+	_supply("pienso", "Comida", c["food"], HerdSystem.FOOD_MAX, "Echar comida", func() -> void:
+		feed(corral)
+		rebuild())
+	_supply("gota", "Agua", c["water"], HerdSystem.WATER_MAX, "Echar agua (%d)" % Game.tools.can_water, func() -> void:
+		give_water(corral)
+		rebuild())
+	var list := Game.herd.members(corral)
+	var top := UiKit.row(14)
+	top.add_child(UiKit.grow(UiKit.label("Espacio ocupado: %d de %d" % [HerdSystem.ROOM - Game.herd.room(corral), HerdSystem.ROOM], 27)))
+	var ready := list.filter(func(a: Animal) -> bool: return a.ready)
+	if not ready.is_empty(): top.add_child(UiKit.button("Recoger todo (%d)" % ready.size(), func() -> void:
+		for a: Animal in ready: take(a)
+		rebuild(), true))
+	content.add_child(top)
+	var v := UiKit.column(8)
+	content.add_child(UiKit.scroll(v))
+	for a in list: v.add_child(_row(a, a.status(), "Ver", func() -> void:
+		animal = a
+		rebuild()))
+	if list.is_empty():
+		v.add_child(UiKit.label("Está vacío. Compra animales a Fermín, en el Rancho del este.", 27))
+		v.add_child(UiKit.button("Quitar el corral y guardarlo", func() -> void:
+			if Game.herd.remove_corral(corral): close()
+			else: Events.toast.emit("No cabe en la mochila", "bolsa")))
+
+func _row(a: Animal, detail: String, text: String, action: Callable) -> Control:
+	var r := UiKit.row(14)
+	r.add_child(portrait(a, 72))
+	var c := UiKit.column(0)
+	c.add_child(UiKit.label(a.title(), 27))
+	c.add_child(UiKit.label(detail, 27, UiKit.RED if a.sick or a.fed < 0.4 or a.watered < 0.4 else UiKit.GREEN))
+	r.add_child(UiKit.grow(c))
+	for n in a.needs(): r.add_child(_pin(n))
+	r.add_child(UiKit.button(text, action))
+	return UiKit.inset(r)
+
+func _pin(n: String) -> TextureRect:
+	var p := UiKit.icon("gota", 42)
+	p.texture = Art.tex("pin_" + n)
+	return p
+
+func _animal() -> void:
+	var a := animal
+	var body := UiKit.row(20)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_child(body)
+	var left := UiKit.column(4)
+	left.custom_minimum_size.x = 440
+	left.add_child(portrait(a, 130))
+	left.add_child(UiKit.label(a.title(), 40))
+	for t: String in ["Estado: " + a.status(), "Salud %d%%   Comida %d%%   Agua %d%%" % [int(a.health * 100), int(a.fed * 100), int(a.watered * 100)],
+			"Edad: %d días   Peso: %.1f kg" % [a.age / 24, a.weight], "Generación %d   Vale %s" % [a.generation, UiKit.money(Game.herd.sale_value(a))]]:
+		left.add_child(UiKit.label(t, 27))
+	body.add_child(left)
+	var right := UiKit.column(8)
+	right.add_child(UiKit.label("Genes", 40))
+	for k: String in Data.genes:
+		var r := UiKit.row(12)
+		var l := UiKit.label(Data.genes[k], 27)
+		l.custom_minimum_size.x = 140
+		r.add_child(l)
+		r.add_child(UiKit.grow(UiKit.bar(a.gene(k), Color("6cab42"))))
+		r.add_child(UiKit.label("%d" % int(a.gene(k) * 100), 27))
+		right.add_child(r)
+	var hidden: int = maxi(int(a.color[0]), int(a.color[1]))
+	right.add_child(UiKit.label("Color: %s%s" % [Data.coats[a.coat()]["name"], "" if hidden == a.coat() else " · lleva oculto el gen " + str(Data.coats[hidden]["name"])], 27))
+	if a.sire > 0: right.add_child(UiKit.label("Padre: %s   Madre: %s" % [_name(a.sire), _name(a.dam)], 27))
+	body.add_child(UiKit.grow(UiKit.inset(right)))
+	var row := UiKit.row(12)
+	row.add_child(UiKit.button("Ver corral", func() -> void:
+		animal = null
+		rebuild()))
+	if a.ready: row.add_child(UiKit.button("Recoger", func() -> void:
+		take(a)
+		rebuild(), true, a.info()["product"]))
+	if a.sick: row.add_child(UiKit.button("Dar medicina (%d)" % Game.inventory.count("medicina"), func() -> void:
+		if Game.herd.cure(a): Sfx.play("logro")
+		else: Events.toast.emit("No tienes medicina. La vende Fermín en el Rancho", "medicina")
+		rebuild(), true, "medicina"))
+	if a.is_adult(): row.add_child(UiKit.button("Cruzar", func() -> void:
+		mating = true
+		rebuild(), true, "corazon"))
+	content.add_child(row)
+
+func _name(id: int) -> String: return Game.herd.animals[id].name if Game.herd.animals.has(id) else "vendido"
+
+func _mates() -> void:
+	content.add_child(UiKit.label("¿Con quién cruzar a %s? Cada cría hereda la mitad de los genes de cada uno." % animal.name, 27))
+	var v := UiKit.column(8)
+	content.add_child(UiKit.scroll(v))
+	for b in Game.herd.members(corral):
+		if b.species != animal.species or b.sex == animal.sex or not b.is_adult(): continue
+		var f := animal if animal.sex == "h" else b
+		var m := b if animal.sex == "h" else animal
+		var no := Game.herd.why_not_breed(f, m)
+		var detail := no if no != "" else "%d%% de probabilidad%s · %s" % [int(Game.herd.chance(f, m) * 100), " · SON PARIENTES: cría débil" if HerdSystem.are_kin(f, m) else "", gene_text(b)]
+		var r := _row(b, detail, "Cruzar", func() -> void: _breed(f, m))
+		if no != "": (r.get_child(0).get_child(-1) as Button).disabled = true
+		v.add_child(r)
+	if v.get_child_count() == 0: v.add_child(UiKit.label("No hay pareja adulta en este corral. Compra %s a Fermín." % ("un " + str(animal.info()["m"]).to_lower() if animal.sex == "h" else "una " + str(animal.info()["h"]).to_lower()), 27))
+	content.add_child(UiKit.button("Volver", func() -> void:
+		mating = false
+		rebuild()))
+
+func _breed(f: Animal, m: Animal) -> void:
+	if Game.herd.breed(f, m):
+		Sfx.play("logro")
+		Events.toast.emit("¡%s espera cría!" % f.name, "corazon")
+	else: Events.toast.emit("Esta vez no se logró. Inténtalo en 8 horas", "corazon")
+	mating = false
+	rebuild()
+
+# --- acciones compartidas con tocar directamente en el mundo ---
+
+static func feed(i: int) -> void:
+	if Game.herd.add_food(i) > 0: Sfx.play("siembra")
+	elif Game.herd.corrals[i]["food"] > HerdSystem.FOOD_MAX - 5: Events.toast.emit("El comedero está lleno", "pienso")
+	else: Events.toast.emit("No llevas comida. Corta hierba con la hoz o compra pienso a Fermín", "pienso")
+
+static func give_water(i: int) -> void:
+	if Game.herd.add_water(i) > 0: Sfx.play("agua")
+	elif Game.tools.can_water <= 0: Events.toast.emit("Regadera vacía: llénala en un pozo o en el río", "gota")
+	else: Events.toast.emit("El bebedero está lleno", "gota")
+
+static func take(a: Animal) -> bool:
+	var got := Game.herd.collect(a)
+	if got.is_empty():
+		Events.toast.emit("Mochila llena", "bolsa")
+		return false
+	Sfx.play("cosecha")
+	Events.toast.emit("+%d %s" % [got["amount"], Data.item_name(got["item"])], got["item"])
+	return true
